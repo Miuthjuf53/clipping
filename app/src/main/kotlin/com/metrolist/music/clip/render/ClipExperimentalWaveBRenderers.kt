@@ -1,0 +1,601 @@
+package com.metrolist.music.clip.render
+
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.graphics.Shader
+import android.graphics.Typeface
+import com.metrolist.music.clip.model.ClipBackgroundStyle
+import com.metrolist.music.clip.model.ClipRenderInput
+import kotlin.math.cos
+import kotlin.math.min
+import kotlin.math.sin
+
+internal object ClipExperimentalWaveBRenderers {
+
+    fun drawAnimeMechaHud(
+        canvas: Canvas,
+        w: Float,
+        h: Float,
+        scale: Float,
+        input: ClipRenderInput,
+        timeMs: Long,
+        typeface: Typeface,
+    ): ClipContentRegion {
+        val hexPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x26FF5500; style = Paint.Style.STROKE; strokeWidth = 1.6f * scale }
+        drawHexagonRing(canvas, w * 0.5f, h * 0.5f, min(w, h) * 0.36f, hexPaint)
+        drawHexagonRing(canvas, w * 0.5f, h * 0.5f, min(w, h) * 0.25f, hexPaint)
+
+        val stripeH = 26f * scale
+        drawHazardBar(canvas, 0f, 0f, w, stripeH, scale, 0xFFFF6B00.toInt(), 0xFF141418.toInt())
+        drawHazardBar(canvas, 0f, h - stripeH, w, h, scale, 0xFFFF6B00.toInt(), 0xFF141418.toInt())
+
+        val hud = RectF(w * 0.045f, stripeH + 14f * scale, w * 0.955f, h - stripeH - 14f * scale)
+        canvas.drawRect(hud, Paint().apply { color = 0xA8090B10.toInt() })
+        canvas.drawRect(hud, Paint().apply { color = 0xFFFF6B00.toInt(); style = Paint.Style.STROKE; strokeWidth = 3f * scale })
+
+        val syncRatio = 97.4f + 2.4f * sin(timeMs * 0.004).toFloat()
+        val hdrY = hud.top + 34f * scale
+        val drewBrand = ClipRenderPrimitives.drawInlineBranding(
+            canvas, hud.left + 18f * scale, hdrY, hud.width() * 0.62f, scale, input,
+            0xFFFFE4C4.toInt(), 0xFFFF3B30.toInt(), typeface, textSizeSp = 21f, align = Paint.Align.LEFT,
+            circularLogo = false,
+        )
+        if (!drewBrand) {
+            canvas.drawText("UNIT-01 // COCKPIT HUD", hud.left + 18f * scale, hdrY + 6f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xFFFF6B00.toInt(); textSize = 19f * scale; this.typeface = typeface
+            })
+        }
+        canvas.drawText(String.format("SYNC %.1f%%", syncRatio), hud.right - 18f * scale, hdrY + 6f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFF22C55E.toInt(); textSize = 18f * scale; this.typeface = typeface; textAlign = Paint.Align.RIGHT
+        })
+
+        val inner = RectF(hud.left + 22f * scale, hdrY + 26f * scale, hud.right - 22f * scale, hud.bottom - 18f * scale)
+        return ClipRenderPrimitives.computeAdaptiveLayout(
+            inner = inner, scale = scale, input = input, headerColor = 0xFFFFF7ED.toInt(),
+            lyricSurfaceStyle = ClipLyricSurfaceStyle.CRT_GLOW, coverShape = ClipCoverShape.HEXAGON,
+            coverBorderColor = 0xFFFF6B00.toInt(), forceLandscapeSideBySide = w > h * 1.18f,
+        )
+    }
+
+    fun drawReceiptThermal(
+        canvas: Canvas,
+        w: Float,
+        h: Float,
+        scale: Float,
+        input: ClipRenderInput,
+        timeMs: Long,
+        typeface: Typeface,
+    ): ClipContentRegion {
+        val left = w * 0.095f
+        val right = w * 0.905f
+        val top = h * 0.045f
+        val bottom = h * 0.955f
+
+        val zig = 16f * scale
+        val paperPath = Path().apply {
+            moveTo(left, top + zig)
+            var x = left
+            var up = true
+            while (x < right) {
+                val nx = (x + zig).coerceAtMost(right)
+                lineTo(nx, if (up) top else top + zig)
+                up = !up
+                x = nx
+            }
+            lineTo(right, bottom - zig)
+            x = right
+            while (x > left) {
+                val nx = (x - zig).coerceAtLeast(left)
+                lineTo(nx, if (up) bottom else bottom - zig)
+                up = !up
+                x = nx
+            }
+            close()
+        }
+        canvas.drawPath(paperPath, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFAF8F2.toInt() })
+
+        val ink = 0xFF18181B.toInt()
+        val inkPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ink; textSize = 18f * scale; this.typeface = Typeface.MONOSPACE }
+
+        val hdrY = top + 48f * scale
+        val drewBrand = ClipRenderPrimitives.drawInlineBranding(
+            canvas, (left + right) / 2f, hdrY, (right - left) * 0.88f, scale, input,
+            ink, ink, typeface, textSizeSp = 21f, logoFilter = ClipCoverFilter.NOIR_HIGH_CONTRAST, circularLogo = false,
+        )
+        if (!drewBrand) {
+            canvas.drawText("METROLIST RECORDS // POS #04", (left + right) / 2f, hdrY + 6f * scale, Paint(inkPaint).apply {
+                textAlign = Paint.Align.CENTER; this.typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+            })
+        }
+        canvas.drawText("--------------------------------", (left + right) / 2f, hdrY + 28f * scale, Paint(inkPaint).apply {
+            textAlign = Paint.Align.CENTER; alpha = 150
+        })
+
+        val barAreaBottom = bottom - 34f * scale
+        val barAreaTop = barAreaBottom - 36f * scale
+        val barWTotal = (right - left) * 0.62f
+        val barStartX = (left + right) / 2f - barWTotal / 2f
+        val seed = input.title.hashCode()
+        var bx = barStartX
+        var idx = 0
+        while (bx < barStartX + barWTotal) {
+            val bw = (((seed shr (idx % 16)) and 3) + 1.5f) * 1.8f * scale
+            if (idx % 2 == 0) {
+                canvas.drawRect(bx, barAreaTop, (bx + bw).coerceAtMost(barStartX + barWTotal), barAreaBottom, Paint().apply { color = ink })
+            }
+            bx += bw + 1.8f * scale
+            idx++
+        }
+        canvas.drawText("* THANK YOU FOR LISTENING *", (left + right) / 2f, bottom - 16f * scale, Paint(inkPaint).apply {
+            textSize = 13f * scale; textAlign = Paint.Align.CENTER
+        })
+
+        val inner = RectF(left + 24f * scale, hdrY + 40f * scale, right - 24f * scale, barAreaTop - 16f * scale)
+        return ClipRenderPrimitives.computeAdaptiveLayout(
+            inner = inner, scale = scale, input = input, headerColor = ink,
+            coverFilter = ClipCoverFilter.NOIR_HIGH_CONTRAST, coverBorderColor = ink,
+            forceLandscapeSideBySide = w > h * 1.18f,
+        )
+    }
+
+    fun drawStainedGlass(
+        canvas: Canvas,
+        w: Float,
+        h: Float,
+        scale: Float,
+        input: ClipRenderInput,
+        timeMs: Long,
+        typeface: Typeface,
+    ): ClipContentRegion {
+        if (input.customization.backgroundStyle == ClipBackgroundStyle.THEME_DEFAULT) {
+            val panes = intArrayOf(
+                0xFF991B1B.toInt(), 0xFF1D4ED8.toInt(), 0xFF047857.toInt(),
+                0xFFD97706.toInt(), 0xFF6D28D9.toInt(), 0xFF0E7490.toInt(),
+            )
+            val cols = 4
+            val rows = 5
+            val cw = w / cols
+            val rh = h / rows
+            val leadP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF09090B.toInt(); style = Paint.Style.STROKE; strokeWidth = 6f * scale }
+            for (r in 0 until rows) {
+                for (c in 0 until cols) {
+                    val paneRect = RectF(c * cw, r * rh, (c + 1) * cw, (r + 1) * rh)
+                    canvas.drawRect(paneRect, Paint().apply { color = panes[(r * 3 + c) % panes.size] })
+                    canvas.drawRect(paneRect, leadP)
+                }
+            }
+            val shift = (sin(timeMs * 0.0014) * 0.15 + 0.5).toFloat()
+            val beam = Path().apply {
+                moveTo(w * (shift - 0.18f), 0f); lineTo(w * (shift + 0.12f), 0f)
+                lineTo(w * (shift + 0.42f), h); lineTo(w * (shift + 0.05f), h); close()
+            }
+            canvas.drawPath(beam, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x26FFFBEB })
+        }
+
+        // Tall Cathedral Gothic Lancet Arch Window!
+        val frame = RectF(w * 0.06f, h * 0.05f, w * 0.94f, h * 0.95f)
+        val archH = frame.width() * 0.44f
+        val gothicPath = Path().apply {
+            moveTo(frame.left, frame.bottom)
+            lineTo(frame.left, frame.top + archH)
+            arcTo(RectF(frame.left, frame.top, frame.right, frame.top + archH * 2f), 180f, 180f, false)
+            lineTo(frame.right, frame.bottom)
+            close()
+        }
+        canvas.drawPath(gothicPath, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xCA0B0A12.toInt() })
+        canvas.drawPath(gothicPath, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFFFDE047.toInt(); style = Paint.Style.STROKE; strokeWidth = 4.5f * scale
+        })
+
+        val footY = frame.bottom - 30f * scale
+        ClipRenderPrimitives.drawSignatureBranding(
+            canvas, frame.centerX(), footY, frame.width() - 48f * scale, scale, input,
+            0xFFFEF9C3.toInt(), 0xFFFDE047.toInt(), typeface, textSizeSp = 22f,
+            drawSideRules = true, ruleColor = 0xFFFDE047.toInt(),
+        )
+
+        val inner = RectF(frame.left + 28f * scale, frame.top + archH * 0.34f, frame.right - 28f * scale, footY - 28f * scale)
+        return ClipRenderPrimitives.computeAdaptiveLayout(
+            inner = inner, scale = scale, input = input, headerColor = 0xFFFEF9C3.toInt(),
+            lyricSurfaceStyle = ClipLyricSurfaceStyle.DUAL_STROKE_CINEMA,
+            coverShape = ClipCoverShape.ARCH, coverBorderColor = 0xFFFDE047.toInt(),
+            forceLandscapeSideBySide = w > h * 1.18f,
+        )
+    }
+
+    fun drawFirewatchTopo(
+        canvas: Canvas,
+        w: Float,
+        h: Float,
+        scale: Float,
+        input: ClipRenderInput,
+        timeMs: Long,
+        typeface: Typeface,
+    ): ClipContentRegion {
+        if (input.customization.backgroundStyle == ClipBackgroundStyle.THEME_DEFAULT) {
+            val contourP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x30FFF7ED; style = Paint.Style.STROKE; strokeWidth = 1.8f * scale }
+            for (r in 1..6) {
+                val loop = Path()
+                val baseR = min(w, h) * (0.14f * r)
+                for (a in 0..36) {
+                    val rad = Math.toRadians((a * 10).toDouble())
+                    val disp = (1f + 0.14f * sin(rad * 3 + r).toFloat() + 0.08f * cos(rad * 5).toFloat())
+                    val px = w * 0.5f + cos(rad).toFloat() * baseR * disp
+                    val py = h * 0.42f + sin(rad).toFloat() * baseR * 0.72f * disp
+                    if (a == 0) loop.moveTo(px, py) else loop.lineTo(px, py)
+                }
+                loop.close()
+                canvas.drawPath(loop, contourP)
+            }
+
+            val ridgeColors = intArrayOf(0xAA7C2D12.toInt(), 0xCC451A03.toInt(), 0xEE1E110A.toInt())
+            ridgeColors.forEachIndexed { idx, col ->
+                val baseY = h * (0.68f + idx * 0.08f)
+                val ridge = Path().apply {
+                    moveTo(0f, h); lineTo(0f, baseY)
+                    for (xStep in 1..8) {
+                        val px = w * (xStep / 8f)
+                        val py = baseY - (sin(xStep * 1.4 + idx * 1.9).toFloat() * 34f * scale)
+                        lineTo(px, py)
+                    }
+                    lineTo(w, h); close()
+                }
+                canvas.drawPath(ridge, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = col })
+            }
+            ClipAtmosphericEffects.drawCandleGlowAndEmbers(canvas, w, h, scale, timeMs, 0xFFFB923C.toInt(), emberCount = 12)
+        }
+
+        // Cardless open wildfire lookout vista! Carved trailhead sign at bottom
+        val footY = h - 38f * scale
+        val drewBrand = ClipRenderPrimitives.drawSignatureBranding(
+            canvas, w / 2f, footY, w * 0.84f, scale, input,
+            0xFFFFF7ED.toInt(), 0xFFFB923C.toInt(), typeface, textSizeSp = 23f,
+            drawSideRules = true, ruleColor = 0xFFFDBA74.toInt(), shadowColor = 0xCC1E110A.toInt(),
+        )
+        if (!drewBrand) {
+            canvas.drawText("LOOKOUT TOWER // ELEV 2,410M", w / 2f, footY + 6f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xFFFDBA74.toInt(); textSize = 17f * scale; this.typeface = typeface; textAlign = Paint.Align.CENTER
+            })
+        }
+
+        val inner = RectF(34f * scale, 34f * scale, w - 34f * scale, footY - 30f * scale)
+        return ClipRenderPrimitives.computeAdaptiveLayout(
+            inner = inner, scale = scale, input = input, headerColor = 0xFFFFF7ED.toInt(),
+            lyricSurfaceStyle = ClipLyricSurfaceStyle.SCENIC_SCRIM,
+            coverShape = ClipCoverShape.ROUNDED_RECT, coverBorderColor = 0xFFFB923C.toInt(),
+            lyricTextShadowColor = 0xCC1A0902.toInt(),
+            forceLandscapeSideBySide = w > h * 1.18f,
+        )
+    }
+
+    fun drawGlitchDatamosh(
+        canvas: Canvas,
+        w: Float,
+        h: Float,
+        scale: Float,
+        input: ClipRenderInput,
+        timeMs: Long,
+        typeface: Typeface,
+    ): ClipContentRegion {
+        val smpte = intArrayOf(0xFFE2E8F0.toInt(), 0xFFFACC15.toInt(), 0xFF22D3EE.toInt(), 0xFF4ADE80.toInt(), 0xFFE879F9.toInt(), 0xFFEF4444.toInt(), 0xFF3B82F6.toInt())
+        val bw = w / smpte.size
+        smpte.forEachIndexed { idx, col ->
+            canvas.drawRect(idx * bw, 0f, (idx + 1) * bw, 12f * scale, Paint().apply { color = col })
+        }
+
+        val tick = (timeMs / 130L).toInt()
+        val glitchColors = intArrayOf(0x44FF007F, 0x4400F5FF, 0x4439FF14)
+        for (i in 0..7) {
+            val gx = ((i * 211 + tick * 73) % 800) / 1000f * w
+            val gy = ((i * 157 + tick * 41) % 900) / 1000f * h
+            val gw = (60f + (i % 3) * 70f) * scale
+            val gh = (12f + (i % 2) * 14f) * scale
+            canvas.drawRect(gx, gy, (gx + gw).coerceAtMost(w), (gy + gh).coerceAtMost(h), Paint().apply { color = glitchColors[i % glitchColors.size] })
+        }
+
+        val frame = RectF(w * 0.05f, 24f * scale, w * 0.95f, h - 22f * scale)
+        canvas.drawRect(frame, Paint().apply { color = 0xAA08080D.toInt() })
+        canvas.drawRect(frame, Paint().apply { color = 0xFF00F5FF.toInt(); style = Paint.Style.STROKE; strokeWidth = 2.5f * scale })
+
+        val hdrY = frame.top + 32f * scale
+        val drewBrand = ClipRenderPrimitives.drawInlineBranding(
+            canvas, frame.left + 18f * scale, hdrY, frame.width() * 0.68f, scale, input,
+            Color.WHITE, 0xFFFF007F.toInt(), typeface, textSizeSp = 21f, align = Paint.Align.LEFT, circularLogo = false,
+        )
+        if (!drewBrand) {
+            canvas.drawText("ERR_0x7FFF // DATAMOSH", frame.left + 18f * scale, hdrY + 6f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xFF39FF14.toInt(); textSize = 19f * scale; this.typeface = typeface
+            })
+        }
+
+        val inner = RectF(frame.left + 22f * scale, hdrY + 26f * scale, frame.right - 22f * scale, frame.bottom - 18f * scale)
+        return ClipRenderPrimitives.computeAdaptiveLayout(
+            inner = inner, scale = scale, input = input, headerColor = Color.WHITE,
+            lyricSurfaceStyle = ClipLyricSurfaceStyle.VHS_CHROMATIC, forceLandscapeSideBySide = w > h * 1.18f,
+        )
+    }
+
+    fun drawEtchASketch(
+        canvas: Canvas,
+        w: Float,
+        h: Float,
+        scale: Float,
+        input: ClipRenderInput,
+        timeMs: Long,
+        typeface: Typeface,
+    ): ClipContentRegion {
+        val toy = RectF(w * 0.045f, h * 0.05f, w * 0.955f, h * 0.95f)
+        canvas.drawRoundRect(toy, 36f * scale, 36f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFD91E2A.toInt() })
+        canvas.drawRoundRect(toy, 36f * scale, 36f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFF99111B.toInt(); style = Paint.Style.STROKE; strokeWidth = 5f * scale
+        })
+
+        val screen = RectF(toy.left + 32f * scale, toy.top + 38f * scale, toy.right - 32f * scale, toy.bottom - 88f * scale)
+        canvas.drawRoundRect(screen, 16f * scale, 16f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(screen.left, screen.top, screen.right, screen.bottom, 0xFFD3D7DC.toInt(), 0xFFB8BEC5.toInt(), Shader.TileMode.CLAMP)
+        })
+        canvas.drawRoundRect(screen, 16f * scale, 16f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFF7D848D.toInt(); style = Paint.Style.STROKE; strokeWidth = 3f * scale
+        })
+
+        val etchRect = RectF(screen.left + 12f * scale, screen.top + 12f * scale, screen.right - 12f * scale, screen.bottom - 12f * scale)
+        canvas.drawRect(etchRect, Paint().apply { color = 0xFF2E3238.toInt(); style = Paint.Style.STROKE; strokeWidth = 2.5f * scale })
+
+        val knobR = 26f * scale
+        val knobY = (screen.bottom + toy.bottom) / 2f
+        val leftKx = toy.left + 58f * scale
+        val rightKx = toy.right - 58f * scale
+        listOf(leftKx to 1f, rightKx to -1.3f).forEach { (kx, dir) ->
+            canvas.drawCircle(kx, knobY, knobR, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFF8FAFC.toInt() })
+            canvas.drawCircle(kx, knobY, knobR, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFCBD5E1.toInt(); style = Paint.Style.STROKE; strokeWidth = 3f * scale })
+            val rad = Math.toRadians(((timeMs / 18f) * dir).toDouble())
+            canvas.drawLine(kx, knobY, kx + cos(rad).toFloat() * knobR * 0.75f, knobY + sin(rad).toFloat() * knobR * 0.75f, Paint().apply {
+                color = 0xFF94A3B8.toInt(); strokeWidth = 3f * scale
+            })
+        }
+
+        val drewBrand = ClipRenderPrimitives.drawInlineBranding(
+            canvas, toy.centerX(), knobY, rightKx - leftKx - knobR * 2.4f, scale, input,
+            0xFFFEF08A.toInt(), 0xFFFEF08A.toInt(), typeface, textSizeSp = 22f,
+        )
+        if (!drewBrand) {
+            canvas.drawText("MAGIC SKETCH", toy.centerX(), knobY + 7f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xFFFEF08A.toInt(); textSize = 22f * scale; this.typeface = Typeface.create(typeface, Typeface.BOLD_ITALIC); textAlign = Paint.Align.CENTER
+            })
+        }
+
+        val inner = RectF(etchRect.left + 18f * scale, etchRect.top + 16f * scale, etchRect.right - 18f * scale, etchRect.bottom - 16f * scale)
+        return ClipRenderPrimitives.computeAdaptiveLayout(
+            inner = inner, scale = scale, input = input, headerColor = 0xFF1F2329.toInt(),
+            coverFilter = ClipCoverFilter.NOIR_HIGH_CONTRAST, forceLandscapeSideBySide = w > h * 1.18f,
+        )
+    }
+
+    fun drawWatercolorWash(
+        canvas: Canvas,
+        w: Float,
+        h: Float,
+        scale: Float,
+        input: ClipRenderInput,
+        timeMs: Long,
+        typeface: Typeface,
+    ): ClipContentRegion {
+        val drift = sin(timeMs * 0.0014).toFloat() * 14f * scale
+        // Cardless full-bleed cold-press watercolor canvas with drifting pigment washes!
+        canvas.drawCircle(w * 0.24f + drift, h * 0.22f, min(w, h) * 0.36f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x3EF472B6 })
+        canvas.drawCircle(w * 0.78f - drift, h * 0.30f, min(w, h) * 0.34f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x3838BDF8 })
+        canvas.drawCircle(w * 0.52f, h * 0.78f + drift, min(w, h) * 0.38f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x38FBBF24 })
+
+        val footY = h - 38f * scale
+        ClipRenderPrimitives.drawSignatureBranding(
+            canvas, w / 2f, footY, w * 0.84f, scale, input,
+            0xFF3F2E26.toInt(), 0xFFDB2777.toInt(), typeface, textSizeSp = 23f,
+            drawSideRules = true, ruleColor = 0xFFD97706.toInt(), shadowColor = null,
+        )
+
+        val inner = RectF(34f * scale, 34f * scale, w - 34f * scale, footY - 30f * scale)
+        return ClipRenderPrimitives.computeAdaptiveLayout(
+            inner = inner, scale = scale, input = input, headerColor = 0xFF292524.toInt(),
+            coverShape = ClipCoverShape.ARCH, coverBorderColor = 0xFFDB2777.toInt(),
+            forceLandscapeSideBySide = w > h * 1.18f,
+        )
+    }
+
+    fun drawCyberHexSwarm(
+        canvas: Canvas,
+        w: Float,
+        h: Float,
+        scale: Float,
+        input: ClipRenderInput,
+        timeMs: Long,
+        typeface: Typeface,
+    ): ClipContentRegion {
+        val r = 42f * scale
+        val dx = r * 1.65f
+        val dy = r * 1.45f
+        val strokeP = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2f * scale }
+        var row = 0
+        var cy = 0f
+        while (cy < h + r) {
+            var cx = if (row % 2 == 0) 0f else dx * 0.5f
+            while (cx < w + r) {
+                val wave = sin(cx * 0.01 + cy * 0.01 - timeMs * 0.004).toFloat()
+                strokeP.color = if (wave > 0.35f) 0x6684CC16 else 0x2222D3EE
+                drawHexagonRing(canvas, cx, cy, r * 0.86f, strokeP)
+                cx += dx
+            }
+            cy += dy
+            row++
+        }
+        canvas.drawColor(0x78060B10)
+
+        val hdrY = 44f * scale
+        val drewBrand = ClipRenderPrimitives.drawInlineBranding(
+            canvas, 32f * scale, hdrY, w * 0.72f, scale, input,
+            0xFFECFCCB.toInt(), 0xFF84CC16.toInt(), typeface, textSizeSp = 22f, align = Paint.Align.LEFT,
+            shadowColor = 0xCC000000.toInt(),
+        )
+        if (!drewBrand) {
+            canvas.drawText("HEX SWARM // V4.2", 32f * scale, hdrY + 6f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xFF84CC16.toInt(); textSize = 19f * scale; this.typeface = typeface
+            })
+        }
+
+        val inner = RectF(32f * scale, hdrY + 28f * scale, w - 32f * scale, h - 28f * scale)
+        return ClipRenderPrimitives.computeAdaptiveLayout(
+            inner = inner, scale = scale, input = input, headerColor = 0xFFF7FEE7.toInt(),
+            lyricSurfaceStyle = ClipLyricSurfaceStyle.CRT_GLOW,
+            coverShape = ClipCoverShape.HEXAGON, coverBorderColor = 0xFF84CC16.toInt(),
+            forceLandscapeSideBySide = w > h * 1.18f,
+        )
+    }
+
+    fun drawCarDashboardNight(
+        canvas: Canvas,
+        w: Float,
+        h: Float,
+        scale: Float,
+        input: ClipRenderInput,
+        timeMs: Long,
+        typeface: Typeface,
+    ): ClipContentRegion {
+        // Animated passing highway lane markers above night cowl!
+        val roadH = h * 0.24f
+        val dashShift = ((timeMs * 0.14f) % (64f * scale))
+        val roadPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x26FFFFFF; strokeWidth = 3f * scale }
+        var dy = -64f * scale + dashShift
+        while (dy < roadH) {
+            canvas.drawLine(w * 0.5f, dy, w * 0.5f, (dy + 26f * scale).coerceAtMost(roadH), roadPaint)
+            dy += 64f * scale
+        }
+
+        val dash = RectF(w * 0.045f, h * 0.055f, w * 0.955f, h * 0.945f)
+        canvas.drawRoundRect(dash, 34f * scale, 34f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xCC080A12.toInt() })
+        canvas.drawRoundRect(dash, 34f * scale, 34f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFFEF4444.toInt(); style = Paint.Style.STROKE; strokeWidth = 2.5f * scale
+        })
+
+        val gaugeR = 46f * scale
+        val gaugeY = dash.bottom - 58f * scale
+        val leftGx = dash.left + 72f * scale
+        val rightGx = dash.right - 72f * scale
+        val rpmArcP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF38BDF8.toInt(); style = Paint.Style.STROKE; strokeWidth = 5f * scale; strokeCap = Paint.Cap.ROUND }
+        val redArcP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFEF4444.toInt(); style = Paint.Style.STROKE; strokeWidth = 5f * scale; strokeCap = Paint.Cap.ROUND }
+        listOf(leftGx to 0.68f, rightGx to 0.54f).forEach { (gx, sweepFrac) ->
+            val oval = RectF(gx - gaugeR, gaugeY - gaugeR, gx + gaugeR, gaugeY + gaugeR)
+            canvas.drawArc(oval, 135f, 270f, false, Paint(rpmArcP).apply { color = 0x33FFFFFF })
+            canvas.drawArc(oval, 135f, 200f * sweepFrac + 25f * sin(timeMs * 0.004).toFloat(), false, rpmArcP)
+            canvas.drawArc(oval, 340f, 65f, false, redArcP)
+            val needleA = Math.toRadians(135.0 + 220.0 * sweepFrac + 25.0 * sin(timeMs * 0.004))
+            canvas.drawLine(gx, gaugeY, gx + cos(needleA).toFloat() * gaugeR * 0.82f, gaugeY + sin(needleA).toFloat() * gaugeR * 0.82f, Paint().apply {
+                color = 0xFFFF3B30.toInt(); strokeWidth = 3f * scale; strokeCap = Paint.Cap.ROUND
+            })
+        }
+
+        val speed = 132 + (14 * sin(timeMs * 0.002)).toInt()
+        canvas.drawText("D4  $speed KM/H", dash.centerX(), gaugeY - 14f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFF38BDF8.toInt(); textSize = 19f * scale; this.typeface = typeface; textAlign = Paint.Align.CENTER
+        })
+        ClipRenderPrimitives.drawInlineBranding(
+            canvas, dash.centerX(), gaugeY + 20f * scale, rightGx - leftGx - gaugeR * 2.0f, scale, input,
+            0xFFF8FAFC.toInt(), 0xFFEF4444.toInt(), typeface, textSizeSp = 21f,
+        )
+
+        val inner = RectF(dash.left + 26f * scale, dash.top + 24f * scale, dash.right - 26f * scale, gaugeY - gaugeR - 14f * scale)
+        return ClipRenderPrimitives.computeAdaptiveLayout(
+            inner = inner, scale = scale, input = input, headerColor = 0xFFF8FAFC.toInt(),
+            lyricSurfaceStyle = ClipLyricSurfaceStyle.CRT_GLOW, coverShape = ClipCoverShape.CIRCLE,
+            coverBorderColor = 0xFFEF4444.toInt(), forceLandscapeSideBySide = w > h * 1.18f,
+        )
+    }
+
+    fun drawOrigamiFolded(
+        canvas: Canvas,
+        w: Float,
+        h: Float,
+        scale: Float,
+        input: ClipRenderInput,
+        timeMs: Long,
+        typeface: Typeface,
+    ): ClipContentRegion {
+        if (input.customization.backgroundStyle == ClipBackgroundStyle.THEME_DEFAULT) {
+            val triA = Path().apply { moveTo(0f, 0f); lineTo(w * 0.55f, 0f); lineTo(0f, h * 0.42f); close() }
+            val triB = Path().apply { moveTo(w, h); lineTo(w * 0.42f, h); lineTo(w, h * 0.55f); close() }
+            val triC = Path().apply { moveTo(w, 0f); lineTo(w * 0.65f, 0f); lineTo(w, h * 0.30f); close() }
+            canvas.drawPath(triA, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFE6DED0.toInt() })
+            canvas.drawPath(triB, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFD9CFC0.toInt() })
+            canvas.drawPath(triC, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFEA580C.toInt(); alpha = 210 })
+        }
+
+        val sheet = RectF(w * 0.06f, h * 0.06f, w * 0.94f, h * 0.94f)
+        val foldSize = 56f * scale
+        val cardPath = Path().apply {
+            moveTo(sheet.left, sheet.top)
+            lineTo(sheet.right - foldSize, sheet.top)
+            lineTo(sheet.right, sheet.top + foldSize)
+            lineTo(sheet.right, sheet.bottom)
+            lineTo(sheet.left, sheet.bottom)
+            close()
+        }
+        canvas.drawPath(cardPath, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFCF9F2.toInt() })
+        canvas.drawPath(cardPath, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFFD6CEC2.toInt(); style = Paint.Style.STROKE; strokeWidth = 2f * scale
+        })
+        val flap = Path().apply {
+            moveTo(sheet.right - foldSize, sheet.top)
+            lineTo(sheet.right - foldSize, sheet.top + foldSize)
+            lineTo(sheet.right, sheet.top + foldSize)
+            close()
+        }
+        canvas.drawPath(flap, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFE2DAD0.toInt() })
+
+        val footY = sheet.bottom - 28f * scale
+        ClipRenderPrimitives.drawSignatureBranding(
+            canvas, sheet.centerX(), footY, sheet.width() - 48f * scale, scale, input,
+            0xFF292524.toInt(), 0xFFEA580C.toInt(), typeface, textSizeSp = 22f,
+            drawSideRules = true, ruleColor = 0xFFEA580C.toInt(), shadowColor = null,
+        )
+
+        val inner = RectF(sheet.left + 26f * scale, sheet.top + 32f * scale, sheet.right - 26f * scale, footY - 28f * scale)
+        return ClipRenderPrimitives.computeAdaptiveLayout(
+            inner = inner, scale = scale, input = input, headerColor = 0xFF1C1917.toInt(),
+            coverShape = ClipCoverShape.DIAMOND, coverBorderColor = 0xFFEA580C.toInt(),
+            forceLandscapeSideBySide = w > h * 1.18f,
+        )
+    }
+
+    private fun drawHazardBar(canvas: Canvas, left: Float, top: Float, right: Float, bottom: Float, scale: Float, colA: Int, colB: Int) {
+        val save = canvas.save()
+        canvas.clipRect(left, top, right, bottom)
+        canvas.drawRect(left, top, right, bottom, Paint().apply { color = colB })
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = colA }
+        val h = bottom - top
+        val step = 36f * scale
+        var x = left - h
+        while (x < right + h) {
+            val stripe = Path().apply {
+                moveTo(x, bottom); lineTo(x + step * 0.5f, bottom)
+                lineTo(x + step * 0.5f + h, top); lineTo(x + h, top); close()
+            }
+            canvas.drawPath(stripe, p)
+            x += step
+        }
+        canvas.restoreToCount(save)
+    }
+
+    private fun drawHexagonRing(canvas: Canvas, cx: Float, cy: Float, r: Float, paint: Paint) {
+        val p = Path()
+        for (i in 0 until 6) {
+            val rad = Math.toRadians((60 * i - 30).toDouble())
+            val x = cx + cos(rad).toFloat() * r
+            val y = cy + sin(rad).toFloat() * r
+            if (i == 0) p.moveTo(x, y) else p.lineTo(x, y)
+        }
+        p.close()
+        canvas.drawPath(p, paint)
+    }
+}

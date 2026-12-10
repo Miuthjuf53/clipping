@@ -1,0 +1,895 @@
+package com.metrolist.music.clip.render
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.Rect
+import android.graphics.RectF
+import android.graphics.Shader
+import android.graphics.Typeface
+import com.metrolist.music.clip.model.ClipBackgroundStyle
+import com.metrolist.music.clip.model.ClipLayoutStyle
+import com.metrolist.music.clip.model.ClipRenderInput
+import com.metrolist.music.clip.model.SocialPlatform
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.min
+import kotlin.math.sin
+
+internal enum class ClipLyricSurfaceStyle {
+    STANDARD,
+    CHAT_BUBBLE,
+    SPLIT_FLAP_TILES,
+    NOTEBOOK_HIGHLIGHT,
+    COMIC_OUTLINE,
+    DUAL_STROKE_CINEMA,
+    VHS_CHROMATIC,
+    CRT_GLOW,
+    MONOCHROME_PIXEL,
+    RANSOM_CUTOUT,
+    MATRIX_PHOSPHOR,
+    SCENIC_SCRIM,
+    ROMANTIC_SERIF_GLOW,
+    CHALK_HANDWRITTEN,
+}
+
+internal enum class ClipCoverShape {
+    ROUNDED_RECT,
+    CIRCLE,
+    ARCH,
+    DIAMOND,
+    HEXAGON,
+    HEART,
+    STAMP,
+}
+
+internal enum class ClipCoverFilter {
+    NONE,
+    MONOCHROME_GREEN,
+    MONOCHROME_OLIVE,
+    SEPIA_WARM,
+    NOIR_HIGH_CONTRAST,
+    CYAN_BLUEPRINT,
+    NEWSPAPER_HALFTONE,
+    AMBER_PHOSPHOR,
+    THERMAL_HEAT,
+    ROMANTIC_SOFT,
+    COLD_BLUE_SAD,
+    FADED_MEMORY,
+}
+
+internal data class ClipContentRegion(
+    val contentBounds: RectF,
+    val coverRect: RectF,
+    val lyricBounds: RectF,
+    val titleY: Float,
+    val artistY: Float,
+    val headerTextColor: Int,
+    val useDarkOverlay: Boolean = false,
+    val suppressDefaultCoverCard: Boolean = false,
+    val suppressHeaderTrackText: Boolean = false,
+    val lyricSurfaceStyle: ClipLyricSurfaceStyle = ClipLyricSurfaceStyle.STANDARD,
+    val coverFilter: ClipCoverFilter = ClipCoverFilter.NONE,
+    val coverShape: ClipCoverShape = ClipCoverShape.ROUNDED_RECT,
+    val coverBorderColor: Int? = null,
+    val coverBorderWidthDp: Float = 2.4f,
+    val lyricTextShadowColor: Int? = null,
+    val forceCenterHeaderText: Boolean? = null,
+)
+
+internal object ClipRenderPrimitives {
+
+    fun drawBackgroundBase(
+        canvas: Canvas,
+        w: Float,
+        h: Float,
+        input: ClipRenderInput,
+    ) {
+        when (input.customization.backgroundStyle) {
+            ClipBackgroundStyle.ALBUM_BLUR -> {
+                drawAlbumBlurBackground(
+                    canvas = canvas,
+                    w = w,
+                    h = h,
+                    bitmap = input.blurredCoverArt ?: input.coverArt,
+                    fallbackColor = input.effectiveBgPrimary,
+                )
+            }
+            ClipBackgroundStyle.SOLID_CUSTOM -> {
+                canvas.drawColor(input.effectiveBgPrimary)
+            }
+            ClipBackgroundStyle.GRADIENT_CUSTOM -> {
+                val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    shader = LinearGradient(
+                        0f, 0f, w, h,
+                        intArrayOf(input.effectiveBgPrimary, input.effectiveBgSecondary),
+                        null,
+                        Shader.TileMode.CLAMP,
+                    )
+                }
+                canvas.drawRect(0f, 0f, w, h, paint)
+            }
+            ClipBackgroundStyle.THEME_DEFAULT -> {
+                val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    shader = LinearGradient(
+                        0f, 0f, 0f, h,
+                        input.effectiveBgPrimary,
+                        input.effectiveBgSecondary,
+                        Shader.TileMode.CLAMP,
+                    )
+                }
+                canvas.drawRect(0f, 0f, w, h, paint)
+            }
+        }
+    }
+
+    fun drawAlbumBlurBackground(
+        canvas: Canvas,
+        w: Float,
+        h: Float,
+        bitmap: Bitmap?,
+        fallbackColor: Int,
+        scrimAlpha: Int = 148,
+    ) {
+        if (bitmap != null && !bitmap.isRecycled) {
+            drawBitmapCenterCrop(canvas, bitmap, RectF(0f, 0f, w, h), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+            canvas.drawColor(Color.argb(scrimAlpha, 10, 10, 18))
+        } else {
+            canvas.drawColor(fallbackColor)
+        }
+    }
+
+    fun drawBitmapCenterCrop(
+        canvas: Canvas,
+        bitmap: Bitmap,
+        dst: RectF,
+        paint: Paint,
+    ) {
+        if (bitmap.isRecycled || bitmap.width <= 0 || bitmap.height <= 0 || dst.width() <= 0f || dst.height() <= 0f) {
+            return
+        }
+        val srcRatio = bitmap.width.toFloat() / bitmap.height.toFloat()
+        val dstRatio = dst.width() / dst.height()
+        val srcRect = if (srcRatio > dstRatio) {
+            val cropW = (bitmap.height * dstRatio).toInt().coerceAtLeast(1).coerceAtMost(bitmap.width)
+            val left = ((bitmap.width - cropW) / 2).coerceAtLeast(0)
+            Rect(left, 0, left + cropW, bitmap.height)
+        } else {
+            val cropH = (bitmap.width / dstRatio).toInt().coerceAtLeast(1).coerceAtMost(bitmap.height)
+            val top = ((bitmap.height - cropH) / 2).coerceAtLeast(0)
+            Rect(0, top, bitmap.width, top + cropH)
+        }
+        canvas.drawBitmap(bitmap, srcRect, dst, paint)
+    }
+
+    fun createCoverFilter(filter: ClipCoverFilter): ColorMatrixColorFilter? {
+        return when (filter) {
+            ClipCoverFilter.NONE -> null
+            ClipCoverFilter.MONOCHROME_GREEN -> {
+                val bw = ColorMatrix().apply { setSaturation(0f) }
+                val tint = ColorMatrix(
+                    floatArrayOf(
+                        0.42f, 0f, 0f, 0f, 20f,
+                        0f, 0.72f, 0f, 0f, 45f,
+                        0f, 0f, 0.18f, 0f, 12f,
+                        0f, 0f, 0f, 1f, 0f,
+                    )
+                )
+                bw.postConcat(tint)
+                ColorMatrixColorFilter(bw)
+            }
+            ClipCoverFilter.MONOCHROME_OLIVE -> {
+                val bw = ColorMatrix().apply { setSaturation(0f) }
+                val tint = ColorMatrix(
+                    floatArrayOf(
+                        0.48f, 0f, 0f, 0f, 22f,
+                        0f, 0.62f, 0f, 0f, 38f,
+                        0f, 0f, 0.12f, 0f, 8f,
+                        0f, 0f, 0f, 1f, 0f,
+                    )
+                )
+                bw.postConcat(tint)
+                ColorMatrixColorFilter(bw)
+            }
+            ClipCoverFilter.SEPIA_WARM -> {
+                val bw = ColorMatrix().apply { setSaturation(0.25f) }
+                val sepia = ColorMatrix().apply { setScale(1.04f, 0.90f, 0.72f, 1f) }
+                bw.postConcat(sepia)
+                ColorMatrixColorFilter(bw)
+            }
+            ClipCoverFilter.NOIR_HIGH_CONTRAST -> {
+                val bw = ColorMatrix().apply { setSaturation(0f) }
+                val contrast = ColorMatrix(
+                    floatArrayOf(
+                        1.45f, 0f, 0f, 0f, -35f,
+                        0f, 1.45f, 0f, 0f, -35f,
+                        0f, 0f, 1.45f, 0f, -35f,
+                        0f, 0f, 0f, 1f, 0f,
+                    )
+                )
+                bw.postConcat(contrast)
+                ColorMatrixColorFilter(bw)
+            }
+            ClipCoverFilter.CYAN_BLUEPRINT -> {
+                val bw = ColorMatrix().apply { setSaturation(0f) }
+                val cyan = ColorMatrix(
+                    floatArrayOf(
+                        0.15f, 0f, 0f, 0f, 10f,
+                        0f, 0.68f, 0f, 0f, 48f,
+                        0f, 0f, 1.05f, 0f, 92f,
+                        0f, 0f, 0f, 1f, 0f,
+                    )
+                )
+                bw.postConcat(cyan)
+                ColorMatrixColorFilter(bw)
+            }
+            ClipCoverFilter.NEWSPAPER_HALFTONE -> {
+                val bw = ColorMatrix().apply { setSaturation(0f) }
+                val paper = ColorMatrix(
+                    floatArrayOf(
+                        1.15f, 0f, 0f, 0f, 10f,
+                        0f, 1.12f, 0f, 0f, 6f,
+                        0f, 0f, 1.02f, 0f, -4f,
+                        0f, 0f, 0f, 1f, 0f,
+                    )
+                )
+                bw.postConcat(paper)
+                ColorMatrixColorFilter(bw)
+            }
+            ClipCoverFilter.AMBER_PHOSPHOR -> {
+                val bw = ColorMatrix().apply { setSaturation(0f) }
+                val amber = ColorMatrix(
+                    floatArrayOf(
+                        1.05f, 0f, 0f, 0f, 20f,
+                        0f, 0.66f, 0f, 0f, 10f,
+                        0f, 0f, 0.14f, 0f, 0f,
+                        0f, 0f, 0f, 1f, 0f,
+                    )
+                )
+                bw.postConcat(amber)
+                ColorMatrixColorFilter(bw)
+            }
+            ClipCoverFilter.THERMAL_HEAT -> {
+                val heat = ColorMatrix(
+                    floatArrayOf(
+                        1.55f, 0.35f, -0.45f, 0f, 35f,
+                        -0.25f, 0.95f, 0.45f, 0f, -20f,
+                        -0.65f, -0.30f, 1.85f, 0f, 25f,
+                        0f, 0f, 0f, 1f, 0f,
+                    )
+                )
+                ColorMatrixColorFilter(heat)
+            }
+            ClipCoverFilter.ROMANTIC_SOFT -> {
+                val soft = ColorMatrix().apply { setSaturation(0.85f) }
+                val rose = ColorMatrix(
+                    floatArrayOf(
+                        1.08f, 0f, 0f, 0f, 14f,
+                        0f, 0.96f, 0f, 0f, 4f,
+                        0f, 0f, 0.98f, 0f, 8f,
+                        0f, 0f, 0f, 1f, 0f,
+                    )
+                )
+                soft.postConcat(rose)
+                ColorMatrixColorFilter(soft)
+            }
+            ClipCoverFilter.COLD_BLUE_SAD -> {
+                val cool = ColorMatrix().apply { setSaturation(0.45f) }
+                val blueTint = ColorMatrix(
+                    floatArrayOf(
+                        0.84f, 0f, 0f, 0f, -6f,
+                        0f, 0.94f, 0f, 0f, 4f,
+                        0f, 0f, 1.16f, 0f, 18f,
+                        0f, 0f, 0f, 1f, 0f,
+                    )
+                )
+                cool.postConcat(blueTint)
+                ColorMatrixColorFilter(cool)
+            }
+            ClipCoverFilter.FADED_MEMORY -> {
+                val faded = ColorMatrix().apply { setSaturation(0.32f) }
+                val haze = ColorMatrix(
+                    floatArrayOf(
+                        0.96f, 0f, 0f, 0f, 18f,
+                        0f, 0.94f, 0f, 0f, 16f,
+                        0f, 0f, 0.88f, 0f, 14f,
+                        0f, 0f, 0f, 1f, 0f,
+                    )
+                )
+                faded.postConcat(haze)
+                ColorMatrixColorFilter(faded)
+            }
+        }
+    }
+
+    fun createCoverShapePath(
+        dst: RectF,
+        shape: ClipCoverShape,
+        cornerRadius: Float,
+    ): Path {
+        val path = Path()
+        val cx = dst.centerX()
+        val cy = dst.centerY()
+        val rx = dst.width() * 0.5f
+        val ry = dst.height() * 0.5f
+        when (shape) {
+            ClipCoverShape.ROUNDED_RECT -> {
+                if (cornerRadius > 0f) {
+                    path.addRoundRect(dst, cornerRadius, cornerRadius, Path.Direction.CW)
+                } else {
+                    path.addRect(dst, Path.Direction.CW)
+                }
+            }
+            ClipCoverShape.CIRCLE -> {
+                path.addOval(dst, Path.Direction.CW)
+            }
+            ClipCoverShape.ARCH -> {
+                val archH = dst.width() * 0.5f
+                path.moveTo(dst.left, dst.bottom)
+                path.lineTo(dst.left, dst.top + archH)
+                path.arcTo(
+                    RectF(dst.left, dst.top, dst.right, dst.top + archH * 2f),
+                    180f, 180f, false,
+                )
+                path.lineTo(dst.right, dst.bottom)
+                path.close()
+            }
+            ClipCoverShape.DIAMOND -> {
+                path.moveTo(cx, dst.top)
+                path.lineTo(dst.right, cy)
+                path.lineTo(cx, dst.bottom)
+                path.lineTo(dst.left, cy)
+                path.close()
+            }
+            ClipCoverShape.HEXAGON -> {
+                val r = min(rx, ry)
+                for (i in 0 until 6) {
+                    val angle = (-PI / 2.0) + i * (PI / 3.0)
+                    val px = cx + (cos(angle) * r).toFloat()
+                    val py = cy + (sin(angle) * r).toFloat()
+                    if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
+                }
+                path.close()
+            }
+            ClipCoverShape.HEART -> {
+                val w = dst.width()
+                val h = dst.height()
+                path.moveTo(cx, dst.top + h * 0.92f)
+                path.cubicTo(
+                    dst.left - w * 0.05f, dst.top + h * 0.56f,
+                    dst.left + w * 0.02f, dst.top + h * 0.04f,
+                    cx, dst.top + h * 0.28f,
+                )
+                path.cubicTo(
+                    dst.right - w * 0.02f, dst.top + h * 0.04f,
+                    dst.right + w * 0.05f, dst.top + h * 0.56f,
+                    cx, dst.top + h * 0.92f,
+                )
+                path.close()
+            }
+            ClipCoverShape.STAMP -> {
+                val inset = min(dst.width(), dst.height()) * 0.045f
+                val inner = RectF(dst.left + inset, dst.top + inset, dst.right - inset, dst.bottom - inset)
+                path.addRoundRect(inner, cornerRadius.coerceAtLeast(4f), cornerRadius.coerceAtLeast(4f), Path.Direction.CW)
+            }
+        }
+        return path
+    }
+
+    fun drawCoverBitmapStyled(
+        canvas: Canvas,
+        bitmap: Bitmap?,
+        dst: RectF,
+        cornerRadius: Float,
+        filter: ClipCoverFilter = ClipCoverFilter.NONE,
+        fallbackColor: Int = 0x44FFFFFF,
+        borderColor: Int? = null,
+        borderWidth: Float = 0f,
+        alpha: Int = 255,
+        shape: ClipCoverShape = ClipCoverShape.ROUNDED_RECT,
+    ) {
+        if (shape == ClipCoverShape.STAMP) {
+            val stampPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = borderColor ?: Color.WHITE
+                this.alpha = alpha
+            }
+            canvas.drawRect(dst, stampPaint)
+            val notchCount = 8
+            val notchR = min(dst.width(), dst.height()) * 0.036f
+            val cutPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = fallbackColor }
+            for (i in 0..notchCount) {
+                val frac = i.toFloat() / notchCount
+                canvas.drawCircle(dst.left + frac * dst.width(), dst.top, notchR, cutPaint)
+                canvas.drawCircle(dst.left + frac * dst.width(), dst.bottom, notchR, cutPaint)
+                canvas.drawCircle(dst.left, dst.top + frac * dst.height(), notchR, cutPaint)
+                canvas.drawCircle(dst.right, dst.top + frac * dst.height(), notchR, cutPaint)
+            }
+        }
+
+        val clipPath = createCoverShapePath(dst, shape, cornerRadius)
+        val save = canvas.save()
+        canvas.clipPath(clipPath)
+
+        if (bitmap != null && !bitmap.isRecycled) {
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+                this.alpha = alpha
+                colorFilter = createCoverFilter(filter)
+            }
+            drawBitmapCenterCrop(canvas, bitmap, dst, paint)
+        } else {
+            canvas.drawRect(
+                dst,
+                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = fallbackColor }
+            )
+        }
+        canvas.restoreToCount(save)
+
+        if (borderColor != null && borderWidth > 0f && shape != ClipCoverShape.STAMP) {
+            canvas.drawPath(
+                clipPath,
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = borderColor
+                    style = Paint.Style.STROKE
+                    strokeWidth = borderWidth
+                }
+            )
+        }
+    }
+
+    fun drawBrandLogoBitmap(
+        canvas: Canvas,
+        logo: Bitmap,
+        rect: RectF,
+        circular: Boolean = true,
+        cornerRadius: Float = 8f,
+        filter: ClipCoverFilter = ClipCoverFilter.NONE,
+        borderColor: Int? = null,
+        borderStrokeWidth: Float = 0f,
+        alpha: Int = 255,
+    ) {
+        if (logo.isRecycled || rect.width() <= 0f || rect.height() <= 0f) return
+        val save = canvas.save()
+        val clipPath = Path().apply {
+            if (circular) {
+                addOval(rect, Path.Direction.CW)
+            } else {
+                addRoundRect(rect, cornerRadius, cornerRadius, Path.Direction.CW)
+            }
+        }
+        canvas.clipPath(clipPath)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+            this.alpha = alpha
+            colorFilter = createCoverFilter(filter)
+        }
+        drawBitmapCenterCrop(canvas, logo, rect, paint)
+        canvas.restoreToCount(save)
+
+        if (borderColor != null && borderStrokeWidth > 0f) {
+            val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = borderColor
+                style = Paint.Style.STROKE
+                strokeWidth = borderStrokeWidth
+            }
+            if (circular) {
+                canvas.drawOval(rect, strokePaint)
+            } else {
+                canvas.drawRoundRect(rect, cornerRadius, cornerRadius, strokePaint)
+            }
+        }
+    }
+
+    fun drawSocialVectorIcon(
+        canvas: Canvas,
+        platform: SocialPlatform,
+        cx: Float,
+        cy: Float,
+        size: Float,
+        color: Int,
+        alpha: Int = 255,
+    ) {
+        if (platform == SocialPlatform.NONE || size <= 0f) return
+        val r = size * 0.44f
+        val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = color
+            this.alpha = alpha
+            style = Paint.Style.STROKE
+            strokeWidth = (size * 0.12f).coerceAtLeast(1.5f)
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
+        val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = color
+            this.alpha = alpha
+            style = Paint.Style.FILL
+        }
+
+        when (platform) {
+            SocialPlatform.INSTAGRAM -> {
+                val rect = RectF(cx - r, cy - r, cx + r, cy + r)
+                canvas.drawRoundRect(rect, r * 0.45f, r * 0.45f, strokePaint)
+                canvas.drawCircle(cx, cy, r * 0.36f, strokePaint)
+                canvas.drawCircle(cx + r * 0.48f, cy - r * 0.48f, (size * 0.08f).coerceAtLeast(1.2f), fillPaint)
+            }
+            SocialPlatform.TIKTOK -> {
+                val stemX = cx + r * 0.15f
+                canvas.drawLine(stemX, cy - r * 0.72f, stemX, cy + r * 0.45f, strokePaint)
+                canvas.drawArc(
+                    RectF(stemX, cy - r * 0.75f, stemX + r * 0.65f, cy - r * 0.05f),
+                    180f, -95f, false, strokePaint
+                )
+                canvas.drawCircle(cx - r * 0.18f, cy + r * 0.48f, r * 0.30f, strokePaint)
+            }
+            SocialPlatform.YOUTUBE -> {
+                val rect = RectF(cx - r * 1.12f, cy - r * 0.76f, cx + r * 1.12f, cy + r * 0.76f)
+                canvas.drawRoundRect(rect, r * 0.35f, r * 0.35f, strokePaint)
+                val tri = Path().apply {
+                    moveTo(cx - r * 0.25f, cy - r * 0.36f)
+                    lineTo(cx + r * 0.45f, cy)
+                    lineTo(cx - r * 0.25f, cy + r * 0.36f)
+                    close()
+                }
+                canvas.drawPath(tri, fillPaint)
+            }
+            SocialPlatform.X -> {
+                val d = r * 0.68f
+                canvas.drawLine(cx - d, cy - d, cx + d, cy + d, strokePaint)
+                canvas.drawLine(cx + d, cy - d, cx - d, cy + d, strokePaint)
+            }
+            SocialPlatform.MUSIC -> {
+                canvas.drawLine(cx - r * 0.15f, cy - r * 0.65f, cx - r * 0.15f, cy + r * 0.45f, strokePaint)
+                canvas.drawLine(cx + r * 0.48f, cy - r * 0.80f, cx + r * 0.48f, cy + r * 0.30f, strokePaint)
+                canvas.drawLine(cx - r * 0.15f, cy - r * 0.65f, cx + r * 0.48f, cy - r * 0.80f, strokePaint)
+                canvas.drawCircle(cx - r * 0.36f, cy + r * 0.48f, r * 0.24f, fillPaint)
+                canvas.drawCircle(cx + r * 0.26f, cy + r * 0.34f, r * 0.24f, fillPaint)
+            }
+            SocialPlatform.NONE -> Unit
+        }
+    }
+
+    /**
+     * Draws an inline or pill branding lockup (optional logo + social icon + normalized @handle).
+     * Returns true if anything was drawn.
+     */
+    fun drawInlineBranding(
+        canvas: Canvas,
+        centerX: Float,
+        centerY: Float,
+        maxWidth: Float,
+        scale: Float,
+        input: ClipRenderInput,
+        textColor: Int,
+        accentColor: Int,
+        typeface: Typeface,
+        textSizeSp: Float = 24f,
+        align: Paint.Align = Paint.Align.CENTER,
+        pillBgColor: Int? = null,
+        pillBorderColor: Int? = null,
+        logoFilter: ClipCoverFilter = ClipCoverFilter.NONE,
+        circularLogo: Boolean = true,
+        shadowColor: Int? = null,
+    ): Boolean {
+        val branding = input.branding
+        if (!branding.hasAnyBranding) return false
+
+        val handleText = formatHandle(branding.handle)
+        val logo = branding.logoBitmap?.takeIf { !it.isRecycled }
+        val showSocial = branding.platform != SocialPlatform.NONE && handleText.isNotEmpty()
+
+        val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = textColor
+            textSize = textSizeSp * scale
+            this.typeface = Typeface.create(typeface, Typeface.BOLD)
+            textAlign = Paint.Align.LEFT
+            if (shadowColor != null) {
+                setShadowLayer(6f * scale, 0f, 2f * scale, shadowColor)
+            }
+        }
+        val logoSize = if (logo != null) textSizeSp * scale * 1.50f else 0f
+        val iconSize = if (showSocial) textSizeSp * scale * 1.10f else 0f
+        val gap = 9f * scale
+        val padX = if (pillBgColor != null) 14f * scale else 0f
+        val padY = if (pillBgColor != null) 7f * scale else 0f
+
+        val fixedW = (if (logo != null) logoSize + (if (showSocial || handleText.isNotEmpty()) gap else 0f) else 0f) +
+            (if (showSocial) iconSize + (if (handleText.isNotEmpty()) gap * 0.75f else 0f) else 0f)
+        val availTextW = (maxWidth - padX * 2f - fixedW).coerceAtLeast(24f * scale)
+        val drawnHandle = if (handleText.isNotEmpty()) ellipsizeText(handleText, textPaint, availTextW) else ""
+        val handleW = if (drawnHandle.isNotEmpty()) textPaint.measureText(drawnHandle) else 0f
+        val totalContentW = (fixedW + handleW).coerceAtMost(maxWidth - padX * 2f)
+        val boxW = totalContentW + padX * 2f
+        val boxH = maxOf(logoSize, textSizeSp * scale * 1.25f) + padY * 2f
+
+        val leftX = when (align) {
+            Paint.Align.LEFT -> centerX
+            Paint.Align.RIGHT -> centerX - boxW
+            Paint.Align.CENTER -> centerX - boxW / 2f
+        }
+
+        if (pillBgColor != null) {
+            val pillRect = RectF(leftX, centerY - boxH / 2f, leftX + boxW, centerY + boxH / 2f)
+            canvas.drawRoundRect(pillRect, boxH / 2f, boxH / 2f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = pillBgColor
+            })
+            if (pillBorderColor != null) {
+                canvas.drawRoundRect(pillRect, boxH / 2f, boxH / 2f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = pillBorderColor
+                    style = Paint.Style.STROKE
+                    strokeWidth = 1.6f * scale
+                })
+            }
+        }
+
+        var cursorX = leftX + padX
+        if (logo != null) {
+            val lRect = RectF(cursorX, centerY - logoSize / 2f, cursorX + logoSize, centerY + logoSize / 2f)
+            drawBrandLogoBitmap(
+                canvas = canvas,
+                logo = logo,
+                rect = lRect,
+                circular = circularLogo,
+                cornerRadius = 5f * scale,
+                filter = logoFilter,
+                borderColor = accentColor,
+                borderStrokeWidth = 1.6f * scale,
+            )
+            cursorX += logoSize + gap
+        }
+        if (showSocial) {
+            drawSocialVectorIcon(
+                canvas = canvas,
+                platform = branding.platform,
+                cx = cursorX + iconSize / 2f,
+                cy = centerY,
+                size = iconSize,
+                color = accentColor,
+            )
+            cursorX += iconSize + gap * 0.75f
+        }
+        if (drawnHandle.isNotEmpty()) {
+            val fm = textPaint.fontMetrics
+            val baseline = centerY - (fm.ascent + fm.descent) / 2f
+            canvas.drawText(drawnHandle, cursorX, baseline, textPaint)
+        }
+        return true
+    }
+
+    /**
+     * Draws an organic, pill-free signature lockup with optional decorative hairline rules
+     * so the handle belongs directly to the world (letter sign-off, chalk ledge, sky watermark).
+     */
+    fun drawSignatureBranding(
+        canvas: Canvas,
+        centerX: Float,
+        centerY: Float,
+        maxWidth: Float,
+        scale: Float,
+        input: ClipRenderInput,
+        textColor: Int,
+        accentColor: Int,
+        typeface: Typeface,
+        textSizeSp: Float = 24f,
+        drawSideRules: Boolean = true,
+        ruleColor: Int = accentColor,
+        shadowColor: Int? = 0x88000000.toInt(),
+    ): Boolean {
+        if (!input.branding.hasAnyBranding) return false
+        if (drawSideRules) {
+            val ruleW = (maxWidth * 0.16f).coerceIn(24f * scale, 72f * scale)
+            val rulePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = ruleColor
+                alpha = 145
+                strokeWidth = 1.8f * scale
+            }
+            val spanHalf = (maxWidth * 0.34f).coerceAtMost(230f * scale)
+            canvas.drawLine(centerX - spanHalf - ruleW, centerY, centerX - spanHalf, centerY, rulePaint)
+            canvas.drawLine(centerX + spanHalf, centerY, centerX + spanHalf + ruleW, centerY, rulePaint)
+        }
+        return drawInlineBranding(
+            canvas = canvas,
+            centerX = centerX,
+            centerY = centerY,
+            maxWidth = maxWidth * 0.86f,
+            scale = scale,
+            input = input,
+            textColor = textColor,
+            accentColor = accentColor,
+            typeface = typeface,
+            textSizeSp = textSizeSp,
+            align = Paint.Align.CENTER,
+            pillBgColor = null,
+            pillBorderColor = null,
+            shadowColor = shadowColor,
+        )
+    }
+
+    fun formatHandle(raw: String): String {
+        val trimmed = raw.trim()
+        if (trimmed.isEmpty()) return ""
+        return if (trimmed.startsWith("@")) trimmed else "@$trimmed"
+    }
+
+    fun ellipsizeText(text: String, paint: Paint, maxWidth: Float): String {
+        if (maxWidth <= 0f) return ""
+        if (paint.measureText(text) <= maxWidth) return text
+        var trimmed = text
+        while (trimmed.length > 1 && paint.measureText("$trimmed…") > maxWidth) {
+            trimmed = trimmed.dropLast(1)
+        }
+        return if (trimmed.isEmpty()) "…" else "$trimmed…"
+    }
+
+    /**
+     * Computes clean adaptive cover/title/artist/lyric bounds inside [inner] across 1:1, 4:5, 9:16, and 16:9.
+     */
+    fun computeAdaptiveLayout(
+        inner: RectF,
+        scale: Float,
+        input: ClipRenderInput,
+        headerColor: Int,
+        coverSizeMultiplier: Float = 1f,
+        topPadding: Float = 14f * scale,
+        bottomPadding: Float = 14f * scale,
+        suppressDefaultCoverCard: Boolean = false,
+        suppressHeaderTrackText: Boolean = false,
+        lyricSurfaceStyle: ClipLyricSurfaceStyle = ClipLyricSurfaceStyle.STANDARD,
+        coverFilter: ClipCoverFilter = ClipCoverFilter.NONE,
+        forceLandscapeSideBySide: Boolean = false,
+        coverShape: ClipCoverShape = ClipCoverShape.ROUNDED_RECT,
+        coverBorderColor: Int? = null,
+        coverBorderWidthDp: Float = 2.4f,
+        lyricTextShadowColor: Int? = null,
+    ): ClipContentRegion {
+        val isNoLyrics = input.lyrics.isEmpty()
+        val isLandscape = inner.width() > inner.height() * 1.18f
+        val top = inner.top + topPadding
+        val bottom = inner.bottom - bottomPadding
+        val availH = (bottom - top).coerceAtLeast(120f * scale)
+        val availW = inner.width()
+
+        if (isLandscape && (forceLandscapeSideBySide || !suppressDefaultCoverCard)) {
+            if (isNoLyrics) {
+                val coverSize = min(availH * 0.54f, availW * 0.28f) * coverSizeMultiplier
+                val coverX = inner.left + 20f * scale
+                val coverY = top + (availH - coverSize) * 0.22f
+                val coverRect = RectF(coverX, coverY, coverX + coverSize, coverY + coverSize)
+                val rightLeft = coverRect.right + 28f * scale
+                val titleY = coverY + coverSize * 0.34f
+                val artistY = titleY + 34f * scale
+                val lyricRect = RectF(rightLeft, artistY + 24f * scale, inner.right - 16f * scale, bottom)
+                return ClipContentRegion(
+                    contentBounds = inner,
+                    coverRect = coverRect,
+                    lyricBounds = lyricRect,
+                    titleY = titleY,
+                    artistY = artistY,
+                    headerTextColor = headerColor,
+                    suppressDefaultCoverCard = suppressDefaultCoverCard,
+                    suppressHeaderTrackText = suppressHeaderTrackText,
+                    lyricSurfaceStyle = lyricSurfaceStyle,
+                    coverFilter = coverFilter,
+                    coverShape = coverShape,
+                    coverBorderColor = coverBorderColor,
+                    coverBorderWidthDp = coverBorderWidthDp,
+                    lyricTextShadowColor = lyricTextShadowColor,
+                    forceCenterHeaderText = false,
+                )
+            }
+
+            if (forceLandscapeSideBySide || input.effectiveLayout != ClipLayoutStyle.BOTTOM_THIRD) {
+                val leftPaneW = min(availW * 0.34f, availH * 0.85f)
+                val coverSize = min(leftPaneW * 0.78f, availH * 0.56f) * coverSizeMultiplier
+                val coverX = inner.left + (leftPaneW - coverSize) / 2f
+                val coverY = top + (availH - coverSize) * 0.25f
+                val coverRect = RectF(coverX, coverY, coverX + coverSize, coverY + coverSize)
+                val titleY = coverRect.bottom + 34f * scale
+                val artistY = titleY + 30f * scale
+                val lyricRect = RectF(
+                    inner.left + leftPaneW + 18f * scale,
+                    top + 10f * scale,
+                    inner.right - 12f * scale,
+                    bottom - 6f * scale,
+                )
+                return ClipContentRegion(
+                    contentBounds = RectF(inner.left, inner.top, inner.left + leftPaneW, inner.bottom),
+                    coverRect = coverRect,
+                    lyricBounds = lyricRect,
+                    titleY = titleY,
+                    artistY = artistY,
+                    headerTextColor = headerColor,
+                    suppressDefaultCoverCard = suppressDefaultCoverCard,
+                    suppressHeaderTrackText = suppressHeaderTrackText,
+                    lyricSurfaceStyle = lyricSurfaceStyle,
+                    coverFilter = coverFilter,
+                    coverShape = coverShape,
+                    coverBorderColor = coverBorderColor,
+                    coverBorderWidthDp = coverBorderWidthDp,
+                    lyricTextShadowColor = lyricTextShadowColor,
+                    forceCenterHeaderText = true,
+                )
+            }
+        }
+
+        if (isNoLyrics) {
+            val coverSize = min(availW * 0.44f, availH * 0.40f) * coverSizeMultiplier
+            val coverX = inner.centerX() - coverSize / 2f
+            val coverY = top + availH * 0.06f
+            val coverRect = RectF(coverX, coverY, coverX + coverSize, coverY + coverSize)
+            val titleY = coverRect.bottom + 42f * scale
+            val artistY = titleY + 34f * scale
+            val lyricRect = RectF(inner.left, artistY + 26f * scale, inner.right, bottom)
+            return ClipContentRegion(
+                contentBounds = inner,
+                coverRect = coverRect,
+                lyricBounds = lyricRect,
+                titleY = titleY,
+                artistY = artistY,
+                headerTextColor = headerColor,
+                suppressDefaultCoverCard = suppressDefaultCoverCard,
+                suppressHeaderTrackText = suppressHeaderTrackText,
+                lyricSurfaceStyle = lyricSurfaceStyle,
+                coverFilter = coverFilter,
+                coverShape = coverShape,
+                coverBorderColor = coverBorderColor,
+                coverBorderWidthDp = coverBorderWidthDp,
+                lyricTextShadowColor = lyricTextShadowColor,
+                forceCenterHeaderText = true,
+            )
+        }
+
+        val layout = input.effectiveLayout
+        if (layout == ClipLayoutStyle.SPLIT_COVER_TOP) {
+            val coverSize = min(availW * 0.30f, availH * 0.26f) * coverSizeMultiplier
+            val coverX = inner.centerX() - coverSize / 2f
+            val coverY = top + 4f * scale
+            val coverRect = RectF(coverX, coverY, coverX + coverSize, coverY + coverSize)
+            val titleY = coverRect.bottom + 34f * scale
+            val artistY = titleY + 28f * scale
+            val lyricRect = RectF(inner.left, artistY + 18f * scale, inner.right, bottom)
+            return ClipContentRegion(
+                contentBounds = inner,
+                coverRect = coverRect,
+                lyricBounds = lyricRect,
+                titleY = titleY,
+                artistY = artistY,
+                headerTextColor = headerColor,
+                suppressDefaultCoverCard = suppressDefaultCoverCard,
+                suppressHeaderTrackText = suppressHeaderTrackText,
+                lyricSurfaceStyle = lyricSurfaceStyle,
+                coverFilter = coverFilter,
+                coverShape = coverShape,
+                coverBorderColor = coverBorderColor,
+                coverBorderWidthDp = coverBorderWidthDp,
+                lyricTextShadowColor = lyricTextShadowColor,
+                forceCenterHeaderText = true,
+            )
+        }
+
+        val compactCover = min(availW * 0.16f, availH * 0.16f).coerceIn(58f * scale, 114f * scale) * coverSizeMultiplier
+        val coverRect = RectF(inner.left, top, inner.left + compactCover, top + compactCover)
+        val titleY = coverRect.top + compactCover * 0.44f
+        val artistY = coverRect.top + compactCover * 0.80f
+        val lyricRect = RectF(inner.left, coverRect.bottom + 18f * scale, inner.right, bottom)
+        return ClipContentRegion(
+            contentBounds = inner,
+            coverRect = coverRect,
+            lyricBounds = lyricRect,
+            titleY = titleY,
+            artistY = artistY,
+            headerTextColor = headerColor,
+            suppressDefaultCoverCard = suppressDefaultCoverCard,
+            suppressHeaderTrackText = suppressHeaderTrackText,
+            lyricSurfaceStyle = lyricSurfaceStyle,
+            coverFilter = coverFilter,
+            coverShape = coverShape,
+            coverBorderColor = coverBorderColor,
+            coverBorderWidthDp = coverBorderWidthDp,
+            lyricTextShadowColor = lyricTextShadowColor,
+            forceCenterHeaderText = false,
+        )
+    }
+}

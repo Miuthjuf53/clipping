@@ -1,0 +1,166 @@
+package com.metrolist.music.clip
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import androidx.test.core.app.ApplicationProvider
+import com.metrolist.music.clip.model.AspectRatioOption
+import com.metrolist.music.clip.model.ClipBranding
+import com.metrolist.music.clip.model.ClipCustomization
+import com.metrolist.music.clip.model.ClipLyricsProcessor
+import com.metrolist.music.clip.model.ClipRenderInput
+import com.metrolist.music.clip.model.ClipThemeMood
+import com.metrolist.music.clip.model.SocialPlatform
+import com.metrolist.music.clip.model.VideoQuality
+import com.metrolist.music.clip.render.ClipFrameRenderer
+import com.metrolist.music.clip.render.ClipTypefaceCache
+import com.metrolist.music.clip.theme.ClipThemes
+import com.metrolist.music.db.entities.LyricsEntity
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+@RunWith(RobolectricTestRunner::class)
+class ClipRendererAndLyricsTest {
+
+    @Test
+    fun `line lyrics split evenly across words when word timestamps are absent`() {
+        val raw = """
+            [00:10.00]One two three four
+            [00:14.00]Next line here
+        """.trimIndent()
+
+        val lines = ClipLyricsProcessor.processRawLyrics(raw, songDurationMs = 60_000L)
+        assertEquals(2, lines.size)
+
+        val firstLine = lines[0]
+        assertEquals(10_000L, firstLine.startMs)
+        assertEquals(14_000L, firstLine.endMs)
+        assertEquals(4, firstLine.words.size)
+        assertEquals(10_000L, firstLine.words[0].startMs)
+        assertEquals(11_000L, firstLine.words[1].startMs)
+        assertEquals(12_000L, firstLine.words[2].startMs)
+        assertEquals(13_000L, firstLine.words[3].startMs)
+        assertEquals(14_000L, firstLine.words[3].endMs)
+    }
+
+    @Test
+    fun `missing lyrics return empty list for cover-art fallback`() {
+        assertTrue(ClipLyricsProcessor.processRawLyrics(null, 60_000L).isEmpty())
+        assertTrue(ClipLyricsProcessor.processRawLyrics(LyricsEntity.LYRICS_NOT_FOUND, 60_000L).isEmpty())
+    }
+
+    @Test
+    fun `all 66 themes and mood categories are unique and well-populated`() {
+        assertEquals(66, ClipThemes.all.size)
+        assertEquals(66, ClipThemes.all.map { it.id }.toSet().size)
+        assertEquals(66, ClipThemes.all.map { it.frameStyle }.toSet().size)
+
+        ClipThemeMood.entries
+            .filter { it != ClipThemeMood.ALL }
+            .forEach { mood ->
+                val count = ClipThemes.all.count { it.mood == mood }
+                assertTrue("Mood $mood should have at least 5 themes (was $count)", count >= 5)
+            }
+    }
+
+    @Test
+    fun `aspect ratio dimensions are always even for H264 encoding`() {
+        AspectRatioOption.entries.forEach { ratio ->
+            VideoQuality.entries.forEach { quality ->
+                val (w, h) = ratio.dimensions(quality)
+                assertEquals(0, w % 2)
+                assertEquals(0, h % 2)
+                assertTrue(w > 0 && h > 0)
+            }
+        }
+    }
+
+    @Test
+    fun `all 66 themes render cleanly across all aspect ratios and lyric modes`() {
+        val appContext = ApplicationProvider.getApplicationContext<android.app.Application>()
+        val typefaceCache = ClipTypefaceCache(appContext)
+
+        val cover = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888).apply {
+            eraseColor(Color.MAGENTA)
+        }
+        val logo = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply {
+            eraseColor(Color.CYAN)
+        }
+
+        val lyrics = ClipLyricsProcessor.processRawLyrics(
+            "[00:05.00]Neon lights across the skyline glowing bright\n[00:09.00]Dancing through the night",
+            songDurationMs = 45_000L,
+        )
+
+        ClipThemes.all.forEachIndexed { index, theme ->
+            AspectRatioOption.entries.forEach { ratio ->
+                val (w, h) = ratio.dimensions(VideoQuality.HD_720)
+                val frameW = w / 4
+                val frameH = h / 4
+
+                val bmpWithLyrics = Bitmap.createBitmap(frameW, frameH, Bitmap.Config.ARGB_8888)
+                ClipFrameRenderer.drawFrame(
+                    canvas = Canvas(bmpWithLyrics),
+                    width = frameW,
+                    height = frameH,
+                    input = ClipRenderInput(
+                        songId = "song_${index}_${ratio.name}",
+                        title = "Midnight Drive",
+                        artist = "Synthwave Artist",
+                        albumTitle = "After Hours",
+                        coverArt = cover,
+                        blurredCoverArt = cover,
+                        lyrics = lyrics,
+                        clipStartMs = 4_000L,
+                        clipEndMs = 18_000L,
+                        songDurationMs = 45_000L,
+                        theme = theme,
+                        customization = ClipCustomization(wordByWordOverride = index % 2 == 0),
+                        branding = ClipBranding(
+                            handle = "@metrolist",
+                            platform = SocialPlatform.INSTAGRAM,
+                            logoBitmap = logo,
+                        ),
+                        aspectRatio = ratio,
+                    ),
+                    timeMs = 6_200L,
+                    typefaceCache = typefaceCache,
+                )
+
+                val bmpInstrumental = Bitmap.createBitmap(frameW, frameH, Bitmap.Config.ARGB_8888)
+                ClipFrameRenderer.drawFrame(
+                    canvas = Canvas(bmpInstrumental),
+                    width = frameW,
+                    height = frameH,
+                    input = ClipRenderInput(
+                        songId = "inst_${index}_${ratio.name}",
+                        title = "Instrumental Echo",
+                        artist = "Metrolist",
+                        albumTitle = null,
+                        coverArt = cover,
+                        blurredCoverArt = cover,
+                        lyrics = emptyList(),
+                        clipStartMs = 0L,
+                        clipEndMs = 15_000L,
+                        songDurationMs = 45_000L,
+                        theme = theme,
+                        customization = ClipCustomization(wordByWordOverride = index % 2 != 0),
+                        branding = ClipBranding(),
+                        aspectRatio = ratio,
+                    ),
+                    timeMs = 4_500L,
+                    typefaceCache = typefaceCache,
+                )
+
+                bmpWithLyrics.recycle()
+                bmpInstrumental.recycle()
+            }
+        }
+
+        cover.recycle()
+        logo.recycle()
+    }
+}

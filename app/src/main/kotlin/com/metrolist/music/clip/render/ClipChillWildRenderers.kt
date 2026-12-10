@@ -1,0 +1,408 @@
+package com.metrolist.music.clip.render
+
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.DashPathEffect
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RadialGradient
+import android.graphics.RectF
+import android.graphics.Shader
+import android.graphics.Typeface
+import com.metrolist.music.clip.model.ClipBackgroundStyle
+import com.metrolist.music.clip.model.ClipRenderInput
+import kotlin.math.cos
+import kotlin.math.min
+import kotlin.math.sin
+
+internal object ClipChillWildRenderers {
+
+    fun drawAuroraBorealis(
+        canvas: Canvas,
+        w: Float,
+        h: Float,
+        scale: Float,
+        input: ClipRenderInput,
+        timeMs: Long,
+        typeface: Typeface,
+    ): ClipContentRegion {
+        ClipAtmosphericEffects.drawTwinklingStars(canvas, w, h * 0.75f, scale, timeMs, 0xFFE2E8F0.toInt(), count = 34, includeShootingStar = false)
+        ClipAtmosphericEffects.drawAuroraWaves(canvas, w, h, scale, timeMs, 0xFF2DD4BF.toInt(), 0xFFA855F7.toInt())
+
+        // Arctic mountain silhouette ridge at bottom
+        val ridge = Path().apply {
+            moveTo(0f, h)
+            lineTo(0f, h * 0.89f)
+            lineTo(w * 0.18f, h * 0.82f)
+            lineTo(w * 0.36f, h * 0.88f)
+            lineTo(w * 0.56f, h * 0.81f)
+            lineTo(w * 0.78f, h * 0.87f)
+            lineTo(w * 0.92f, h * 0.83f)
+            lineTo(w, h * 0.88f)
+            lineTo(w, h); close()
+        }
+        canvas.drawPath(ridge, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xAA040B16.toInt() })
+
+        val footY = h - 32f * scale
+        val drewBrand = ClipRenderPrimitives.drawSignatureBranding(
+            canvas, w / 2f, footY, w * 0.84f, scale, input,
+            0xFFCCFBF1.toInt(), 0xFF2DD4BF.toInt(), typeface, textSizeSp = 23f,
+            drawSideRules = true, ruleColor = 0xFF5EEAD4.toInt(), shadowColor = 0xCC030712.toInt(),
+        )
+        if (!drewBrand) {
+            canvas.drawText("68°N // POLAR LIGHTS", w / 2f, footY + 5f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xFF5EEAD4.toInt(); textSize = 17f * scale; this.typeface = typeface; textAlign = Paint.Align.CENTER
+            })
+        }
+
+        val inner = RectF(36f * scale, 36f * scale, w - 36f * scale, footY - 30f * scale)
+        return ClipRenderPrimitives.computeAdaptiveLayout(
+            inner = inner, scale = scale, input = input, headerColor = 0xFFF0FDFA.toInt(),
+            coverShape = ClipCoverShape.CIRCLE, coverBorderColor = 0xFF5EEAD4.toInt(),
+            lyricSurfaceStyle = ClipLyricSurfaceStyle.SCENIC_SCRIM, lyricTextShadowColor = 0xCC040914.toInt(),
+            forceLandscapeSideBySide = w > h * 1.18f,
+        )
+    }
+
+    fun drawGoldenHourDream(
+        canvas: Canvas,
+        w: Float,
+        h: Float,
+        scale: Float,
+        input: ClipRenderInput,
+        timeMs: Long,
+        typeface: Typeface,
+    ): ClipContentRegion {
+        ClipAtmosphericEffects.drawSunflareAndDust(canvas, w, h, scale, timeMs, 0xFFFDE68A.toInt())
+
+        // Soft warm bokeh flare circles drifting diagonally from top-right sun
+        val flarePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x26FFFFFF }
+        canvas.drawCircle(w * 0.62f, h * 0.30f, 34f * scale, flarePaint)
+        canvas.drawCircle(w * 0.48f, h * 0.44f, 18f * scale, flarePaint)
+
+        val footY = h - 34f * scale
+        val drewBrand = ClipRenderPrimitives.drawSignatureBranding(
+            canvas, w / 2f, footY, w * 0.84f, scale, input,
+            0xFFFFFBEB.toInt(), 0xFFF59E0B.toInt(), typeface, textSizeSp = 23f,
+            drawSideRules = true, ruleColor = 0xFFFEF3C7.toInt(), shadowColor = 0x9978350F.toInt(),
+        )
+        if (!drewBrand) {
+            canvas.drawText("☀ GOLDEN HOUR // 6:48 PM", w / 2f, footY + 5f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xFFFEF3C7.toInt(); textSize = 17f * scale; this.typeface = typeface; textAlign = Paint.Align.CENTER
+                setShadowLayer(6f * scale, 0f, 2f * scale, 0x8878350F.toInt())
+            })
+        }
+
+        val inner = RectF(36f * scale, 38f * scale, w - 36f * scale, footY - 30f * scale)
+        return ClipRenderPrimitives.computeAdaptiveLayout(
+            inner = inner, scale = scale, input = input, headerColor = Color.WHITE,
+            coverFilter = ClipCoverFilter.SEPIA_WARM, coverShape = ClipCoverShape.ARCH,
+            coverBorderColor = 0xFFFEF3C7.toInt(), lyricSurfaceStyle = ClipLyricSurfaceStyle.ROMANTIC_SERIF_GLOW,
+            lyricTextShadowColor = 0xAA78350F.toInt(), forceLandscapeSideBySide = w > h * 1.18f,
+        )
+    }
+
+    fun drawDiscoMirrorBall(
+        canvas: Canvas,
+        w: Float,
+        h: Float,
+        scale: Float,
+        input: ClipRenderInput,
+        timeMs: Long,
+        typeface: Typeface,
+    ): ClipContentRegion {
+        ClipAtmosphericEffects.drawDiscoRaysAndSparkles(
+            canvas, w, h, scale, timeMs, primaryColor = 0xFFE879F9.toInt(), accentColor = 0xFF38BDF8.toInt(),
+        )
+
+        // Hanging faceted mirror ball at top-center
+        val ballR = 34f * scale
+        val ballCx = w * 0.5f
+        val ballCy = 46f * scale
+        canvas.drawLine(ballCx, 0f, ballCx, ballCy - ballR, Paint().apply { color = 0xFFCBD5E1.toInt(); strokeWidth = 2.5f * scale })
+        canvas.drawCircle(ballCx, ballCy, ballR, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = RadialGradient(
+                ballCx - ballR * 0.3f, ballCy - ballR * 0.3f, ballR * 1.4f,
+                intArrayOf(Color.WHITE, 0xFF94A3B8.toInt(), 0xFF334155.toInt()),
+                null, Shader.TileMode.CLAMP,
+            )
+        })
+        // Rotating facet highlights on the ball
+        val facetSpin = ((timeMs / 80L) % 6L).toInt()
+        val tileP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+        for (row in -2..2) {
+            for (col in -2..2) {
+                val fx = ballCx + col * 10f * scale
+                val fy = ballCy + row * 10f * scale
+                if ((fx - ballCx) * (fx - ballCx) + (fy - ballCy) * (fy - ballCy) <= (ballR * 0.82f) * (ballR * 0.82f)) {
+                    tileP.alpha = if ((row + col + facetSpin) % 3 == 0) 245 else 95
+                    canvas.drawRect(fx - 3f * scale, fy - 3f * scale, fx + 3f * scale, fy + 3f * scale, tileP)
+                }
+            }
+        }
+
+        val footY = h - 34f * scale
+        val drewBrand = ClipRenderPrimitives.drawSignatureBranding(
+            canvas, w / 2f, footY, w * 0.84f, scale, input,
+            Color.WHITE, 0xFFE879F9.toInt(), typeface, textSizeSp = 24f,
+            drawSideRules = true, ruleColor = 0xFF38BDF8.toInt(), shadowColor = 0xFFE879F9.toInt(),
+        )
+        if (!drewBrand) {
+            canvas.drawText("✦ STUDIO DISCO // 124 BPM ✦", w / 2f, footY + 5f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xFFF0ABFC.toInt(); textSize = 18f * scale; this.typeface = typeface; textAlign = Paint.Align.CENTER
+            })
+        }
+
+        val inner = RectF(34f * scale, ballCy + ballR + 14f * scale, w - 34f * scale, footY - 30f * scale)
+        return ClipRenderPrimitives.computeAdaptiveLayout(
+            inner = inner, scale = scale, input = input, headerColor = Color.WHITE,
+            coverShape = ClipCoverShape.CIRCLE, coverBorderColor = 0xFFE879F9.toInt(), coverBorderWidthDp = 3f,
+            lyricSurfaceStyle = ClipLyricSurfaceStyle.CRT_GLOW, lyricTextShadowColor = 0xCC0C0318.toInt(),
+            forceLandscapeSideBySide = w > h * 1.18f,
+        )
+    }
+
+    fun drawChalkboardCafe(
+        canvas: Canvas,
+        w: Float,
+        h: Float,
+        scale: Float,
+        input: ClipRenderInput,
+        timeMs: Long,
+        typeface: Typeface,
+    ): ClipContentRegion {
+        // Dusty chalkboard streaks
+        val smudgeP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x0FFFFFFF; strokeWidth = 22f * scale; strokeCap = Paint.Cap.ROUND }
+        canvas.drawLine(w * 0.14f, h * 0.25f, w * 0.44f, h * 0.18f, smudgeP)
+        canvas.drawLine(w * 0.56f, h * 0.72f, w * 0.88f, h * 0.65f, smudgeP)
+
+        // Warm wooden chalkboard frame & bottom chalk ledge
+        val frameW = 24f * scale
+        val board = RectF(frameW, frameW, w - frameW, h - frameW)
+        canvas.drawRect(board, Paint().apply {
+            color = 0xFF784B2A.toInt(); style = Paint.Style.STROKE; strokeWidth = frameW * 1.4f
+        })
+        canvas.drawRect(
+            RectF(board.left + 14f * scale, board.top + 14f * scale, board.right - 14f * scale, board.bottom - 14f * scale),
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0x88E2E8F0.toInt(); style = Paint.Style.STROKE; strokeWidth = 2f * scale
+                pathEffect = DashPathEffect(floatArrayOf(10f * scale, 6f * scale), 0f)
+            },
+        )
+
+        val ledgeY = board.bottom - 34f * scale
+        // Tiny chalk pieces resting on ledge
+        canvas.drawRoundRect(RectF(board.left + 32f * scale, ledgeY + 14f * scale, board.left + 64f * scale, ledgeY + 22f * scale), 3f * scale, 3f * scale, Paint().apply { color = 0xFFF8FAFC.toInt() })
+        canvas.drawRoundRect(RectF(board.left + 72f * scale, ledgeY + 14f * scale, board.left + 98f * scale, ledgeY + 22f * scale), 3f * scale, 3f * scale, Paint().apply { color = 0xFFFDE047.toInt() })
+
+        val drewBrand = ClipRenderPrimitives.drawInlineBranding(
+            canvas, board.centerX(), ledgeY - 4f * scale, board.width() - 48f * scale, scale, input,
+            0xFFF8FAFC.toInt(), 0xFFFDE047.toInt(), typeface, textSizeSp = 23f, circularLogo = false,
+        )
+        if (!drewBrand) {
+            canvas.drawText("☕ TODAY'S SPECIAL • ACOUSTIC", board.centerX(), ledgeY + 2f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xFFFDE047.toInt(); textSize = 19f * scale; this.typeface = typeface; textAlign = Paint.Align.CENTER
+            })
+        }
+
+        val inner = RectF(board.left + 26f * scale, board.top + 26f * scale, board.right - 26f * scale, ledgeY - 28f * scale)
+        return ClipRenderPrimitives.computeAdaptiveLayout(
+            inner = inner, scale = scale, input = input, headerColor = 0xFFF8FAFC.toInt(),
+            coverShape = ClipCoverShape.STAMP, coverBorderColor = 0xFFFEF9C3.toInt(),
+            lyricSurfaceStyle = ClipLyricSurfaceStyle.CHALK_HANDWRITTEN,
+            forceLandscapeSideBySide = w > h * 1.18f,
+        )
+    }
+
+    fun drawGalaxyNebula(
+        canvas: Canvas,
+        w: Float,
+        h: Float,
+        scale: Float,
+        input: ClipRenderInput,
+        timeMs: Long,
+        typeface: Typeface,
+    ): ClipContentRegion {
+        if (input.customization.backgroundStyle == ClipBackgroundStyle.THEME_DEFAULT) {
+            val nebR = maxOf(w, h) * 0.62f
+            canvas.drawCircle(
+                w * 0.30f, h * 0.34f, nebR,
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    shader = RadialGradient(w * 0.30f, h * 0.34f, nebR, intArrayOf(0x55C026D3, 0x224F46E5, 0x00000000), null, Shader.TileMode.CLAMP)
+                },
+            )
+            canvas.drawCircle(
+                w * 0.72f, h * 0.66f, nebR * 0.85f,
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    shader = RadialGradient(w * 0.72f, h * 0.66f, nebR * 0.85f, intArrayOf(0x4406B6D4, 0x00000000), null, Shader.TileMode.CLAMP)
+                },
+            )
+        }
+        ClipAtmosphericEffects.drawTwinklingStars(canvas, w, h, scale, timeMs, Color.WHITE, count = 56, includeShootingStar = true)
+
+        // Tilted orbital ellipse arc framing the cosmos
+        val save = canvas.save()
+        canvas.rotate(-18f, w * 0.5f, h * 0.5f)
+        canvas.drawOval(
+            RectF(w * 0.08f, h * 0.34f, w * 0.92f, h * 0.66f),
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0x3338BDF8; style = Paint.Style.STROKE; strokeWidth = 2.2f * scale
+            },
+        )
+        canvas.restoreToCount(save)
+
+        val footY = h - 34f * scale
+        val drewBrand = ClipRenderPrimitives.drawSignatureBranding(
+            canvas, w / 2f, footY, w * 0.84f, scale, input,
+            0xFFF0ABFC.toInt(), 0xFF38BDF8.toInt(), typeface, textSizeSp = 23f,
+            drawSideRules = true, ruleColor = 0xFF818CF8.toInt(), shadowColor = 0xCC02030A.toInt(),
+        )
+        if (!drewBrand) {
+            canvas.drawText("SECTOR M-42 // DEEP NEBULA", w / 2f, footY + 5f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xFF67E8F9.toInt(); textSize = 17f * scale; this.typeface = typeface; textAlign = Paint.Align.CENTER
+            })
+        }
+
+        val inner = RectF(36f * scale, 38f * scale, w - 36f * scale, footY - 30f * scale)
+        return ClipRenderPrimitives.computeAdaptiveLayout(
+            inner = inner, scale = scale, input = input, headerColor = Color.WHITE,
+            coverShape = ClipCoverShape.HEXAGON, coverBorderColor = 0xFF38BDF8.toInt(),
+            lyricSurfaceStyle = ClipLyricSurfaceStyle.CRT_GLOW, lyricTextShadowColor = 0xCC040314.toInt(),
+            forceLandscapeSideBySide = w > h * 1.18f,
+        )
+    }
+
+    fun drawCyberBillboardTokyo(
+        canvas: Canvas,
+        w: Float,
+        h: Float,
+        scale: Float,
+        input: ClipRenderInput,
+        timeMs: Long,
+        typeface: Typeface,
+    ): ClipContentRegion {
+        ClipAtmosphericEffects.drawRainStreaksAndDroplets(canvas, w, h, scale, timeMs, 0xFF38BDF8.toInt(), count = 26, drawGlassBeads = false)
+
+        // Vertical neon street sign columns flanking left & right edges
+        val signW = 36f * scale
+        val leftSign = RectF(16f * scale, h * 0.14f, 16f * scale + signW, h * 0.78f)
+        val rightSign = RectF(w - 16f * scale - signW, h * 0.18f, w - 16f * scale, h * 0.82f)
+        canvas.drawRoundRect(leftSign, 6f * scale, 6f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xCC090D16.toInt() })
+        canvas.drawRoundRect(leftSign, 6f * scale, 6f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFFFF006E.toInt(); style = Paint.Style.STROKE; strokeWidth = 2.4f * scale
+        })
+        canvas.drawRoundRect(rightSign, 6f * scale, 6f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xCC090D16.toInt() })
+        canvas.drawRoundRect(rightSign, 6f * scale, 6f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFF00F5D4.toInt(); style = Paint.Style.STROKE; strokeWidth = 2.4f * scale
+        })
+
+        val glyphPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = 18f * scale; textAlign = Paint.Align.CENTER; this.typeface = Typeface.create(typeface, Typeface.BOLD)
+        }
+        val glyphsL = listOf("音", "楽", "夜", "光", "響", "夢")
+        val glyphsR = listOf("シ", "ブ", "ヤ", "電", "脳", "波")
+        glyphsL.forEachIndexed { idx, ch ->
+            glyphPaint.color = if ((idx + (timeMs / 350L).toInt()) % 3 == 0) 0xFFFFBE0B.toInt() else 0xFFFF006E.toInt()
+            canvas.drawText(ch, leftSign.centerX(), leftSign.top + 38f * scale + idx * 46f * scale, glyphPaint)
+        }
+        glyphsR.forEachIndexed { idx, ch ->
+            glyphPaint.color = if ((idx + (timeMs / 420L).toInt()) % 3 == 0) Color.WHITE else 0xFF00F5D4.toInt()
+            canvas.drawText(ch, rightSign.centerX(), rightSign.top + 38f * scale + idx * 46f * scale, glyphPaint)
+        }
+
+        // Top cyber billboard header sign
+        val topMarq = RectF(leftSign.right + 16f * scale, 26f * scale, rightSign.left - 16f * scale, 78f * scale)
+        canvas.drawRoundRect(topMarq, 8f * scale, 8f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xD80A0F1E.toInt() })
+        canvas.drawRoundRect(topMarq, 8f * scale, 8f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFF00F5D4.toInt(); style = Paint.Style.STROKE; strokeWidth = 2f * scale
+        })
+        val drewBrand = ClipRenderPrimitives.drawInlineBranding(
+            canvas, topMarq.centerX(), topMarq.centerY(), topMarq.width() - 24f * scale, scale, input,
+            Color.WHITE, 0xFFFF006E.toInt(), typeface, textSizeSp = 22f, circularLogo = false,
+            shadowColor = 0xFF00F5D4.toInt(),
+        )
+        if (!drewBrand) {
+            canvas.drawText("SHIBUYA // 2099 LIVE", topMarq.centerX(), topMarq.centerY() + 7f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xFF00F5D4.toInt(); textSize = 19f * scale; this.typeface = typeface; textAlign = Paint.Align.CENTER
+            })
+        }
+
+        val inner = RectF(leftSign.right + 16f * scale, topMarq.bottom + 14f * scale, rightSign.left - 16f * scale, h - 28f * scale)
+        return ClipRenderPrimitives.computeAdaptiveLayout(
+            inner = inner, scale = scale, input = input, headerColor = Color.WHITE,
+            coverShape = ClipCoverShape.ROUNDED_RECT, coverBorderColor = 0xFFFF006E.toInt(),
+            lyricSurfaceStyle = ClipLyricSurfaceStyle.VHS_CHROMATIC, lyricTextShadowColor = 0xCC04060D.toInt(),
+            forceLandscapeSideBySide = w > h * 1.18f,
+        )
+    }
+
+    fun drawEmbroideredDenim(
+        canvas: Canvas,
+        w: Float,
+        h: Float,
+        scale: Float,
+        input: ClipRenderInput,
+        timeMs: Long,
+        typeface: Typeface,
+    ): ClipContentRegion {
+        if (input.customization.backgroundStyle == ClipBackgroundStyle.THEME_DEFAULT) {
+            // Subtle diagonal denim twill weave lines
+            val twillP = Paint().apply { color = 0x1693C5FD; strokeWidth = 2.4f * scale }
+            var offset = -h
+            val step = 18f * scale
+            while (offset < w + h) {
+                canvas.drawLine(offset, 0f, offset + h * 0.65f, h, twillP)
+                offset += step
+            }
+        }
+
+        // Golden-orange double saddle-stitch border & copper rivets
+        val seam = 26f * scale
+        val stitchPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFFF59E0B.toInt(); style = Paint.Style.STROKE; strokeWidth = 2.6f * scale
+            pathEffect = DashPathEffect(floatArrayOf(12f * scale, 7f * scale), 0f)
+        }
+        canvas.drawRoundRect(RectF(seam, seam, w - seam, h - seam), 20f * scale, 20f * scale, stitchPaint)
+        canvas.drawRoundRect(RectF(seam + 8f * scale, seam + 8f * scale, w - seam - 8f * scale, h - seam - 8f * scale), 16f * scale, 16f * scale, stitchPaint)
+
+        val rivetP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFD97706.toInt() }
+        val rivetRing = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFDE68A.toInt(); style = Paint.Style.STROKE; strokeWidth = 2f * scale }
+        val corners = listOf(seam + 20f * scale to seam + 20f * scale, w - seam - 20f * scale to seam + 20f * scale, seam + 20f * scale to h - seam - 20f * scale, w - seam - 20f * scale to h - seam - 20f * scale)
+        corners.forEach { (rx, ry) ->
+            canvas.drawCircle(rx, ry, 7f * scale, rivetP)
+            canvas.drawCircle(rx, ry, 4f * scale, rivetRing)
+        }
+
+        // Woven tan leather waist patch at bottom center for handle + logo
+        val patchW = min(w * 0.62f, 360f * scale)
+        val patchH = 48f * scale
+        val patchRect = RectF(w / 2f - patchW / 2f, h - seam - patchH - 12f * scale, w / 2f + patchW / 2f, h - seam - 12f * scale)
+        canvas.drawRoundRect(patchRect, 8f * scale, 8f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFB45309.toInt() })
+        canvas.drawRoundRect(
+            RectF(patchRect.left + 4f * scale, patchRect.top + 4f * scale, patchRect.right - 4f * scale, patchRect.bottom - 4f * scale),
+            6f * scale, 6f * scale,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xFFFDE68A.toInt(); style = Paint.Style.STROKE; strokeWidth = 1.6f * scale
+                pathEffect = DashPathEffect(floatArrayOf(6f * scale, 4f * scale), 0f)
+            },
+        )
+        val drewBrand = ClipRenderPrimitives.drawInlineBranding(
+            canvas, patchRect.centerX(), patchRect.centerY(), patchRect.width() - 24f * scale, scale, input,
+            0xFFFFFBEB.toInt(), 0xFFFDE68A.toInt(), typeface, textSizeSp = 21f,
+            logoFilter = ClipCoverFilter.SEPIA_WARM, circularLogo = false,
+        )
+        if (!drewBrand) {
+            canvas.drawText("LOT 501 // SELVEDGE", patchRect.centerX(), patchRect.centerY() + 6f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xFFFEF3C7.toInt(); textSize = 18f * scale; this.typeface = typeface; textAlign = Paint.Align.CENTER
+            })
+        }
+
+        val inner = RectF(seam + 22f * scale, seam + 22f * scale, w - seam - 22f * scale, patchRect.top - 16f * scale)
+        return ClipRenderPrimitives.computeAdaptiveLayout(
+            inner = inner, scale = scale, input = input, headerColor = 0xFFFEF3C7.toInt(),
+            coverShape = ClipCoverShape.STAMP, coverBorderColor = 0xFFF59E0B.toInt(),
+            lyricTextShadowColor = 0xCC0F172A.toInt(), forceLandscapeSideBySide = w > h * 1.18f,
+        )
+    }
+}

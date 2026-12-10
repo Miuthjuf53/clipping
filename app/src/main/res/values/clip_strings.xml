@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="clip_action_label">Clip</string>
+    <string name="clip_studio_title">Clip Studio</string>
+    <string name="clip_export_button">Export</string>
+    <string name="clip_tab_timing">Timing</string>
+    <string name="clip_tab_themes">Themes</string>
+    <string name="clip_tab_customize">Customize</string>
+    <string name="clip_tab_brand">Brand</string>
+    <string name="clip_tab_export">Render</string>
+    <string name="clip_no_song_title">No song playing</string>
+    <string name="clip_no_song_subtitle">Play any song in Metrolist first, then tap Clip to create a lyric video.</string>
+    <string name="clip_back_to_player">Go Back</string>
+    <string name="clip_preview_play">Play clip</string>
+    <string name="clip_preview_pause">Pause clip</string>
+    <string name="clip_max_duration_label">Max length</string>
+    <string name="clip_tap_lyric_hint">Tap any lyric line to start your clip there</string>
+    <string name="clip_no_lyrics_notice">No synced lyrics found for this track. Your clip will showcase the album cover art and animated theme visuals.</string>
+    <string name="clip_loading_lyrics">Loading lyrics…</string>
+    <string name="clip_customize_reset">Reset to theme</string>
+    <string name="clip_brand_logo_add">Upload Logo</string>
+    <string name="clip_brand_logo_change">Change Logo</string>
+    <string name="clip_brand_logo_remove">Remove</string>
+    <string name="clip_brand_handle_label">Social handle</string>
+    <string name="clip_brand_handle_hint">\@yourhandle</string>
+    <string name="clip_brand_platform_label">Social badge icon</string>
+    <string name="clip_brand_blend_hint">Logo and handle blend automatically into each theme\'s layout. Leave both blank to hide branding.</string>
+    <string name="clip_export_quality">Video quality</string>
+    <string name="clip_export_fps">Frame rate</string>
+    <string name="clip_render_start">Render MP4</string>
+    <string name="clip_render_cancel">Cancel</string>
+    <string name="clip_render_done_title">Video saved to Movies</string>
+    <string name="clip_share_video">Share</string>
+    <string name="clip_render_another">Render Another</string>
+    <string name="clip_retry">Try Again</string>
+    <string name="clip_replay_start">Restart clip preview</string>
+    <string name="clip_trim_start_label">Start</string>
+    <string name="clip_trim_end_label">End</string>
+    <string name="clip_timeline_gesture_hint">Drag handles to trim • Drag/tap playhead dot to scrub</string>
+</resources>

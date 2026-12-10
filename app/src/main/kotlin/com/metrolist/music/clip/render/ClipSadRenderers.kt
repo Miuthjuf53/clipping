@@ -1,0 +1,233 @@
+package com.metrolist.music.clip.render
+
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.DashPathEffect
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RadialGradient
+import android.graphics.RectF
+import android.graphics.Shader
+import android.graphics.Typeface
+import com.metrolist.music.clip.model.ClipBackgroundStyle
+import com.metrolist.music.clip.model.ClipRenderInput
+import kotlin.math.cos
+import kotlin.math.min
+import kotlin.math.sin
+
+internal object ClipSadRenderers {
+
+    fun drawRainyWindowBlues(
+        canvas: Canvas,
+        w: Float,
+        h: Float,
+        scale: Float,
+        input: ClipRenderInput,
+        timeMs: Long,
+        typeface: Typeface,
+    ): ClipContentRegion {
+        ClipAtmosphericEffects.drawRainStreaksAndDroplets(
+            canvas, w, h, scale, timeMs, streakColor = 0xFFBAE6FD.toInt(), count = 38, drawGlassBeads = true,
+        )
+
+        // Frosted condensation vignette around the glass perimeter
+        val mistPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = RadialGradient(
+                w * 0.5f, h * 0.5f, maxOf(w, h) * 0.65f,
+                intArrayOf(0x00000000, 0x2293C5FD, 0x4A0F172A),
+                floatArrayOf(0.55f, 0.85f, 1f), Shader.TileMode.CLAMP,
+            )
+        }
+        canvas.drawRect(0f, 0f, w, h, mistPaint)
+
+        // Thin wooden window sash frame + bottom sill condensation branding
+        val pad = 26f * scale
+        canvas.drawRect(
+            RectF(pad, pad, w - pad, h - pad),
+            Paint().apply { color = 0x4464748B; style = Paint.Style.STROKE; strokeWidth = 3f * scale },
+        )
+
+        val sillY = h - pad - 20f * scale
+        val drewBrand = ClipRenderPrimitives.drawSignatureBranding(
+            canvas, w / 2f, sillY, w - pad * 2.4f, scale, input,
+            0xFFE0F2FE.toInt(), 0xFF7DD3FC.toInt(), typeface, textSizeSp = 23f,
+            drawSideRules = true, ruleColor = 0x667DD3FC, shadowColor = 0xCC060D1A.toInt(),
+        )
+        if (!drewBrand) {
+            canvas.drawText("RAIN ON THE GLASS // 11:42 PM", w / 2f, sillY + 5f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xFF93C5FD.toInt(); alpha = 185; textSize = 16f * scale; this.typeface = typeface; textAlign = Paint.Align.CENTER
+            })
+        }
+
+        val inner = RectF(pad + 18f * scale, pad + 20f * scale, w - pad - 18f * scale, sillY - 28f * scale)
+        return ClipRenderPrimitives.computeAdaptiveLayout(
+            inner = inner, scale = scale, input = input, headerColor = 0xFFF0F9FF.toInt(),
+            coverFilter = ClipCoverFilter.COLD_BLUE_SAD, coverShape = ClipCoverShape.ARCH,
+            coverBorderColor = 0x88BAE6FD.toInt(), lyricSurfaceStyle = ClipLyricSurfaceStyle.SCENIC_SCRIM,
+            lyricTextShadowColor = 0xCC050B16.toInt(), forceLandscapeSideBySide = w > h * 1.18f,
+        )
+    }
+
+    fun drawBrokenNeonHeart(
+        canvas: Canvas,
+        w: Float,
+        h: Float,
+        scale: Float,
+        input: ClipRenderInput,
+        timeMs: Long,
+        typeface: Typeface,
+    ): ClipContentRegion {
+        // Subtle dark rain reflections on street at bottom + flickering broken neon heart outline in backdrop
+        val flicker = if (((timeMs / 170L) % 19L) == 0L) 0.35f else 0.85f + 0.15f * sin(timeMs * 0.006).toFloat()
+        val heartCx = w * 0.5f
+        val heartCy = h * 0.48f
+        val hs = min(w, h) * 0.34f
+
+        val leftHalf = Path().apply {
+            moveTo(heartCx - 6f * scale, heartCy + hs * 0.42f)
+            cubicTo(heartCx - hs * 0.95f, heartCy - hs * 0.12f, heartCx - hs * 0.55f, heartCy - hs * 0.88f, heartCx - 5f * scale, heartCy - hs * 0.30f)
+            lineTo(heartCx - 16f * scale, heartCy - hs * 0.05f)
+            lineTo(heartCx - 2f * scale, heartCy + hs * 0.16f)
+            close()
+        }
+        val rightHalf = Path().apply {
+            moveTo(heartCx + 8f * scale, heartCy + hs * 0.42f)
+            cubicTo(heartCx + hs * 0.95f, heartCy - hs * 0.12f, heartCx + hs * 0.55f, heartCy - hs * 0.88f, heartCx + 6f * scale, heartCy - hs * 0.30f)
+            lineTo(heartCx - 5f * scale, heartCy - hs * 0.05f)
+            lineTo(heartCx + 10f * scale, heartCy + hs * 0.16f)
+            close()
+        }
+        val neonPink = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFFFF2E7E.toInt(); alpha = (95 * flicker).toInt(); style = Paint.Style.STROKE; strokeWidth = 4.5f * scale
+            setShadowLayer(18f * scale, 0f, 0f, 0xFFFF2E7E.toInt())
+        }
+        val neonBlue = Paint(neonPink).apply {
+            color = 0xFF38BDF8.toInt(); alpha = 95
+            setShadowLayer(16f * scale, 0f, 0f, 0xFF38BDF8.toInt())
+        }
+        canvas.drawPath(leftHalf, neonPink)
+        canvas.drawPath(rightHalf, neonBlue)
+
+        val footY = h - 36f * scale
+        val drewBrand = ClipRenderPrimitives.drawSignatureBranding(
+            canvas, w / 2f, footY, w * 0.84f, scale, input,
+            0xFFFCE7F3.toInt(), 0xFFFF2E7E.toInt(), typeface, textSizeSp = 23f,
+            drawSideRules = true, ruleColor = 0xFF38BDF8.toInt(), shadowColor = 0xFFFF2E7E.toInt(),
+        )
+        if (!drewBrand) {
+            canvas.drawText("HEARTBREAK // STATIC", w / 2f, footY + 5f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xFFF472B6.toInt(); textSize = 18f * scale; this.typeface = typeface; textAlign = Paint.Align.CENTER
+            })
+        }
+
+        val inner = RectF(36f * scale, 38f * scale, w - 36f * scale, footY - 34f * scale)
+        return ClipRenderPrimitives.computeAdaptiveLayout(
+            inner = inner, scale = scale, input = input, headerColor = 0xFFFDF2F8.toInt(),
+            coverFilter = ClipCoverFilter.COLD_BLUE_SAD, coverShape = ClipCoverShape.DIAMOND,
+            coverBorderColor = 0xFFFF2E7E.toInt(), lyricSurfaceStyle = ClipLyricSurfaceStyle.CRT_GLOW,
+            lyricTextShadowColor = 0xCC090212.toInt(), forceLandscapeSideBySide = w > h * 1.18f,
+        )
+    }
+
+    fun drawMidnightLofiRoom(
+        canvas: Canvas,
+        w: Float,
+        h: Float,
+        scale: Float,
+        input: ClipRenderInput,
+        timeMs: Long,
+        typeface: Typeface,
+    ): ClipContentRegion {
+        // Warm amber desk lamp light cone on left + rainy midnight window pane in upper-right
+        val lampGlow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = RadialGradient(
+                w * 0.22f, h * 0.34f, maxOf(w, h) * 0.56f,
+                intArrayOf(0x44F59E0B, 0x1AF59E0B, 0x00000000),
+                floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP,
+            )
+        }
+        canvas.drawCircle(w * 0.22f, h * 0.34f, maxOf(w, h) * 0.56f, lampGlow)
+
+        val winRect = RectF(w * 0.72f, h * 0.05f, w * 0.94f, h * 0.26f)
+        canvas.drawRect(winRect, Paint().apply { color = 0x660F172A })
+        canvas.drawRect(winRect, Paint().apply { color = 0xFF334155.toInt(); style = Paint.Style.STROKE; strokeWidth = 3f * scale })
+        canvas.drawLine(winRect.centerX(), winRect.top, winRect.centerX(), winRect.bottom, Paint().apply { color = 0xFF334155.toInt(); strokeWidth = 2f * scale })
+        canvas.drawLine(winRect.left, winRect.centerY(), winRect.right, winRect.centerY(), Paint().apply { color = 0xFF334155.toInt(); strokeWidth = 2f * scale })
+
+        // Subtle desk plank & digital alarm clock readout bottom-left
+        val deskY = h - 54f * scale
+        canvas.drawRect(0f, deskY, w, h, Paint().apply { color = 0x991C1410.toInt() })
+        canvas.drawLine(0f, deskY, w, deskY, Paint().apply { color = 0x55F59E0B; strokeWidth = 2f * scale })
+
+        val blinkColon = if (((timeMs / 500L) % 2L) == 0L) ":" else " "
+        canvas.drawText("02${blinkColon}34 AM", 30f * scale, deskY + 34f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFFF59E0B.toInt(); textSize = 18f * scale; this.typeface = Typeface.MONOSPACE
+        })
+
+        ClipRenderPrimitives.drawInlineBranding(
+            canvas, w - 30f * scale, deskY + 27f * scale, w * 0.58f, scale, input,
+            0xFFFDE68A.toInt(), 0xFFF59E0B.toInt(), typeface, textSizeSp = 21f, align = Paint.Align.RIGHT,
+            shadowColor = 0xAA000000.toInt(),
+        )
+
+        val inner = RectF(34f * scale, 42f * scale, w - 34f * scale, deskY - 22f * scale)
+        return ClipRenderPrimitives.computeAdaptiveLayout(
+            inner = inner, scale = scale, input = input, headerColor = 0xFFFEF3C7.toInt(),
+            coverFilter = ClipCoverFilter.SEPIA_WARM, coverShape = ClipCoverShape.ROUNDED_RECT,
+            coverBorderColor = 0x88F59E0B.toInt(), lyricSurfaceStyle = ClipLyricSurfaceStyle.SCENIC_SCRIM,
+            lyricTextShadowColor = 0xCC0D0906.toInt(), forceLandscapeSideBySide = w > h * 1.18f,
+        )
+    }
+
+    fun drawFadedMemoryAsh(
+        canvas: Canvas,
+        w: Float,
+        h: Float,
+        scale: Float,
+        input: ClipRenderInput,
+        timeMs: Long,
+        typeface: Typeface,
+    ): ClipContentRegion {
+        ClipAtmosphericEffects.drawSmokeWisps(canvas, w, h, scale, timeMs, 0xFFCBD5E1.toInt())
+
+        // Drifting pale ash specks
+        val ashPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFE2E8F0.toInt() }
+        for (i in 0 until 20) {
+            val x = ((i * 0.17f + sin(timeMs * 0.0009 + i).toFloat() * 0.04f + 1f) % 1f) * w
+            val y = ((1f - ((timeMs * 0.00003f + i * 0.13f) % 1f))) * h
+            ashPaint.alpha = 70 + (i % 5) * 22
+            canvas.drawCircle(x, y, (1.5f + (i % 3)) * scale, ashPaint)
+        }
+
+        // Delicate distressed dashed memory border
+        val pad = 34f * scale
+        canvas.drawRect(
+            RectF(pad, pad, w - pad, h - pad),
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0x55CBD5E1; style = Paint.Style.STROKE; strokeWidth = 1.6f * scale
+                pathEffect = DashPathEffect(floatArrayOf(12f * scale, 8f * scale), 0f)
+            },
+        )
+
+        val footY = h - pad - 18f * scale
+        val drewBrand = ClipRenderPrimitives.drawSignatureBranding(
+            canvas, w / 2f, footY, w - pad * 2.4f, scale, input,
+            0xFFE2E8F0.toInt(), 0xFF94A3B8.toInt(), typeface, textSizeSp = 22f,
+            drawSideRules = true, ruleColor = 0x7794A3B8, shadowColor = 0xCC0F1115.toInt(),
+        )
+        if (!drewBrand) {
+            canvas.drawText("ARCHIVE MEMORY // FADED", w / 2f, footY + 5f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xFF94A3B8.toInt(); textSize = 16f * scale; this.typeface = typeface; textAlign = Paint.Align.CENTER
+            })
+        }
+
+        val inner = RectF(pad + 18f * scale, pad + 22f * scale, w - pad - 18f * scale, footY - 30f * scale)
+        return ClipRenderPrimitives.computeAdaptiveLayout(
+            inner = inner, scale = scale, input = input, headerColor = 0xFFF1F5F9.toInt(),
+            coverFilter = ClipCoverFilter.FADED_MEMORY, coverShape = ClipCoverShape.STAMP,
+            coverBorderColor = 0xFFCBD5E1.toInt(), lyricSurfaceStyle = ClipLyricSurfaceStyle.SCENIC_SCRIM,
+            lyricTextShadowColor = 0xCC0C0E12.toInt(), forceLandscapeSideBySide = w > h * 1.18f,
+        )
+    }
+}
