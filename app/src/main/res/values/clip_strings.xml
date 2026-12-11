@@ -39,4 +39,11 @@
     <string name="clip_timeline_gesture_hint">Drag handles to trim • Drag/tap playhead dot to scrub</string>
     <string name="clip_duration_full_music">Full Music</string>
     <string name="clip_youtube_ready_hint">YouTube 16:9 HD/Full HD format</string>
+    <string name="clip_thumbnail_section_title">YouTube Thumbnail (1280×720)</string>
+    <string name="clip_thumbnail_auto_badge">Auto-matches theme</string>
+    <string name="clip_thumbnail_save">Save 1280×720 PNG</string>
+    <string name="clip_thumbnail_saving">Generating thumbnail…</string>
+    <string name="clip_thumbnail_share">Share Thumbnail</string>
+    <string name="clip_thumbnail_save_again">Save Again</string>
+    <string name="clip_thumbnail_auto_saved_note">1280×720 theme thumbnail saved:</string>
 </resources>

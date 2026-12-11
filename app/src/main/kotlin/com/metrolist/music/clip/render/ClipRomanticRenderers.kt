@@ -184,7 +184,7 @@ internal object ClipRomanticRenderers {
             coverFilter = ClipCoverFilter.ROMANTIC_SOFT,
             coverBorderColor = 0xFFFDA4AF.toInt(),
             trackInfoStyle = ClipTrackInfoStyle.VINYL_SPINE_STRIP,
-            coverTiltYDeg = 10f,
+            coverTiltYDeg = 0f,
             lyricTextShadowColor = 0xCC19020B.toInt(),
             foregroundOverlay = { fg ->
                 ClipAtmosphericEffects.drawFallingPetals(

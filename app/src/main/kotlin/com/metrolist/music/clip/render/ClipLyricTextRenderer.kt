@@ -103,6 +103,11 @@ internal object ClipLyricTextRenderer {
                 1f
             }
 
+            val allow3dCoverTilt = region.coverShape == ClipCoverShape.ROUNDED_RECT || region.coverShape == ClipCoverShape.STAMP
+            val safeTiltX = if (allow3dCoverTilt) region.coverTiltXDeg.coerceIn(-7f, 7f) else 0f
+            val safeTiltY = if (allow3dCoverTilt) region.coverTiltYDeg.coerceIn(-7f, 7f) else 0f
+            val safeRotZ = region.coverRotationDeg.coerceIn(-5f, 5f)
+
             val coverSave = canvas.save()
             if (beatScale != 1f) {
                 canvas.scale(beatScale, beatScale, coverRect.centerX(), coverRect.centerY())
@@ -111,13 +116,22 @@ internal object ClipLyricTextRenderer {
                 canvas = canvas,
                 pivotX = coverRect.centerX(),
                 pivotY = coverRect.centerY(),
-                rotXDeg = region.coverTiltXDeg,
-                rotYDeg = region.coverTiltYDeg,
-                rotZDeg = region.coverRotationDeg,
+                rotXDeg = safeTiltX,
+                rotYDeg = safeTiltY,
+                rotZDeg = safeRotZ,
             ) {
                 region.coverShadowColor?.let { shadowCol ->
-                    if (region.coverShape == ClipCoverShape.ROUNDED_RECT) {
-                        ClipDepth3dEffects.drawLayeredDropShadow(canvas, coverRect, cornerRadius, 5f * scale, 8f * scale, shadowCol)
+                    when (region.coverShape) {
+                        ClipCoverShape.ROUNDED_RECT -> {
+                            ClipDepth3dEffects.drawLayeredDropShadow(canvas, coverRect, cornerRadius, 5f * scale, 8f * scale, shadowCol)
+                        }
+                        ClipCoverShape.STAMP -> {
+                            ClipDepth3dEffects.drawLayeredDropShadow(canvas, coverRect, 10f * scale, 5f * scale, 8f * scale, shadowCol)
+                        }
+                        ClipCoverShape.CIRCLE -> {
+                            ClipDepth3dEffects.drawLayeredDropShadow(canvas, coverRect, coverRect.width() * 0.5f, 4f * scale, 7f * scale, shadowCol)
+                        }
+                        else -> Unit
                     }
                 }
                 ClipRenderPrimitives.drawCoverBitmapStyled(
@@ -295,14 +309,16 @@ internal object ClipLyricTextRenderer {
         val wordByWord = input.effectiveWordByWord
         val surfaceStyle = region.lyricSurfaceStyle
 
-        var fontSize = input.theme.baseTextSizePx * region.lyricFontScale * scale
+        val balancedBaseSp = input.theme.baseTextSizePx.coerceIn(54f, 62f)
+        var fontSize = (balancedBaseSp * region.lyricFontScale * scale)
+            .coerceIn(28f * scale, 52f * scale)
         val activePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             textSize = fontSize
             this.typeface = Typeface.create(typeface, Typeface.BOLD)
         }
         var wrappedRows = wrapWordsIntoRows(activeLine.words, activePaint, maxLineW)
         var rowHeight = fontSize * 1.28f
-        while (wrappedRows.size * rowHeight > bounds.height() * 0.78f && fontSize > 18f * scale) {
+        while (wrappedRows.size * rowHeight > bounds.height() * 0.72f && fontSize > 20f * scale) {
             fontSize *= 0.88f
             activePaint.textSize = fontSize
             wrappedRows = wrapWordsIntoRows(activeLine.words, activePaint, maxLineW)
@@ -339,8 +355,8 @@ internal object ClipLyricTextRenderer {
         if (prevLine != null && activeStartY - rowHeight * 1.25f > bounds.top + 8f * scale) {
             val ctxPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = input.effectivePrimaryTextColor
-                alpha = if (surfaceStyle == ClipLyricSurfaceStyle.CHAT_BUBBLE) 150 else 95
-                textSize = fontSize * 0.66f
+                alpha = if (surfaceStyle == ClipLyricSurfaceStyle.CHAT_BUBBLE) 155 else 118
+                textSize = (fontSize * 0.68f).coerceAtLeast(15f * scale)
                 this.typeface = typeface
                 textAlign = align
             }
@@ -526,8 +542,8 @@ internal object ClipLyricTextRenderer {
         if (nextLine != null && afterActiveY < bounds.bottom - 8f * scale) {
             val ctxPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = input.effectivePrimaryTextColor
-                alpha = if (surfaceStyle == ClipLyricSurfaceStyle.CHAT_BUBBLE) 145 else 95
-                textSize = fontSize * 0.66f
+                alpha = if (surfaceStyle == ClipLyricSurfaceStyle.CHAT_BUBBLE) 150 else 118
+                textSize = (fontSize * 0.68f).coerceAtLeast(15f * scale)
                 this.typeface = typeface
                 textAlign = align
             }

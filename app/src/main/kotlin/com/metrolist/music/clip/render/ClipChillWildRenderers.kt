@@ -291,10 +291,10 @@ internal object ClipChillWildRenderers {
             headerColor = Color.WHITE,
             lyricPresentation = ClipLyricPresentation.PERSPECTIVE_HORIZON_SCROLL,
             lyricSurfaceStyle = ClipLyricSurfaceStyle.CRT_GLOW,
-            coverShape = ClipCoverShape.HEXAGON,
+            coverShape = ClipCoverShape.CIRCLE,
             coverBorderColor = 0xFF38BDF8.toInt(),
             trackInfoStyle = ClipTrackInfoStyle.MINIMAL_CREDIT,
-            coverTiltYDeg = -14f,
+            coverTiltYDeg = 0f,
             lyricAlign = Paint.Align.CENTER,
             lyricTextShadowColor = 0xCC040314.toInt(),
             foregroundOverlay = { fg ->

@@ -353,6 +353,30 @@ internal object ClipRenderPrimitives {
         }
     }
 
+    private fun createRoundedPolygonPath(
+        points: List<Pair<Float, Float>>,
+        cornerFrac: Float = 0.16f,
+    ): Path {
+        val path = Path()
+        if (points.size < 3) return path
+        val n = points.size
+        for (i in 0 until n) {
+            val prev = points[(i - 1 + n) % n]
+            val curr = points[i]
+            val next = points[(i + 1) % n]
+
+            val sx = curr.first + (prev.first - curr.first) * cornerFrac
+            val sy = curr.second + (prev.second - curr.second) * cornerFrac
+            val ex = curr.first + (next.first - curr.first) * cornerFrac
+            val ey = curr.second + (next.second - curr.second) * cornerFrac
+
+            if (i == 0) path.moveTo(sx, sy) else path.lineTo(sx, sy)
+            path.quadTo(curr.first, curr.second, ex, ey)
+        }
+        path.close()
+        return path
+    }
+
     fun createCoverShapePath(
         dst: RectF,
         shape: ClipCoverShape,
@@ -361,8 +385,10 @@ internal object ClipRenderPrimitives {
         val path = Path()
         val cx = dst.centerX()
         val cy = dst.centerY()
-        val rx = dst.width() * 0.5f
-        val ry = dst.height() * 0.5f
+        val w = dst.width()
+        val h = dst.height()
+        val rx = w * 0.5f
+        val ry = h * 0.5f
         when (shape) {
             ClipCoverShape.ROUNDED_RECT -> {
                 if (cornerRadius > 0f) {
@@ -372,56 +398,69 @@ internal object ClipRenderPrimitives {
                 }
             }
             ClipCoverShape.CIRCLE -> {
-                path.addOval(dst, Path.Direction.CW)
+                val r = min(rx, ry)
+                path.addCircle(cx, cy, r, Path.Direction.CW)
             }
             ClipCoverShape.ARCH -> {
-                val archH = dst.width() * 0.5f
-                path.moveTo(dst.left, dst.bottom)
+                val archH = min(w * 0.5f, h * 0.52f)
+                val botR = min(w, h) * 0.06f
+                path.moveTo(dst.left + botR, dst.bottom)
+                path.quadTo(dst.left, dst.bottom, dst.left, dst.bottom - botR)
                 path.lineTo(dst.left, dst.top + archH)
                 path.arcTo(
                     RectF(dst.left, dst.top, dst.right, dst.top + archH * 2f),
                     180f, 180f, false,
                 )
-                path.lineTo(dst.right, dst.bottom)
+                path.lineTo(dst.right, dst.bottom - botR)
+                path.quadTo(dst.right, dst.bottom, dst.right - botR, dst.bottom)
                 path.close()
             }
             ClipCoverShape.DIAMOND -> {
-                path.moveTo(cx, dst.top)
-                path.lineTo(dst.right, cy)
-                path.lineTo(cx, dst.bottom)
-                path.lineTo(dst.left, cy)
-                path.close()
+                // Sleek chamfered bevel frame preserving cover art readability
+                val bev = min(w, h) * 0.20f
+                val pts = listOf(
+                    (dst.left + bev) to dst.top,
+                    (dst.right - bev) to dst.top,
+                    dst.right to (dst.top + bev),
+                    dst.right to (dst.bottom - bev),
+                    (dst.right - bev) to dst.bottom,
+                    (dst.left + bev) to dst.bottom,
+                    dst.left to (dst.bottom - bev),
+                    dst.left to (dst.top + bev),
+                )
+                return createRoundedPolygonPath(pts, cornerFrac = 0.22f)
             }
             ClipCoverShape.HEXAGON -> {
                 val r = min(rx, ry)
-                for (i in 0 until 6) {
+                val pts = (0 until 6).map { i ->
                     val angle = (-PI / 2.0) + i * (PI / 3.0)
-                    val px = cx + (cos(angle) * r).toFloat()
-                    val py = cy + (sin(angle) * r).toFloat()
-                    if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
+                    (cx + (cos(angle) * r).toFloat()) to (cy + (sin(angle) * r).toFloat())
                 }
-                path.close()
+                return createRoundedPolygonPath(pts, cornerFrac = 0.16f)
             }
             ClipCoverShape.HEART -> {
-                val w = dst.width()
-                val h = dst.height()
+                val padX = w * 0.04f
+                val left = dst.left + padX
+                val right = dst.right - padX
+                val span = right - left
                 path.moveTo(cx, dst.top + h * 0.92f)
                 path.cubicTo(
-                    dst.left - w * 0.05f, dst.top + h * 0.56f,
-                    dst.left + w * 0.02f, dst.top + h * 0.04f,
-                    cx, dst.top + h * 0.28f,
+                    left, dst.top + h * 0.58f,
+                    left + span * 0.02f, dst.top + h * 0.06f,
+                    cx, dst.top + h * 0.27f,
                 )
                 path.cubicTo(
-                    dst.right - w * 0.02f, dst.top + h * 0.04f,
-                    dst.right + w * 0.05f, dst.top + h * 0.56f,
+                    right - span * 0.02f, dst.top + h * 0.06f,
+                    right, dst.top + h * 0.58f,
                     cx, dst.top + h * 0.92f,
                 )
                 path.close()
             }
             ClipCoverShape.STAMP -> {
-                val inset = min(dst.width(), dst.height()) * 0.045f
+                val inset = min(w, h) * 0.065f
                 val inner = RectF(dst.left + inset, dst.top + inset, dst.right - inset, dst.bottom - inset)
-                path.addRoundRect(inner, cornerRadius.coerceAtLeast(4f), cornerRadius.coerceAtLeast(4f), Path.Direction.CW)
+                val innerR = cornerRadius.coerceIn(4f, 10f)
+                path.addRoundRect(inner, innerR, innerR, Path.Direction.CW)
             }
         }
         return path
@@ -440,21 +479,19 @@ internal object ClipRenderPrimitives {
         shape: ClipCoverShape = ClipCoverShape.ROUNDED_RECT,
     ) {
         if (shape == ClipCoverShape.STAMP) {
-            val stampPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = borderColor ?: Color.WHITE
+            val matR = (min(dst.width(), dst.height()) * 0.055f).coerceIn(6f, 14f)
+            val matPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xFFFAF8F3.toInt()
                 this.alpha = alpha
             }
-            canvas.drawRect(dst, stampPaint)
-            val notchCount = 8
-            val notchR = min(dst.width(), dst.height()) * 0.036f
-            val cutPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = fallbackColor }
-            for (i in 0..notchCount) {
-                val frac = i.toFloat() / notchCount
-                canvas.drawCircle(dst.left + frac * dst.width(), dst.top, notchR, cutPaint)
-                canvas.drawCircle(dst.left + frac * dst.width(), dst.bottom, notchR, cutPaint)
-                canvas.drawCircle(dst.left, dst.top + frac * dst.height(), notchR, cutPaint)
-                canvas.drawCircle(dst.right, dst.top + frac * dst.height(), notchR, cutPaint)
+            canvas.drawRoundRect(dst, matR, matR, matPaint)
+            val matStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = borderColor ?: 0x441E293B
+                style = Paint.Style.STROKE
+                strokeWidth = borderWidth.coerceAtLeast(1.8f) * 0.85f
+                this.alpha = alpha
             }
+            canvas.drawRoundRect(dst, matR, matR, matStroke)
         }
 
         val clipPath = createCoverShapePath(dst, shape, cornerRadius)
@@ -475,7 +512,17 @@ internal object ClipRenderPrimitives {
         }
         canvas.restoreToCount(save)
 
-        if (borderColor != null && borderWidth > 0f && shape != ClipCoverShape.STAMP) {
+        if (shape == ClipCoverShape.STAMP) {
+            canvas.drawPath(
+                clipPath,
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = borderColor ?: 0x330F172A
+                    style = Paint.Style.STROKE
+                    strokeWidth = 1.4f
+                    this.alpha = (alpha * 0.8f).toInt()
+                },
+            )
+        } else if (borderColor != null && borderWidth > 0f) {
             canvas.drawPath(
                 clipPath,
                 Paint(Paint.ANTI_ALIAS_FLAG).apply {

@@ -281,4 +281,70 @@ class ClipRendererAndLyricsTest {
         cover.recycle()
         logo.recycle()
     }
+
+    @Test
+    fun `thumbnail generator creates 1280x720 theme-matched images across all 66 themes`() {
+        val appContext = ApplicationProvider.getApplicationContext<android.app.Application>()
+        val typefaceCache = ClipTypefaceCache(appContext)
+
+        val cover = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888).apply {
+            eraseColor(Color.RED)
+        }
+        val logo = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply {
+            eraseColor(Color.GREEN)
+        }
+        val lyrics = ClipLyricsProcessor.processRawLyrics(
+            "[00:04.00]Golden echoes across the midnight skyline\n[00:08.00]Stay until dawn",
+            songDurationMs = 60_000L,
+        )
+
+        ClipThemes.all.forEachIndexed { index, theme ->
+            val input = ClipRenderInput(
+                songId = "thumb_$index",
+                title = "Midnight Skylines",
+                artist = "Metrolist Collective",
+                albumTitle = "Nocturne",
+                coverArt = cover,
+                blurredCoverArt = cover,
+                lyrics = if (index % 2 == 0) lyrics else emptyList(),
+                clipStartMs = 2_000L,
+                clipEndMs = 32_000L,
+                songDurationMs = 60_000L,
+                theme = theme,
+                customization = ClipCustomization(),
+                branding = ClipBranding(
+                    handle = "@metrolist",
+                    platform = SocialPlatform.YOUTUBE,
+                    logoBitmap = logo,
+                ),
+                aspectRatio = AspectRatioOption.SQUARE,
+            )
+            val bmp = com.metrolist.music.clip.export.ClipThumbnailGenerator.renderThumbnailBitmap(
+                input = input,
+                previewTimeMs = 5_000L,
+                typefaceCache = typefaceCache,
+            )
+            assertEquals(1280, bmp.width)
+            assertEquals(720, bmp.height)
+            bmp.recycle()
+        }
+
+        cover.recycle()
+        logo.recycle()
+    }
+
+    @Test
+    fun `cover art shape paths stay strictly bounded within cover rect`() {
+        val dst = android.graphics.RectF(100f, 120f, 300f, 320f)
+        val pathBounds = android.graphics.RectF()
+        com.metrolist.music.clip.render.ClipCoverShape.entries.forEach { shape ->
+            val path = com.metrolist.music.clip.render.ClipRenderPrimitives.createCoverShapePath(dst, shape, 16f)
+            path.computeBounds(pathBounds, true)
+            assertTrue("Shape $shape left out of bounds: ${pathBounds.left}", pathBounds.left >= dst.left - 1f)
+            assertTrue("Shape $shape top out of bounds: ${pathBounds.top}", pathBounds.top >= dst.top - 1f)
+            assertTrue("Shape $shape right out of bounds: ${pathBounds.right}", pathBounds.right <= dst.right + 1f)
+            assertTrue("Shape $shape bottom out of bounds: ${pathBounds.bottom}", pathBounds.bottom <= dst.bottom + 1f)
+            assertTrue("Shape $shape collapsed", pathBounds.width() > 50f && pathBounds.height() > 50f)
+        }
+    }
 }

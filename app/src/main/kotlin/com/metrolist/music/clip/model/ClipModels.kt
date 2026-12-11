@@ -307,6 +307,18 @@ data class ClipRenderInput(
 sealed interface ExportState {
     data object Idle : ExportState
     data class Rendering(val progress: Float, val stage: String) : ExportState
-    data class Completed(val outputUri: Uri, val displayPath: String) : ExportState
+    data class Completed(
+        val outputUri: Uri,
+        val displayPath: String,
+        val thumbnailUri: Uri? = null,
+        val thumbnailDisplayPath: String? = null,
+    ) : ExportState
     data class Error(val message: String) : ExportState
+}
+
+sealed interface ThumbnailState {
+    data object Idle : ThumbnailState
+    data object Saving : ThumbnailState
+    data class Saved(val outputUri: Uri, val displayPath: String) : ThumbnailState
+    data class Error(val message: String) : ThumbnailState
 }

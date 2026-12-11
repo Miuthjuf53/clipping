@@ -1,12 +1,14 @@
 package com.metrolist.music.clip.ui
 
 import android.net.Uri
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -17,6 +19,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -25,32 +28,44 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.music.R
+import com.metrolist.music.clip.export.ClipThumbnailGenerator
 import com.metrolist.music.clip.model.AspectRatioOption
+import com.metrolist.music.clip.model.ClipRenderInput
 import com.metrolist.music.clip.model.ExportState
+import com.metrolist.music.clip.model.ThumbnailState
 import com.metrolist.music.clip.model.VideoFps
 import com.metrolist.music.clip.model.VideoQuality
+import com.metrolist.music.clip.render.ClipTypefaceCache
 
 @Composable
 fun ClipExportSection(
+    renderInput: ClipRenderInput,
+    previewTimeMs: Long,
     aspectRatio: AspectRatioOption,
     quality: VideoQuality,
     fps: VideoFps,
     clipDurationMs: Long,
     exportState: ExportState,
+    thumbnailState: ThumbnailState,
     onQualityChange: (VideoQuality) -> Unit,
     onFpsChange: (VideoFps) -> Unit,
     onStartRender: () -> Unit,
     onCancelRender: () -> Unit,
     onShare: (Uri) -> Unit,
+    onSaveThumbnail: () -> Unit,
+    onShareThumbnail: (Uri) -> Unit,
     onResetStatus: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -264,6 +279,14 @@ fun ClipExportSection(
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
+                                if (exportState.thumbnailDisplayPath != null) {
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        text = "${stringResource(R.string.clip_thumbnail_auto_saved_note)} ${exportState.thumbnailDisplayPath}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
                             }
                         }
 
@@ -287,10 +310,30 @@ fun ClipExportSection(
                                 Spacer(Modifier.width(8.dp))
                                 Text(stringResource(R.string.clip_share_video))
                             }
-                            OutlinedButton(
+                            if (exportState.thumbnailUri != null) {
+                                OutlinedButton(
+                                    onClick = { onShareThumbnail(exportState.thumbnailUri) },
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier
+                                        .height(48.dp)
+                                        .testTag("clip_completed_share_thumb_button"),
+                                ) {
+                                    Text(stringResource(R.string.clip_thumbnail_share))
+                                }
+                            } else {
+                                OutlinedButton(
+                                    onClick = onResetStatus,
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.height(48.dp),
+                                ) {
+                                    Text(stringResource(R.string.clip_render_another))
+                                }
+                            }
+                        }
+                        if (exportState.thumbnailUri != null) {
+                            TextButton(
                                 onClick = onResetStatus,
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.height(48.dp),
+                                modifier = Modifier.align(Alignment.End),
                             ) {
                                 Text(stringResource(R.string.clip_render_another))
                             }
@@ -338,6 +381,183 @@ fun ClipExportSection(
             }
         }
 
+        // Theme-matched YouTube Thumbnail Generator Card (16:9 · 1280×720)
+        YouTubeThumbnailCard(
+            renderInput = renderInput,
+            previewTimeMs = previewTimeMs,
+            thumbnailState = thumbnailState,
+            onSaveThumbnail = onSaveThumbnail,
+            onShareThumbnail = onShareThumbnail,
+        )
+
         Spacer(Modifier.height(14.dp))
+    }
+}
+
+@Composable
+private fun YouTubeThumbnailCard(
+    renderInput: ClipRenderInput,
+    previewTimeMs: Long,
+    thumbnailState: ThumbnailState,
+    onSaveThumbnail: () -> Unit,
+    onShareThumbnail: (Uri) -> Unit,
+) {
+    val context = LocalContext.current
+    val typefaceCache = remember(context) { ClipTypefaceCache(context.applicationContext) }
+
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("clip_thumbnail_card"),
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.clip_thumbnail_section_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        text = "${renderInput.theme.name} • 16:9",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Surface(
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    shape = RoundedCornerShape(8.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.clip_thumbnail_auto_badge),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    )
+                }
+            }
+
+            // Live auto-adapting 16:9 thumbnail preview
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(16f / 9f)
+                    .clip(RoundedCornerShape(12.dp)),
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    ClipThumbnailGenerator.drawThumbnailToCanvas(
+                        canvas = drawContext.canvas.nativeCanvas,
+                        width = size.width.toInt().coerceAtLeast(1),
+                        height = size.height.toInt().coerceAtLeast(1),
+                        input = renderInput,
+                        previewTimeMs = previewTimeMs,
+                        typefaceCache = typefaceCache,
+                    )
+                }
+            }
+
+            when (thumbnailState) {
+                is ThumbnailState.Idle -> {
+                    OutlinedButton(
+                        onClick = onSaveThumbnail,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("clip_save_thumbnail_button"),
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.upload),
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(R.string.clip_thumbnail_save),
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
+
+                is ThumbnailState.Saving -> {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            text = stringResource(R.string.clip_thumbnail_saving),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                }
+
+                is ThumbnailState.Saved -> {
+                    Text(
+                        text = thumbnailState.displayPath,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Button(
+                            onClick = { onShareThumbnail(thumbnailState.outputUri) },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("clip_share_thumbnail_button"),
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.share),
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(R.string.clip_thumbnail_share))
+                        }
+                        OutlinedButton(
+                            onClick = onSaveThumbnail,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.height(48.dp),
+                        ) {
+                            Text(stringResource(R.string.clip_thumbnail_save_again))
+                        }
+                    }
+                }
+
+                is ThumbnailState.Error -> {
+                    Text(
+                        text = thumbnailState.message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                    OutlinedButton(
+                        onClick = onSaveThumbnail,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp),
+                    ) {
+                        Text(stringResource(R.string.clip_retry))
+                    }
+                }
+            }
+        }
     }
 }

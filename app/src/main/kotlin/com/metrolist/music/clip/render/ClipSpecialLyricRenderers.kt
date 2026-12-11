@@ -11,11 +11,35 @@ import com.metrolist.music.clip.model.ClipRenderInput
 import com.metrolist.music.clip.model.ClipWordTiming
 import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
 
 internal object ClipSpecialLyricRenderers {
+
+    private fun balancedBase(input: ClipRenderInput): Float =
+        input.theme.baseTextSizePx.coerceIn(54f, 62f)
+
+    private fun fitWrappedWords(
+        words: List<ClipWordTiming>,
+        paint: Paint,
+        maxWidth: Float,
+        maxHeight: Float,
+        initialFontSize: Float,
+        minFontSize: Float,
+        lineHeightFactor: Float = 1.28f,
+    ): Pair<Float, List<List<ClipWordTiming>>> {
+        var fontSize = initialFontSize.coerceAtLeast(minFontSize)
+        paint.textSize = fontSize
+        var rows = wrapWords(words, paint, maxWidth)
+        var lineH = fontSize * lineHeightFactor
+        while (rows.size * lineH > maxHeight && fontSize > minFontSize) {
+            fontSize = (fontSize * 0.89f).coerceAtLeast(minFontSize)
+            paint.textSize = fontSize
+            rows = wrapWords(words, paint, maxWidth)
+            lineH = fontSize * lineHeightFactor
+        }
+        return fontSize to rows
+    }
 
     fun drawSpecialPresentation(
         canvas: Canvas,
@@ -37,9 +61,9 @@ internal object ClipSpecialLyricRenderers {
                 canvas = canvas,
                 pivotX = bounds.centerX(),
                 pivotY = bounds.centerY(),
-                rotXDeg = region.lyricTiltXDeg,
-                rotYDeg = region.lyricTiltYDeg,
-                rotZDeg = region.lyricRotationDeg,
+                rotXDeg = region.lyricTiltXDeg.coerceIn(-10f, 10f),
+                rotYDeg = region.lyricTiltYDeg.coerceIn(-10f, 10f),
+                rotZDeg = region.lyricRotationDeg.coerceIn(-6f, 6f),
             ) {
                 dispatchPresentation(canvas, region, scale, input, timeMs, typeface, activeLine, prevLine, nextLine)
             }
@@ -69,7 +93,7 @@ internal object ClipSpecialLyricRenderers {
             ClipLyricPresentation.TERMINAL_LOG_STREAM ->
                 drawTerminalStream(canvas, region, scale, input, timeMs, typeface, activeLine, prevLine, nextLine)
             ClipLyricPresentation.SPLIT_FLAP_BOARD_GRID ->
-                drawSplitFlapGrid(canvas, region, scale, input, timeMs, typeface, activeLine, prevLine, nextLine)
+                drawSplitFlapGrid(canvas, region, scale, input, typeface, activeLine, prevLine, nextLine)
             ClipLyricPresentation.EDITORIAL_PULL_QUOTE ->
                 drawEditorialPullQuote(canvas, region, scale, input, timeMs, typeface, activeLine, nextLine)
             ClipLyricPresentation.HUD_TELEMETRY_LOCK ->
@@ -79,7 +103,7 @@ internal object ClipSpecialLyricRenderers {
             ClipLyricPresentation.KARAOKE_BOUNCING_STAGE ->
                 drawKaraokeBouncingStage(canvas, region, scale, input, timeMs, typeface, activeLine, nextLine)
             ClipLyricPresentation.VERTICAL_RECEIPT_ITEMS ->
-                drawVerticalReceiptItems(canvas, region, scale, input, timeMs, typeface, activeLine, prevLine, nextLine)
+                drawVerticalReceiptItems(canvas, region, scale, input, typeface, activeLine, prevLine, nextLine)
             ClipLyricPresentation.HANDWRITTEN_STAGGER_NOTES ->
                 drawHandwrittenStagger(canvas, region, scale, input, timeMs, typeface, activeLine, prevLine, nextLine)
             ClipLyricPresentation.POETIC_DRIFT_STANZA ->
@@ -114,35 +138,34 @@ internal object ClipSpecialLyricRenderers {
 
         val wordProg = ((timeMs - activeWord.startMs).toFloat() /
             (activeWord.endMs - activeWord.startMs).coerceAtLeast(1L)).coerceIn(0f, 1f)
-        val pop = 1f + 0.16f * sin(min(wordProg * 1.4f, 1f) * PI).toFloat()
+        val pop = 1f + 0.14f * sin(min(wordProg * 1.4f, 1f) * PI).toFloat()
 
         val maxW = bounds.width() * 0.88f
-        var heroSize = (input.theme.baseTextSizePx * 1.85f * region.lyricFontScale * scale)
-            .coerceIn(34f * scale, bounds.height() * 0.42f)
+        var heroSize = (balancedBase(input) * 1.38f * region.lyricFontScale * scale)
+            .coerceIn(36f * scale, min(bounds.height() * 0.34f, 82f * scale))
         val heroPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             textSize = heroSize
             this.typeface = Typeface.create(typeface, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
         }
-        while (heroPaint.measureText(activeWord.text) > maxW && heroSize > 26f * scale) {
-            heroSize *= 0.88f
+        while (heroPaint.measureText(activeWord.text) > maxW && heroSize > 28f * scale) {
+            heroSize *= 0.89f
             heroPaint.textSize = heroSize
         }
 
-        val tilt = if (activeWord.text.length % 2 == 0) -3.5f else 3.2f
-        val cy = bounds.centerY() - 8f * scale
+        val tilt = if (activeWord.text.length % 2 == 0) -3.0f else 2.8f
+        val cy = bounds.centerY() - 18f * scale
 
         canvas.save()
         canvas.translate(bounds.centerX(), cy)
         canvas.rotate(tilt)
         canvas.scale(pop, pop)
 
-        // Action burst / punch backdrop behind the giant word
         if (region.lyricSurfaceStyle == ClipLyricSurfaceStyle.COMIC_OUTLINE ||
             region.lyricSurfaceStyle == ClipLyricSurfaceStyle.RANSOM_CUTOUT
         ) {
             val wHalf = heroPaint.measureText(activeWord.text) * 0.56f + 16f * scale
-            val hHalf = heroSize * 0.62f
+            val hHalf = heroSize * 0.60f
             val box = RectF(-wHalf, -hHalf, wHalf, hHalf)
             canvas.drawRect(
                 RectF(box.left + 6f * scale, box.top + 6f * scale, box.right + 6f * scale, box.bottom + 6f * scale),
@@ -158,7 +181,7 @@ internal object ClipSpecialLyricRenderers {
         val textBaseline = -(fm.ascent + fm.descent) / 2f
         val strokePaint = Paint(heroPaint).apply {
             style = Paint.Style.STROKE
-            strokeWidth = 7f * scale
+            strokeWidth = 6.5f * scale
             strokeJoin = Paint.Join.ROUND
             color = 0xEE09090D.toInt()
         }
@@ -168,28 +191,27 @@ internal object ClipSpecialLyricRenderers {
         canvas.drawText(activeWord.text, 0f, textBaseline, heroPaint)
         canvas.restore()
 
-        // Full line phrase pill tucked cleanly above/below for lyrical continuity
-        val phraseY = (cy + heroSize * 0.78f).coerceAtMost(bounds.bottom - 24f * scale)
+        val phraseSize = (heroSize * 0.42f).coerceIn(21f * scale, 29f * scale)
         val phrasePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = input.effectivePrimaryTextColor
-            alpha = 200
-            textSize = (heroSize * 0.34f).coerceIn(15f * scale, 22f * scale)
+            alpha = 215
+            textSize = phraseSize
             this.typeface = typeface
             textAlign = Paint.Align.CENTER
         }
-        canvas.drawText(
-            ClipRenderPrimitives.ellipsizeText(activeLine.text, phrasePaint, maxW),
-            bounds.centerX(),
-            phraseY,
-            phrasePaint,
-        )
-        if (nextLine != null && phraseY + 24f * scale < bounds.bottom) {
-            phrasePaint.alpha = 115
-            phrasePaint.textSize *= 0.85f
+        val phraseRows = wrapLine(activeLine.text, phrasePaint, maxW).take(2)
+        val phraseY = (cy + heroSize * 0.78f).coerceAtMost(bounds.bottom - phraseRows.size * phraseSize * 1.25f)
+        phraseRows.forEachIndexed { idx, row ->
+            canvas.drawText(row, bounds.centerX(), phraseY + idx * (phraseSize * 1.22f), phrasePaint)
+        }
+        val nextY = phraseY + phraseRows.size * (phraseSize * 1.22f) + 6f * scale
+        if (nextLine != null && nextY < bounds.bottom - 6f * scale) {
+            phrasePaint.alpha = 135
+            phrasePaint.textSize = (phraseSize * 0.84f).coerceAtLeast(16f * scale)
             canvas.drawText(
-                ClipRenderPrimitives.ellipsizeText(nextLine.text, phrasePaint, maxW * 0.86f),
+                ClipRenderPrimitives.ellipsizeText(nextLine.text, phrasePaint, maxW * 0.88f),
                 bounds.centerX(),
-                phraseY + 22f * scale,
+                nextY,
                 phrasePaint,
             )
         }
@@ -207,35 +229,45 @@ internal object ClipSpecialLyricRenderers {
         nextLine: ClipLyricLine?,
     ) {
         val bounds = region.lyricBounds
-        val fontSize = (input.theme.baseTextSizePx * 0.76f * region.lyricFontScale * scale)
-            .coerceIn(16f * scale, 28f * scale)
+        var fontSize = (balancedBase(input) * 0.86f * region.lyricFontScale * scale)
+            .coerceIn(22f * scale, 34f * scale)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             textSize = fontSize
             this.typeface = Typeface.create(typeface, Typeface.BOLD)
         }
-        val padX = 16f * scale
-        val padY = 10f * scale
-        val maxBubbleW = bounds.width() * 0.78f
+        val padX = 18f * scale
+        val padY = 11f * scale
+        val maxBubbleW = bounds.width() * 0.80f
         val gapY = 12f * scale
 
         val rows = buildList {
-            if (prevLine != null) add(Triple(prevLine, false, 185))
+            if (prevLine != null) add(Triple(prevLine, false, 190))
             add(Triple(activeLine, true, 255))
-            if (nextLine != null) add(Triple(nextLine, false, 150))
+            if (nextLine != null) add(Triple(nextLine, false, 160))
         }
 
-        // Measure vertical stack height so bubbles anchor neatly inside lyricBounds
-        val measured = rows.map { (line, isActive, alpha) ->
-            val wrapped = wrapLine(line.text, paint, maxBubbleW - padX * 2f).take(2)
-            val lineH = fontSize * 1.24f
-            val bw = (wrapped.maxOfOrNull { paint.measureText(it) } ?: 40f * scale) + padX * 2f
-            val bh = wrapped.size * lineH + padY * 2f
-            BubbleItem(line, wrapped, bw.coerceAtMost(maxBubbleW), bh, isActive, alpha)
+        fun measureBubbles(size: Float): List<BubbleItem> {
+            paint.textSize = size
+            val lineH = size * 1.24f
+            return rows.map { (line, isActive, alpha) ->
+                val wrapped = wrapLine(line.text, paint, maxBubbleW - padX * 2f).take(2)
+                val bw = (wrapped.maxOfOrNull { paint.measureText(it) } ?: 44f * scale) + padX * 2f
+                val bh = wrapped.size * lineH + padY * 2f
+                BubbleItem(line, wrapped, bw.coerceAtMost(maxBubbleW), bh, isActive, alpha)
+            }
         }
-        val totalH = measured.sumOf { it.h.toDouble() }.toFloat() + gapY * (measured.size - 1).coerceAtLeast(0)
+
+        var measured = measureBubbles(fontSize)
+        var totalH = measured.sumOf { it.h.toDouble() }.toFloat() + gapY * (measured.size - 1).coerceAtLeast(0)
+        while (totalH > bounds.height() * 0.86f && fontSize > 17f * scale) {
+            fontSize *= 0.90f
+            measured = measureBubbles(fontSize)
+            totalH = measured.sumOf { it.h.toDouble() }.toFloat() + gapY * (measured.size - 1).coerceAtLeast(0)
+        }
+
         var cursorY = (bounds.centerY() - totalH / 2f).coerceAtLeast(bounds.top + 4f * scale)
 
-        measured.forEachIndexed { idx, item ->
+        measured.forEach { item ->
             val isOutgoing = (item.line.index % 2 == 0)
             val bxLeft = if (isOutgoing) bounds.right - item.w - 8f * scale else bounds.left + 8f * scale
             val rect = RectF(bxLeft, cursorY, bxLeft + item.w, cursorY + item.h)
@@ -245,15 +277,11 @@ internal object ClipSpecialLyricRenderers {
                 isOutgoing -> 0xFFDCE7FE.toInt()
                 else -> 0xFFF1F5F9.toInt()
             }
-            val txtCol = when {
-                item.isActive -> Color.WHITE
-                else -> 0xFF1E293B.toInt()
-            }
+            val txtCol = if (item.isActive) Color.WHITE else 0xFF1E293B.toInt()
 
             canvas.drawRoundRect(rect, 18f * scale, 18f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = bgCol; this.alpha = item.alpha
             })
-            // Little messenger bubble tail on bottom corner
             val tail = Path().apply {
                 if (isOutgoing) {
                     moveTo(rect.right - 14f * scale, rect.bottom - 4f * scale)
@@ -278,11 +306,10 @@ internal object ClipSpecialLyricRenderers {
             cursorY += item.h + gapY
         }
 
-        // Delivered / Read status under active thread
         val metaPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = input.effectivePrimaryTextColor
-            alpha = 140
-            textSize = 13f * scale
+            alpha = 150
+            textSize = 14f * scale
             this.typeface = typeface
             textAlign = Paint.Align.RIGHT
         }
@@ -302,46 +329,57 @@ internal object ClipSpecialLyricRenderers {
         nextLine: ClipLyricLine?,
     ) {
         val bounds = region.lyricBounds
-        val fontSize = (input.theme.baseTextSizePx * 0.78f * region.lyricFontScale * scale)
-            .coerceIn(16f * scale, 28f * scale)
-        val lineH = fontSize * 1.38f
+        val initialFontSize = (balancedBase(input) * 0.86f * region.lyricFontScale * scale)
+            .coerceIn(22f * scale, 34f * scale)
         val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            textSize = fontSize
+            textSize = initialFontSize
             this.typeface = typeface
-        }
-        val tagPaint = Paint(textPaint).apply {
-            color = input.effectiveAccentColor
-            textSize = fontSize * 0.76f
         }
         val xStart = bounds.left + 10f * scale
         val maxW = (bounds.width() - 20f * scale).coerceAtLeast(60f * scale)
-        var y = bounds.top + fontSize * 1.2f
+        val (fontSize, activeRows) = fitWrappedWords(
+            words = activeLine.words,
+            paint = textPaint,
+            maxWidth = maxW - 34f * scale,
+            maxHeight = bounds.height() * 0.56f,
+            initialFontSize = initialFontSize,
+            minFontSize = 18f * scale,
+            lineHeightFactor = 1.34f,
+        )
+        val lineH = fontSize * 1.34f
+        val tagPaint = Paint(textPaint).apply {
+            color = input.effectiveAccentColor
+            textSize = fontSize * 0.78f
+        }
 
-        if (prevLine != null && y + lineH * 2.5f < bounds.bottom) {
+        val hasPrev = prevLine != null
+        val totalContentH = (if (hasPrev) lineH * 1.15f else 0f) + activeRows.size * lineH + 22f * scale
+        var y = (bounds.centerY() - totalContentH * 0.42f + fontSize * 0.9f)
+            .coerceIn(bounds.top + fontSize * 1.15f, bounds.bottom - lineH)
+
+        if (prevLine != null && y - lineH * 1.1f > bounds.top) {
+            val py = y - lineH * 1.1f
             val stamp = "[${formatShortMs(prevLine.startMs)}] "
-            tagPaint.alpha = 135
-            canvas.drawText(stamp, xStart, y, tagPaint)
+            tagPaint.alpha = 145
+            canvas.drawText(stamp, xStart, py, tagPaint)
             val stampW = tagPaint.measureText(stamp)
             textPaint.color = input.effectivePrimaryTextColor
-            textPaint.alpha = 115
+            textPaint.alpha = 125
             canvas.drawText(
                 ClipRenderPrimitives.ellipsizeText(prevLine.text, textPaint, maxW - stampW),
                 xStart + stampW,
-                y,
+                py,
                 textPaint,
             )
-            y += lineH * 1.15f
         }
 
-        // Active command prompt row with highlight bar + blinking block cursor
-        val activeRows = wrapWords(activeLine.words, textPaint, maxW - 34f * scale)
         val blockH = activeRows.size * lineH + 10f * scale
         canvas.drawRoundRect(
             RectF(bounds.left, y - fontSize * 0.92f, bounds.right, y - fontSize * 0.92f + blockH),
             6f * scale,
             6f * scale,
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = input.effectiveAccentColor; alpha = 34
+                color = input.effectiveAccentColor; alpha = 36
             },
         )
         canvas.drawRect(
@@ -362,7 +400,7 @@ internal object ClipSpecialLyricRenderers {
                 val reached = !input.effectiveWordByWord || timeMs >= w.startMs
                 val active = timeMs in w.startMs..w.endMs
                 textPaint.color = if (reached) input.effectiveHighlightTextColor else input.effectivePrimaryTextColor
-                textPaint.alpha = if (reached) 255 else 135
+                textPaint.alpha = if (reached) 255 else 145
                 if (active) textPaint.setShadowLayer(8f * scale, 0f, 0f, input.effectiveAccentColor) else textPaint.clearShadowLayer()
                 canvas.drawText(w.text, cx, rowY, textPaint)
                 val wordW = textPaint.measureText(w.text)
@@ -379,19 +417,19 @@ internal object ClipSpecialLyricRenderers {
             }
         }
         textPaint.clearShadowLayer()
-        y += activeRows.size * lineH + 14f * scale
+        val afterY = y + activeRows.size * lineH + 16f * scale
 
-        if (nextLine != null && y < bounds.bottom - 6f * scale) {
+        if (nextLine != null && afterY < bounds.bottom - 6f * scale) {
             val stamp = "[NEXT] "
-            tagPaint.alpha = 110
-            canvas.drawText(stamp, xStart, y, tagPaint)
+            tagPaint.alpha = 120
+            canvas.drawText(stamp, xStart, afterY, tagPaint)
             val sw = tagPaint.measureText(stamp)
             textPaint.color = input.effectivePrimaryTextColor
-            textPaint.alpha = 95
+            textPaint.alpha = 110
             canvas.drawText(
                 ClipRenderPrimitives.ellipsizeText(nextLine.text, textPaint, maxW - sw),
                 xStart + sw,
-                y,
+                afterY,
                 textPaint,
             )
         }
@@ -402,35 +440,33 @@ internal object ClipSpecialLyricRenderers {
         region: ClipContentRegion,
         scale: Float,
         input: ClipRenderInput,
-        timeMs: Long,
         typeface: Typeface,
         activeLine: ClipLyricLine,
         prevLine: ClipLyricLine?,
         nextLine: ClipLyricLine?,
     ) {
         val bounds = region.lyricBounds
-        val fontSize = (input.theme.baseTextSizePx * 0.74f * region.lyricFontScale * scale)
-            .coerceIn(15f * scale, 26f * scale)
+        val fontSize = (balancedBase(input) * 0.84f * region.lyricFontScale * scale)
+            .coerceIn(20f * scale, 32f * scale)
         val tilePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             textSize = fontSize
             this.typeface = Typeface.create(typeface, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
         }
         val rowItems = buildList {
-            if (prevLine != null) add(Triple(prevLine, false, 160))
+            if (prevLine != null) add(Triple(prevLine, false, 165))
             add(Triple(activeLine, true, 255))
-            if (nextLine != null) add(Triple(nextLine, false, 150))
+            if (nextLine != null) add(Triple(nextLine, false, 155))
         }
-        val rowH = (fontSize * 1.65f).coerceAtMost(bounds.height() / rowItems.size.coerceAtLeast(1) - 8f * scale)
+        val rowH = (fontSize * 1.62f).coerceAtMost(bounds.height() / rowItems.size.coerceAtLeast(1) - 8f * scale)
         var ry = bounds.centerY() - (rowItems.size * (rowH + 8f * scale)) / 2f
 
         rowItems.forEach { (line, isActive, alpha) ->
-            val maxFlaps = ((bounds.width() - 64f * scale) / (fontSize * 0.85f)).toInt().coerceIn(8, 18)
+            val maxFlaps = ((bounds.width() - 60f * scale) / (fontSize * 0.82f)).toInt().coerceIn(8, 18)
             val label = line.text.uppercase().take(maxFlaps).padEnd(maxFlaps, ' ')
             val slotW = (bounds.width() - 56f * scale) / maxFlaps
             val startX = bounds.left + 48f * scale
 
-            // Gate index tag on left
             canvas.drawRoundRect(
                 RectF(bounds.left + 4f * scale, ry + 4f * scale, bounds.left + 40f * scale, ry + rowH - 4f * scale),
                 5f * scale, 5f * scale,
@@ -479,31 +515,39 @@ internal object ClipSpecialLyricRenderers {
         nextLine: ClipLyricLine?,
     ) {
         val bounds = region.lyricBounds
-        val fontSize = (input.theme.baseTextSizePx * 1.05f * region.lyricFontScale * scale)
-            .coerceIn(22f * scale, bounds.height() * 0.30f)
+        val initialFontSize = (balancedBase(input) * 0.96f * region.lyricFontScale * scale)
+            .coerceIn(26f * scale, 42f * scale)
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            textSize = fontSize
+            textSize = initialFontSize
             this.typeface = Typeface.create(typeface, Typeface.BOLD)
         }
-        // Giant stylized quote mark in accent
+        val textLeft = bounds.left + 42f * scale
+        val maxW = (bounds.width() - 56f * scale).coerceAtLeast(80f * scale)
+        val (fontSize, rows) = fitWrappedWords(
+            words = activeLine.words,
+            paint = p,
+            maxWidth = maxW,
+            maxHeight = bounds.height() * 0.72f,
+            initialFontSize = initialFontSize,
+            minFontSize = 20f * scale,
+            lineHeightFactor = 1.28f,
+        )
+        val lineH = fontSize * 1.28f
+        val startY = (bounds.centerY() - (rows.size * lineH) * 0.45f)
+            .coerceAtLeast(bounds.top + fontSize * 1.15f)
+
         canvas.drawText(
             "“",
             bounds.left + 4f * scale,
-            bounds.top + fontSize * 1.3f,
+            startY + fontSize * 0.15f,
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = input.effectiveAccentColor
-                alpha = 180
-                textSize = fontSize * 2.4f
+                alpha = 185
+                textSize = fontSize * 2.1f
                 this.typeface = Typeface.SERIF
             },
         )
-        val textLeft = bounds.left + 42f * scale
-        val maxW = (bounds.width() - 56f * scale).coerceAtLeast(80f * scale)
-        val rows = wrapWords(activeLine.words, p, maxW)
-        val lineH = fontSize * 1.28f
-        val startY = (bounds.centerY() - (rows.size * lineH) * 0.45f).coerceAtLeast(bounds.top + fontSize * 1.2f)
 
-        // Vertical editorial hairline bar next to quote
         canvas.drawLine(
             textLeft - 14f * scale,
             startY - fontSize * 0.85f,
@@ -518,7 +562,7 @@ internal object ClipSpecialLyricRenderers {
             rowWords.forEach { w ->
                 val reached = !input.effectiveWordByWord || timeMs >= w.startMs
                 p.color = if (reached) input.effectiveHighlightTextColor else input.effectivePrimaryTextColor
-                p.alpha = if (reached) 255 else 150
+                p.alpha = if (reached) 255 else 155
                 canvas.drawText(w.text, cx, y, p)
                 cx += p.measureText(if (w.hasTrailingSpace) "${w.text} " else w.text)
             }
@@ -527,8 +571,8 @@ internal object ClipSpecialLyricRenderers {
         if (nextLine != null && startY + rows.size * lineH + 22f * scale < bounds.bottom) {
             val nextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = input.effectivePrimaryTextColor
-                alpha = 135
-                textSize = fontSize * 0.56f
+                alpha = 145
+                textSize = (fontSize * 0.60f).coerceAtLeast(15f * scale)
                 this.typeface = Typeface.create(typeface, Typeface.ITALIC)
                 textAlign = Paint.Align.RIGHT
             }
@@ -553,19 +597,30 @@ internal object ClipSpecialLyricRenderers {
         nextLine: ClipLyricLine?,
     ) {
         val bounds = region.lyricBounds
-        val fontSize = (input.theme.baseTextSizePx * 0.88f * region.lyricFontScale * scale)
-            .coerceIn(18f * scale, 32f * scale)
+        val initialFontSize = (balancedBase(input) * 0.90f * region.lyricFontScale * scale)
+            .coerceIn(24f * scale, 38f * scale)
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            textSize = fontSize
+            textSize = initialFontSize
             this.typeface = Typeface.create(typeface, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
         }
-        val box = RectF(bounds.left + 12f * scale, bounds.centerY() - 56f * scale, bounds.right - 12f * scale, bounds.centerY() + 56f * scale)
+        val boxMaxW = (bounds.width() - 24f * scale).coerceAtLeast(80f * scale)
+        val (fontSize, rows) = fitWrappedWords(
+            words = activeLine.words,
+            paint = p,
+            maxWidth = boxMaxW - 28f * scale,
+            maxHeight = bounds.height() * 0.64f,
+            initialFontSize = initialFontSize,
+            minFontSize = 19f * scale,
+            lineHeightFactor = 1.24f,
+        )
+        val lineH = fontSize * 1.24f
+        val boxHalfH = ((rows.size * lineH) * 0.5f + 24f * scale).coerceIn(50f * scale, bounds.height() * 0.42f)
+        val box = RectF(bounds.left + 12f * scale, bounds.centerY() - boxHalfH, bounds.right - 12f * scale, bounds.centerY() + boxHalfH)
         val brkLen = 22f * scale
         val brkP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = input.effectiveAccentColor; style = Paint.Style.STROKE; strokeWidth = 2.8f * scale
         }
-        // Corner target brackets
         canvas.drawLine(box.left, box.top, box.left + brkLen, box.top, brkP)
         canvas.drawLine(box.left, box.top, box.left, box.top + brkLen, brkP)
         canvas.drawLine(box.right, box.top, box.right - brkLen, box.top, brkP)
@@ -575,8 +630,6 @@ internal object ClipSpecialLyricRenderers {
         canvas.drawLine(box.right, box.bottom, box.right - brkLen, box.bottom, brkP)
         canvas.drawLine(box.right, box.bottom, box.right, box.bottom - brkLen, brkP)
 
-        val rows = wrapWords(activeLine.words, p, box.width() - 28f * scale)
-        val lineH = fontSize * 1.24f
         var y = box.centerY() - ((rows.size - 1) * lineH) / 2f + fontSize * 0.34f
         rows.forEach { rowWords ->
             val totalW = rowWords.sumOf { p.measureText(if (it.hasTrailingSpace) "${it.text} " else it.text).toDouble() }.toFloat()
@@ -586,7 +639,7 @@ internal object ClipSpecialLyricRenderers {
                 val active = timeMs in w.startMs..w.endMs
                 val reached = !input.effectiveWordByWord || timeMs >= w.startMs
                 p.color = if (reached) input.effectiveHighlightTextColor else input.effectivePrimaryTextColor
-                p.alpha = if (active) 255 else if (reached) 220 else 135
+                p.alpha = if (active) 255 else if (reached) 225 else 145
                 if (active) p.setShadowLayer(10f * scale, 0f, 0f, input.effectiveAccentColor) else p.clearShadowLayer()
                 canvas.drawText(w.text, cx, y, p)
                 cx += p.measureText(if (w.hasTrailingSpace) "${w.text} " else w.text)
@@ -596,14 +649,14 @@ internal object ClipSpecialLyricRenderers {
         p.clearShadowLayer()
 
         val microP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = input.effectiveAccentColor; textSize = 13f * scale; this.typeface = typeface
+            color = input.effectiveAccentColor; textSize = (fontSize * 0.56f).coerceAtLeast(14f * scale); this.typeface = typeface
         }
         if (prevLine != null && box.top - 16f * scale > bounds.top) {
-            microP.alpha = 155
+            microP.alpha = 165
             canvas.drawText("▲ ${ClipRenderPrimitives.ellipsizeText(prevLine.text, microP, box.width() * 0.85f)}", box.left + 8f * scale, box.top - 10f * scale, microP)
         }
         if (nextLine != null && box.bottom + 20f * scale < bounds.bottom) {
-            microP.alpha = 155
+            microP.alpha = 165
             microP.textAlign = Paint.Align.RIGHT
             canvas.drawText("${ClipRenderPrimitives.ellipsizeText(nextLine.text, microP, box.width() * 0.85f)} ▼", box.right - 8f * scale, box.bottom + 18f * scale, microP)
         }
@@ -624,7 +677,6 @@ internal object ClipSpecialLyricRenderers {
         val mainRect = RectF(bounds.left, bounds.top, bounds.right - colW - 10f * scale, bounds.bottom)
         val vertRect = RectF(mainRect.right + 10f * scale, bounds.top, bounds.right, bounds.bottom)
 
-        // Vertical neon word ticker strip on right
         canvas.drawRoundRect(vertRect, 8f * scale, 8f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xAA070A14.toInt() })
         canvas.drawRoundRect(vertRect, 8f * scale, 8f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = input.effectiveAccentColor; style = Paint.Style.STROKE; strokeWidth = 2f * scale
@@ -643,16 +695,23 @@ internal object ClipSpecialLyricRenderers {
             canvas.drawText(ch.toString(), vertRect.centerX(), vertRect.top + 28f * scale + idx * min(step, 30f * scale), chPaint)
         }
 
-        // Main angled glowing neon lyric sign on left/center
         canvas.save()
-        canvas.rotate(-2.2f, mainRect.centerX(), mainRect.centerY())
-        val fontSize = (input.theme.baseTextSizePx * 0.94f * region.lyricFontScale * scale)
-            .coerceIn(20f * scale, 34f * scale)
+        canvas.rotate(-2.0f, mainRect.centerX(), mainRect.centerY())
+        val initialFontSize = (balancedBase(input) * 0.94f * region.lyricFontScale * scale)
+            .coerceIn(24f * scale, 38f * scale)
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            textSize = fontSize
+            textSize = initialFontSize
             this.typeface = Typeface.create(typeface, Typeface.BOLD)
         }
-        val rows = wrapWords(activeLine.words, p, mainRect.width() - 16f * scale)
+        val (fontSize, rows) = fitWrappedWords(
+            words = activeLine.words,
+            paint = p,
+            maxWidth = mainRect.width() - 16f * scale,
+            maxHeight = mainRect.height() * 0.72f,
+            initialFontSize = initialFontSize,
+            minFontSize = 19f * scale,
+            lineHeightFactor = 1.26f,
+        )
         val lineH = fontSize * 1.26f
         var y = mainRect.centerY() - ((rows.size - 1) * lineH) / 2f
         rows.forEach { rowWords ->
@@ -670,9 +729,9 @@ internal object ClipSpecialLyricRenderers {
         }
         if (nextLine != null && y + 18f * scale < mainRect.bottom) {
             p.clearShadowLayer()
-            p.textSize = fontSize * 0.58f
+            p.textSize = (fontSize * 0.62f).coerceAtLeast(15f * scale)
             p.color = input.effectivePrimaryTextColor
-            p.alpha = 120
+            p.alpha = 135
             canvas.drawText(ClipRenderPrimitives.ellipsizeText(nextLine.text, p, mainRect.width() - 16f * scale), mainRect.left + 8f * scale, y + 10f * scale, p)
         }
         canvas.restore()
@@ -689,15 +748,23 @@ internal object ClipSpecialLyricRenderers {
         nextLine: ClipLyricLine?,
     ) {
         val bounds = region.lyricBounds
-        val fontSize = (input.theme.baseTextSizePx * 0.94f * region.lyricFontScale * scale)
-            .coerceIn(20f * scale, 36f * scale)
+        val initialFontSize = (balancedBase(input) * 0.94f * region.lyricFontScale * scale)
+            .coerceIn(26f * scale, 40f * scale)
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            textSize = fontSize
+            textSize = initialFontSize
             this.typeface = Typeface.create(typeface, Typeface.BOLD)
         }
-        val rows = wrapWords(activeLine.words, p, bounds.width() - 24f * scale)
-        val lineH = fontSize * 1.42f
-        val startY = bounds.centerY() - ((rows.size - 1) * lineH) / 2f + 12f * scale
+        val (fontSize, rows) = fitWrappedWords(
+            words = activeLine.words,
+            paint = p,
+            maxWidth = bounds.width() - 24f * scale,
+            maxHeight = bounds.height() * 0.72f,
+            initialFontSize = initialFontSize,
+            minFontSize = 20f * scale,
+            lineHeightFactor = 1.40f,
+        )
+        val lineH = fontSize * 1.40f
+        val startY = bounds.centerY() - ((rows.size - 1) * lineH) / 2f + 10f * scale
 
         rows.forEachIndexed { rIdx, rowWords ->
             val y = startY + rIdx * lineH
@@ -709,7 +776,6 @@ internal object ClipSpecialLyricRenderers {
                 val prog = ((timeMs - w.startMs).toFloat() / (w.endMs - w.startMs).coerceAtLeast(1L)).coerceIn(0f, 1f)
                 val reached = timeMs >= w.startMs
 
-                // Outline
                 val stroke = Paint(p).apply { color = 0xDD000000.toInt(); style = Paint.Style.STROKE; strokeWidth = 5f * scale }
                 canvas.drawText(w.text, cx, y, stroke)
 
@@ -722,17 +788,16 @@ internal object ClipSpecialLyricRenderers {
                     canvas.drawText(w.text, cx, y, p)
                     canvas.restoreToCount(save)
 
-                    // Bouncing karaoke pitch ball hopping across the word!
                     val ballX = cx + ww * prog
-                    val bounceArc = abs(sin(prog * PI)).toFloat() * 20f * scale
-                    val ballY = y - fontSize * 1.05f - bounceArc
+                    val bounceArc = abs(sin(prog * PI)).toFloat() * 18f * scale
+                    val ballY = y - fontSize * 1.02f - bounceArc
                     canvas.drawCircle(ballX, ballY, 7f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply {
                         color = input.effectiveAccentColor
                         setShadowLayer(10f * scale, 0f, 0f, input.effectiveAccentColor)
                     })
                 } else {
                     p.color = if (reached) input.effectiveHighlightTextColor else input.effectivePrimaryTextColor
-                    p.alpha = if (reached) 245 else 160
+                    p.alpha = if (reached) 245 else 165
                     canvas.drawText(w.text, cx, y, p)
                 }
                 cx += p.measureText(if (w.hasTrailingSpace) "${w.text} " else w.text)
@@ -741,7 +806,7 @@ internal object ClipSpecialLyricRenderers {
 
         if (nextLine != null && startY + rows.size * lineH < bounds.bottom) {
             val nextP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = input.effectivePrimaryTextColor; alpha = 125; textSize = fontSize * 0.60f
+                color = input.effectivePrimaryTextColor; alpha = 140; textSize = (fontSize * 0.62f).coerceAtLeast(15f * scale)
                 this.typeface = typeface; textAlign = Paint.Align.CENTER
             }
             canvas.drawText(
@@ -758,20 +823,19 @@ internal object ClipSpecialLyricRenderers {
         region: ClipContentRegion,
         scale: Float,
         input: ClipRenderInput,
-        timeMs: Long,
         typeface: Typeface,
         activeLine: ClipLyricLine,
         prevLine: ClipLyricLine?,
         nextLine: ClipLyricLine?,
     ) {
         val bounds = region.lyricBounds
-        val fontSize = (input.theme.baseTextSizePx * 0.72f * region.lyricFontScale * scale)
-            .coerceIn(14f * scale, 24f * scale)
+        val fontSize = (balancedBase(input) * 0.84f * region.lyricFontScale * scale)
+            .coerceIn(20f * scale, 30f * scale)
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             textSize = fontSize
             this.typeface = typeface
         }
-        val rowH = fontSize * 1.72f
+        val rowH = (fontSize * 1.70f).coerceAtMost(bounds.height() / 3.4f)
         val items = listOfNotNull(prevLine, activeLine, nextLine)
         var y = bounds.centerY() - ((items.size - 1) * rowH) / 2f
 
@@ -785,11 +849,11 @@ internal object ClipSpecialLyricRenderers {
                     y - fontSize * 1.02f,
                     bounds.right - 2f * scale,
                     y + fontSize * 0.40f,
-                    Paint().apply { color = input.effectiveAccentColor; alpha = 42 },
+                    Paint().apply { color = input.effectiveAccentColor; alpha = 44 },
                 )
             }
             p.color = if (isActive) input.effectiveHighlightTextColor else input.effectivePrimaryTextColor
-            p.alpha = if (isActive) 255 else 135
+            p.alpha = if (isActive) 255 else 150
             p.textAlign = Paint.Align.LEFT
             val timeW = p.measureText(timeTag) + 12f * scale
             val textW = (bounds.width() - 20f * scale - timeW).coerceAtLeast(40f * scale)
@@ -817,30 +881,51 @@ internal object ClipSpecialLyricRenderers {
         nextLine: ClipLyricLine?,
     ) {
         val bounds = region.lyricBounds
-        val fontSize = (input.theme.baseTextSizePx * 0.88f * region.lyricFontScale * scale)
-            .coerceIn(18f * scale, 32f * scale)
+        val initialFontSize = (balancedBase(input) * 0.90f * region.lyricFontScale * scale)
+            .coerceIn(24f * scale, 38f * scale)
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            textSize = fontSize
+            textSize = initialFontSize
             this.typeface = typeface
         }
-        val rows = wrapWords(activeLine.words, p, bounds.width() * 0.84f)
-        val lineH = fontSize * 1.38f
+        val (fontSize, rows) = fitWrappedWords(
+            words = activeLine.words,
+            paint = p,
+            maxWidth = bounds.width() * 0.84f,
+            maxHeight = bounds.height() * 0.70f,
+            initialFontSize = initialFontSize,
+            minFontSize = 19f * scale,
+            lineHeightFactor = 1.36f,
+        )
+        val lineH = fontSize * 1.36f
         val startY = bounds.centerY() - ((rows.size - 1) * lineH) / 2f
 
-        if (prevLine != null && startY - lineH * 1.25f > bounds.top) {
-            p.color = input.effectivePrimaryTextColor; p.alpha = 115; p.textSize = fontSize * 0.65f
+        if (prevLine != null && startY - lineH * 1.20f > bounds.top) {
+            val prevP = Paint(p).apply {
+                color = input.effectivePrimaryTextColor
+                alpha = 130
+                textSize = (fontSize * 0.66f).coerceAtLeast(15f * scale)
+                textAlign = Paint.Align.CENTER
+            }
             canvas.save()
-            canvas.rotate(-1.5f, bounds.left + 12f * scale, startY - lineH)
-            canvas.drawText(ClipRenderPrimitives.ellipsizeText(prevLine.text, p, bounds.width() * 0.82f), bounds.left + 12f * scale, startY - lineH, p)
+            canvas.rotate(-1.0f, bounds.centerX(), startY - lineH)
+            canvas.drawText(
+                ClipRenderPrimitives.ellipsizeText(prevLine.text, prevP, bounds.width() * 0.84f),
+                bounds.centerX(),
+                startY - lineH,
+                prevP,
+            )
             canvas.restore()
-            p.textSize = fontSize
         }
 
+        // Cohesive center-anchored organic stagger instead of scattered opposite-edge jumps
         rows.forEachIndexed { rIdx, rowWords ->
             val y = startY + rIdx * lineH
-            val rowTilt = if (rIdx % 2 == 0) -1.4f else 1.2f
+            val rowTilt = if (rIdx % 2 == 0) -1.1f else 0.9f
             val rowW = rowWords.sumOf { p.measureText(if (it.hasTrailingSpace) "${it.text} " else it.text).toDouble() }.toFloat()
-            val startX = if (rIdx % 2 == 0) bounds.left + 14f * scale else (bounds.right - rowW - 14f * scale).coerceAtLeast(bounds.left + 10f * scale)
+            val organicShift = if (rIdx % 2 == 0) -16f * scale else 16f * scale
+            val minX = bounds.left + 12f * scale
+            val maxX = (bounds.right - rowW - 12f * scale).coerceAtLeast(minX)
+            val startX = (bounds.centerX() - rowW / 2f + organicShift).coerceIn(minX, maxX)
 
             canvas.save()
             canvas.rotate(rowTilt, startX + rowW / 2f, y)
@@ -852,14 +937,14 @@ internal object ClipSpecialLyricRenderers {
             } else {
                 canvas.drawLine(
                     startX, y + fontSize * 0.18f, startX + rowW, y + fontSize * 0.14f,
-                    Paint(Paint.ANTI_ALIAS_FLAG).apply { color = input.effectiveAccentColor; alpha = 150; strokeWidth = 2.4f * scale; strokeCap = Paint.Cap.ROUND },
+                    Paint(Paint.ANTI_ALIAS_FLAG).apply { color = input.effectiveAccentColor; alpha = 155; strokeWidth = 2.4f * scale; strokeCap = Paint.Cap.ROUND },
                 )
             }
             var cx = startX
             rowWords.forEach { w ->
                 val reached = !input.effectiveWordByWord || timeMs >= w.startMs
                 p.color = if (reached) input.effectiveHighlightTextColor else input.effectivePrimaryTextColor
-                p.alpha = if (reached) 255 else 155
+                p.alpha = if (reached) 255 else 160
                 canvas.drawText(w.text, cx, y, p)
                 cx += p.measureText(if (w.hasTrailingSpace) "${w.text} " else w.text)
             }
@@ -867,13 +952,17 @@ internal object ClipSpecialLyricRenderers {
         }
 
         if (nextLine != null && startY + rows.size * lineH + 10f * scale < bounds.bottom) {
-            p.color = input.effectivePrimaryTextColor; p.alpha = 115; p.textSize = fontSize * 0.65f
-            p.textAlign = Paint.Align.RIGHT
+            val nextP = Paint(p).apply {
+                color = input.effectivePrimaryTextColor
+                alpha = 130
+                textSize = (fontSize * 0.66f).coerceAtLeast(15f * scale)
+                textAlign = Paint.Align.CENTER
+            }
             canvas.drawText(
-                ClipRenderPrimitives.ellipsizeText(nextLine.text, p, bounds.width() * 0.82f),
-                bounds.right - 12f * scale,
-                startY + rows.size * lineH + 8f * scale,
-                p,
+                ClipRenderPrimitives.ellipsizeText(nextLine.text, nextP, bounds.width() * 0.84f),
+                bounds.centerX(),
+                startY + rows.size * lineH + 10f * scale,
+                nextP,
             )
         }
     }
@@ -890,22 +979,30 @@ internal object ClipSpecialLyricRenderers {
         nextLine: ClipLyricLine?,
     ) {
         val bounds = region.lyricBounds
-        val driftY = sin(timeMs * 0.0022).toFloat() * 6f * scale
-        val fontSize = (input.theme.baseTextSizePx * 0.94f * region.lyricFontScale * scale)
-            .coerceIn(19f * scale, 36f * scale)
+        val driftY = sin(timeMs * 0.0022).toFloat() * 5f * scale
+        val initialFontSize = (balancedBase(input) * 0.94f * region.lyricFontScale * scale)
+            .coerceIn(25f * scale, 40f * scale)
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            textSize = fontSize
+            textSize = initialFontSize
             this.typeface = Typeface.create(typeface, Typeface.BOLD)
         }
         val align = region.lyricAlignOverride ?: input.effectiveTextAlign
-        val rows = wrapWords(activeLine.words, p, bounds.width() - 28f * scale)
-        val lineH = fontSize * 1.32f
+        val (fontSize, rows) = fitWrappedWords(
+            words = activeLine.words,
+            paint = p,
+            maxWidth = bounds.width() - 28f * scale,
+            maxHeight = bounds.height() * 0.70f,
+            initialFontSize = initialFontSize,
+            minFontSize = 20f * scale,
+            lineHeightFactor = 1.30f,
+        )
+        val lineH = fontSize * 1.30f
         val blockH = rows.size * lineH
         val baseY = bounds.top + (bounds.height() - blockH).coerceAtLeast(0f) * region.lyricVerticalBias + fontSize * 0.5f + driftY
 
         if (prevLine != null && baseY - lineH * 1.15f > bounds.top) {
             val subP = Paint(p).apply {
-                color = input.effectivePrimaryTextColor; alpha = 100; textSize = fontSize * 0.64f
+                color = input.effectivePrimaryTextColor; alpha = 122; textSize = (fontSize * 0.66f).coerceAtLeast(15f * scale)
                 this.typeface = typeface; textAlign = align
             }
             val px = alignedX(bounds, align, 14f * scale)
@@ -935,7 +1032,7 @@ internal object ClipSpecialLyricRenderers {
 
         if (nextLine != null && baseY + blockH + 14f * scale < bounds.bottom) {
             val subP = Paint(p).apply {
-                color = input.effectivePrimaryTextColor; alpha = 100; textSize = fontSize * 0.64f
+                color = input.effectivePrimaryTextColor; alpha = 122; textSize = (fontSize * 0.66f).coerceAtLeast(15f * scale)
                 this.typeface = typeface; textAlign = align
             }
             val nx = alignedX(bounds, align, 14f * scale)
@@ -953,13 +1050,21 @@ internal object ClipSpecialLyricRenderers {
         activeLine: ClipLyricLine,
     ) {
         val bounds = region.lyricBounds
-        val fontSize = (input.theme.baseTextSizePx * 0.92f * region.lyricFontScale * scale)
-            .coerceIn(19f * scale, 34f * scale)
+        val initialFontSize = (balancedBase(input) * 0.92f * region.lyricFontScale * scale)
+            .coerceIn(24f * scale, 38f * scale)
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            textSize = fontSize
+            textSize = initialFontSize
             this.typeface = Typeface.create(typeface, Typeface.BOLD)
         }
-        val rows = wrapWords(activeLine.words, p, bounds.width() - 32f * scale).take(3)
+        val (fontSize, rows) = fitWrappedWords(
+            words = activeLine.words,
+            paint = p,
+            maxWidth = bounds.width() - 32f * scale,
+            maxHeight = bounds.height() * 0.78f,
+            initialFontSize = initialFontSize,
+            minFontSize = 19f * scale,
+            lineHeightFactor = 1.28f,
+        )
         val lineH = fontSize * 1.28f
         val startY = bounds.bottom - rows.size * lineH + fontSize * 0.2f
         val strokeP = Paint(p).apply {
@@ -994,27 +1099,39 @@ internal object ClipSpecialLyricRenderers {
     ) {
         val bounds = region.lyricBounds
         canvas.save()
-        canvas.rotate(-5.5f, bounds.centerX(), bounds.centerY())
+        canvas.rotate(-3.5f, bounds.centerX(), bounds.centerY())
 
-        val fontSize = (input.theme.baseTextSizePx * 0.92f * region.lyricFontScale * scale)
-            .coerceIn(18f * scale, 34f * scale)
+        val initialFontSize = (balancedBase(input) * 0.92f * region.lyricFontScale * scale)
+            .coerceIn(24f * scale, 38f * scale)
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            textSize = fontSize
+            textSize = initialFontSize
             this.typeface = Typeface.create(typeface, Typeface.BOLD)
         }
+        val (fontSize, rows) = fitWrappedWords(
+            words = activeLine.words,
+            paint = p,
+            maxWidth = bounds.width() * 0.86f,
+            maxHeight = bounds.height() * 0.68f,
+            initialFontSize = initialFontSize,
+            minFontSize = 19f * scale,
+            lineHeightFactor = 1.26f,
+        )
         val lineProg = ((timeMs - activeLine.startMs).toFloat() / (activeLine.endMs - activeLine.startMs).coerceAtLeast(1L)).coerceIn(0f, 1f)
-        val slideX = (0.5f - lineProg) * 26f * scale
+        val slideX = (0.5f - lineProg) * 20f * scale
 
         if (prevLine != null && bounds.height() > 110f * scale) {
-            val ghostP = Paint(p).apply { color = input.effectivePrimaryTextColor; alpha = 100; textSize = fontSize * 0.62f; textAlign = Paint.Align.CENTER }
+            val ghostP = Paint(p).apply {
+                color = input.effectivePrimaryTextColor
+                alpha = 120
+                textSize = (fontSize * 0.64f).coerceAtLeast(15f * scale)
+                textAlign = Paint.Align.CENTER
+            }
             canvas.drawText(ClipRenderPrimitives.ellipsizeText(prevLine.text, ghostP, bounds.width() * 0.85f), bounds.centerX() - slideX, bounds.centerY() - fontSize * 1.45f, ghostP)
         }
 
-        val rows = wrapWords(activeLine.words, p, bounds.width() * 0.86f)
         val lineH = fontSize * 1.26f
         var y = bounds.centerY() - ((rows.size - 1) * lineH) / 2f + fontSize * 0.25f
 
-        // Ribbon sash behind active line
         canvas.drawRoundRect(
             RectF(bounds.left + 8f * scale, y - fontSize * 0.95f, bounds.right - 8f * scale, y + (rows.size - 1) * lineH + fontSize * 0.35f),
             10f * scale, 10f * scale,
@@ -1035,7 +1152,12 @@ internal object ClipSpecialLyricRenderers {
         }
 
         if (nextLine != null && bounds.height() > 110f * scale) {
-            val ghostP = Paint(p).apply { color = input.effectivePrimaryTextColor; alpha = 100; textSize = fontSize * 0.62f; textAlign = Paint.Align.CENTER }
+            val ghostP = Paint(p).apply {
+                color = input.effectivePrimaryTextColor
+                alpha = 120
+                textSize = (fontSize * 0.64f).coerceAtLeast(15f * scale)
+                textAlign = Paint.Align.CENTER
+            }
             canvas.drawText(ClipRenderPrimitives.ellipsizeText(nextLine.text, ghostP, bounds.width() * 0.85f), bounds.centerX() + slideX, y + fontSize * 0.4f, ghostP)
         }
         canvas.restore()
@@ -1052,21 +1174,31 @@ internal object ClipSpecialLyricRenderers {
         prevLine: ClipLyricLine?,
         nextLine: ClipLyricLine?,
     ) {
-        // Framed crisp audio/device screen inlay with active bar indicator & miniature progress needle
         val bounds = region.lyricBounds
-        val fontSize = (input.theme.baseTextSizePx * 0.84f * region.lyricFontScale * scale)
-            .coerceIn(17f * scale, 30f * scale)
+        val initialFontSize = (balancedBase(input) * 0.88f * region.lyricFontScale * scale)
+            .coerceIn(22f * scale, 36f * scale)
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            textSize = fontSize
+            textSize = initialFontSize
             this.typeface = Typeface.create(typeface, Typeface.BOLD)
         }
         val align = region.lyricAlignOverride ?: input.effectiveTextAlign
-        val rows = wrapWords(activeLine.words, p, bounds.width() - 28f * scale)
+        val (fontSize, rows) = fitWrappedWords(
+            words = activeLine.words,
+            paint = p,
+            maxWidth = bounds.width() - 28f * scale,
+            maxHeight = bounds.height() * 0.70f,
+            initialFontSize = initialFontSize,
+            minFontSize = 18f * scale,
+            lineHeightFactor = 1.26f,
+        )
         val lineH = fontSize * 1.26f
         val startY = bounds.centerY() - ((rows.size - 1) * lineH) / 2f
 
         if (prevLine != null && startY - lineH * 1.2f > bounds.top) {
-            val subP = Paint(p).apply { color = input.effectivePrimaryTextColor; alpha = 110; textSize = fontSize * 0.62f; this.typeface = typeface; textAlign = align }
+            val subP = Paint(p).apply {
+                color = input.effectivePrimaryTextColor; alpha = 125; textSize = (fontSize * 0.64f).coerceAtLeast(14f * scale)
+                this.typeface = typeface; textAlign = align
+            }
             canvas.drawText(ClipRenderPrimitives.ellipsizeText(prevLine.text, subP, bounds.width() - 24f * scale), alignedX(bounds, align, 12f * scale), startY - lineH, subP)
         }
 
@@ -1097,7 +1229,10 @@ internal object ClipSpecialLyricRenderers {
         }
 
         if (nextLine != null && startY + rows.size * lineH + 12f * scale < bounds.bottom) {
-            val subP = Paint(p).apply { color = input.effectivePrimaryTextColor; alpha = 110; textSize = fontSize * 0.62f; this.typeface = typeface; textAlign = align }
+            val subP = Paint(p).apply {
+                color = input.effectivePrimaryTextColor; alpha = 125; textSize = (fontSize * 0.64f).coerceAtLeast(14f * scale)
+                this.typeface = typeface; textAlign = align
+            }
             canvas.drawText(ClipRenderPrimitives.ellipsizeText(nextLine.text, subP, bounds.width() - 24f * scale), alignedX(bounds, align, 12f * scale), startY + rows.size * lineH + 8f * scale, subP)
         }
     }
@@ -1118,7 +1253,7 @@ internal object ClipSpecialLyricRenderers {
             canvas = canvas,
             pivotX = bounds.centerX(),
             pivotY = bounds.bottom,
-            rotXDeg = 22f,
+            rotXDeg = 9f,
         ) {
             drawPoeticDrift(canvas, region, scale, input, timeMs, typeface, activeLine, prevLine, nextLine)
         }

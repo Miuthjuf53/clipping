@@ -470,7 +470,7 @@ internal object ClipExperimentalWaveBRenderers {
             lyricPresentation = ClipLyricPresentation.DIAGONAL_KINETIC_RIBBON,
             coverOnRight = false, lyricSurfaceStyle = ClipLyricSurfaceStyle.CRT_GLOW,
             coverShape = ClipCoverShape.HEXAGON, coverBorderColor = 0xFF84CC16.toInt(),
-            trackInfoStyle = ClipTrackInfoStyle.HUD_READOUT_BOX, coverTiltYDeg = 14f,
+            trackInfoStyle = ClipTrackInfoStyle.HUD_READOUT_BOX, coverTiltYDeg = 0f,
         )
     }
 
@@ -589,9 +589,9 @@ internal object ClipExperimentalWaveBRenderers {
         return ClipLayoutTemplates.splitSideColumnLayout(
             inner = inner, scale = scale, input = input, headerColor = 0xFF1C1917.toInt(),
             lyricPresentation = ClipLyricPresentation.EDITORIAL_PULL_QUOTE,
-            coverOnRight = true, coverShape = ClipCoverShape.DIAMOND,
+            coverOnRight = true, coverShape = ClipCoverShape.STAMP,
             coverBorderColor = 0xFFEA580C.toInt(), trackInfoStyle = ClipTrackInfoStyle.STAMP_TAG,
-            coverTiltYDeg = 10f,
+            coverRotationDeg = -3f, coverTiltYDeg = 0f,
         )
     }
 

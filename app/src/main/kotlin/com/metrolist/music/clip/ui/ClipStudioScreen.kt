@@ -192,6 +192,9 @@ fun ClipStudioScreen(
                                 onShareUri = { uri ->
                                     context.startActivity(viewModel.createShareIntent(uri))
                                 },
+                                onShareThumbnailUri = { uri ->
+                                    context.startActivity(viewModel.createShareThumbnailIntent(uri))
+                                },
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxWidth(),
@@ -226,6 +229,9 @@ fun ClipStudioScreen(
                             onShareUri = { uri ->
                                 context.startActivity(viewModel.createShareIntent(uri))
                             },
+                            onShareThumbnailUri = { uri ->
+                                context.startActivity(viewModel.createShareThumbnailIntent(uri))
+                            },
                             modifier = Modifier
                                 .weight(0.57f)
                                 .fillMaxWidth(),
@@ -244,6 +250,7 @@ private fun StudioTabBody(
     viewModel: ClipViewModel,
     playerConnection: com.metrolist.music.playback.PlayerConnection?,
     onShareUri: (android.net.Uri) -> Unit,
+    onShareThumbnailUri: (android.net.Uri) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Box(modifier = modifier) {
@@ -303,16 +310,21 @@ private fun StudioTabBody(
             )
 
             ClipStudioTab.RENDER -> ClipExportSection(
+                renderInput = uiState.toRenderInput(),
+                previewTimeMs = uiState.previewPositionMs,
                 aspectRatio = uiState.aspectRatio,
                 quality = uiState.quality,
                 fps = uiState.fps,
                 clipDurationMs = uiState.clipDurationMs,
                 exportState = uiState.exportState,
+                thumbnailState = uiState.thumbnailState,
                 onQualityChange = viewModel::setQuality,
                 onFpsChange = viewModel::setFps,
                 onStartRender = viewModel::startExport,
                 onCancelRender = viewModel::cancelExport,
                 onShare = onShareUri,
+                onSaveThumbnail = viewModel::saveThumbnail,
+                onShareThumbnail = onShareThumbnailUri,
                 onResetStatus = viewModel::dismissExportStatus,
             )
         }

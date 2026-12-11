@@ -92,9 +92,9 @@ internal object ClipExperimentalWaveARenderers {
             inner = inner, scale = scale, input = input, headerColor = Color.WHITE,
             lyricPresentation = ClipLyricPresentation.DIAGONAL_KINETIC_RIBBON,
             lyricSurfaceStyle = ClipLyricSurfaceStyle.CRT_GLOW,
-            coverShape = ClipCoverShape.DIAMOND, coverBorderColor = 0xFFF472B6.toInt(),
+            coverShape = ClipCoverShape.CIRCLE, coverBorderColor = 0xFFF472B6.toInt(),
             trackInfoStyle = ClipTrackInfoStyle.MINIMAL_CREDIT,
-            coverRotationDeg = 6f, coverTiltYDeg = -16f, lyricAlign = Paint.Align.CENTER,
+            coverRotationDeg = 0f, coverTiltYDeg = 0f, lyricAlign = Paint.Align.CENTER,
             lyricTextShadowColor = 0xCC060212.toInt(),
             foregroundOverlay = { fg ->
                 val sweep = (sin(timeMs * 0.0014) * 0.5 + 0.5).toFloat()
@@ -138,7 +138,7 @@ internal object ClipExperimentalWaveARenderers {
             coverOnRight = false, lyricSurfaceStyle = ClipLyricSurfaceStyle.MATRIX_PHOSPHOR,
             coverFilter = ClipCoverFilter.MONOCHROME_GREEN, coverShape = ClipCoverShape.HEXAGON,
             coverBorderColor = 0xFF00FF66.toInt(), trackInfoStyle = ClipTrackInfoStyle.HUD_READOUT_BOX,
-            coverTiltYDeg = 12f,
+            coverTiltYDeg = 0f,
             foregroundOverlay = { fg ->
                 drawMatrixRain(fg, w, h, scale, timeMs + 420L, alphaScale = 0.25f, sparseStep = 3)
             },
@@ -302,9 +302,9 @@ internal object ClipExperimentalWaveARenderers {
             inner = inner, scale = scale, input = input, headerColor = Color.WHITE,
             lyricPresentation = ClipLyricPresentation.DIAGONAL_KINETIC_RIBBON,
             lyricSurfaceStyle = ClipLyricSurfaceStyle.CRT_GLOW,
-            coverShape = ClipCoverShape.DIAMOND, coverBorderColor = 0xFFE2E8F0.toInt(),
+            coverShape = ClipCoverShape.ROUNDED_RECT, coverBorderColor = 0xFFE2E8F0.toInt(),
             trackInfoStyle = ClipTrackInfoStyle.VINYL_SPINE_STRIP,
-            coverRotationDeg = 4f, coverTiltYDeg = -16f, lyricAlign = Paint.Align.CENTER,
+            coverRotationDeg = 2f, coverTiltYDeg = -6f, lyricAlign = Paint.Align.CENTER,
             lyricTextShadowColor = 0xAA080B14.toInt(),
             foregroundOverlay = { fg ->
                 val sweep = ((timeMs % 4200L) / 4200f)

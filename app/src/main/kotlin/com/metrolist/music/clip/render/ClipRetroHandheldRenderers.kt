@@ -409,7 +409,7 @@ internal object ClipRetroHandheldRenderers {
             input = input,
             headerColor = 0xFF111827.toInt(),
             lyricPresentation = ClipLyricPresentation.POETIC_DRIFT_STANZA,
-            coverTiltYDeg = 18f,
+            coverTiltYDeg = 6f,
             trackInfoStyle = ClipTrackInfoStyle.MINIMAL_CREDIT,
             foregroundOverlay = { c -> ClipDepth3dEffects.drawGlassSpecularOverlay(c, lcd, 10f * scale, 0.35f, alpha = 30) },
         )

@@ -17,7 +17,9 @@ import coil3.request.ImageRequest
 import coil3.request.allowHardware
 import coil3.toBitmap
 import com.metrolist.music.clip.export.ClipExportException
+import com.metrolist.music.clip.export.ClipThumbnailGenerator
 import com.metrolist.music.clip.export.ClipVideoExporter
+import com.metrolist.music.clip.export.ExportResult
 import com.metrolist.music.clip.model.AspectRatioOption
 import com.metrolist.music.clip.model.ClipBackgroundStyle
 import com.metrolist.music.clip.model.ClipBranding
@@ -30,8 +32,10 @@ import com.metrolist.music.clip.model.ClipRenderInput
 import com.metrolist.music.clip.model.ExportState
 import com.metrolist.music.clip.model.LyricAnimationStyle
 import com.metrolist.music.clip.model.SocialPlatform
+import com.metrolist.music.clip.model.ThumbnailState
 import com.metrolist.music.clip.model.VideoFps
 import com.metrolist.music.clip.model.VideoQuality
+import com.metrolist.music.clip.render.ClipTypefaceCache
 import com.metrolist.music.clip.theme.ClipThemeConfig
 import com.metrolist.music.clip.theme.ClipThemes
 import com.metrolist.music.db.MusicDatabase
@@ -81,6 +85,7 @@ data class ClipStudioUiState(
     val fps: VideoFps = VideoFps.FPS_30,
     val isFullMusic: Boolean = false,
     val exportState: ExportState = ExportState.Idle,
+    val thumbnailState: ThumbnailState = ThumbnailState.Idle,
 ) {
     val hasSong: Boolean get() = songId.isNotBlank()
     val clipDurationMs: Long get() = (clipEndMs - clipStartMs).coerceAtLeast(1_000L)
@@ -120,6 +125,7 @@ class ClipViewModel @Inject constructor(
     private var artworkJob: Job? = null
     private var previewTickerJob: Job? = null
     private var exportJob: Job? = null
+    private var thumbnailJob: Job? = null
     private var wasPlayingBeforeScrub: Boolean = false
     private var lastSeekTriggeredAtMs: Long = 0L
 
@@ -178,6 +184,7 @@ class ClipViewModel @Inject constructor(
                 lyrics = emptyList(),
                 isLoadingLyrics = true,
                 exportState = ExportState.Idle,
+                thumbnailState = ThumbnailState.Idle,
             )
         }
 
@@ -498,7 +505,7 @@ class ClipViewModel @Inject constructor(
     }
 
     fun selectTheme(theme: ClipThemeConfig) {
-        _uiState.update { it.copy(selectedTheme = theme) }
+        _uiState.update { it.copy(selectedTheme = theme, thumbnailState = ThumbnailState.Idle) }
     }
 
     fun setAspectRatio(ratio: AspectRatioOption) {
@@ -514,11 +521,11 @@ class ClipViewModel @Inject constructor(
     }
 
     fun updateCustomization(transform: (ClipCustomization) -> ClipCustomization) {
-        _uiState.update { it.copy(customization = transform(it.customization)) }
+        _uiState.update { it.copy(customization = transform(it.customization), thumbnailState = ThumbnailState.Idle) }
     }
 
     fun resetCustomization() {
-        _uiState.update { it.copy(customization = ClipCustomization()) }
+        _uiState.update { it.copy(customization = ClipCustomization(), thumbnailState = ThumbnailState.Idle) }
     }
 
     fun setBackgroundStyle(style: ClipBackgroundStyle) = updateCustomization { it.copy(backgroundStyle = style) }
@@ -534,11 +541,11 @@ class ClipViewModel @Inject constructor(
     fun setWordByWordOverride(enabled: Boolean?) = updateCustomization { it.copy(wordByWordOverride = enabled) }
 
     fun setBrandHandle(handle: String) {
-        _uiState.update { it.copy(branding = it.branding.copy(handle = handle.take(36))) }
+        _uiState.update { it.copy(branding = it.branding.copy(handle = handle.take(36)), thumbnailState = ThumbnailState.Idle) }
     }
 
     fun setBrandPlatform(platform: SocialPlatform) {
-        _uiState.update { it.copy(branding = it.branding.copy(platform = platform)) }
+        _uiState.update { it.copy(branding = it.branding.copy(platform = platform), thumbnailState = ThumbnailState.Idle) }
     }
 
     fun setBrandLogoUri(uri: Uri?) {
@@ -570,6 +577,7 @@ class ClipViewModel @Inject constructor(
                         logoBitmap = scaled,
                         logoUriString = uri.toString(),
                     ),
+                    thumbnailState = ThumbnailState.Idle,
                 )
             }
         }
@@ -582,7 +590,64 @@ class ClipViewModel @Inject constructor(
                     logoBitmap = null,
                     logoUriString = null,
                 ),
+                thumbnailState = ThumbnailState.Idle,
             )
+        }
+    }
+
+    fun saveThumbnail() {
+        val state = _uiState.value
+        if (!state.hasSong || state.thumbnailState is ThumbnailState.Saving) return
+        val renderInput = state.toRenderInput()
+        val previewTime = state.previewPositionMs
+        val appContext = getApplication<Application>()
+
+        thumbnailJob?.cancel()
+        thumbnailJob = viewModelScope.launch {
+            _uiState.update { it.copy(thumbnailState = ThumbnailState.Saving) }
+            try {
+                val result = generateAndSaveThumbnail(appContext, renderInput, previewTime)
+                _uiState.update { it.copy(thumbnailState = ThumbnailState.Saved(result.uri, result.displayPath)) }
+            } catch (_: CancellationException) {
+                _uiState.update { it.copy(thumbnailState = ThumbnailState.Idle) }
+            } catch (e: ClipExportException) {
+                _uiState.update { it.copy(thumbnailState = ThumbnailState.Error(e.message ?: "Failed generating thumbnail.")) }
+            } catch (_: Exception) {
+                _uiState.update { it.copy(thumbnailState = ThumbnailState.Error("Could not save thumbnail image.")) }
+            }
+        }
+    }
+
+    fun createShareThumbnailIntent(uri: Uri): Intent {
+        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "image/png"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_SUBJECT, "${_uiState.value.title} — YouTube Thumbnail")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        return Intent.createChooser(sendIntent, "Share YouTube Thumbnail")
+    }
+
+    private suspend fun generateAndSaveThumbnail(
+        appContext: Application,
+        renderInput: ClipRenderInput,
+        previewTimeMs: Long,
+    ): ExportResult {
+        val bmp = withContext(Dispatchers.Default) {
+            ClipThumbnailGenerator.renderThumbnailBitmap(
+                input = renderInput,
+                previewTimeMs = previewTimeMs,
+                typefaceCache = ClipTypefaceCache(appContext),
+            )
+        }
+        return try {
+            ClipThumbnailGenerator.saveThumbnailToPictures(
+                context = appContext,
+                bitmap = bmp,
+                songTitle = renderInput.title,
+            )
+        } finally {
+            bmp.recycle()
         }
     }
 
@@ -617,8 +682,30 @@ class ClipViewModel @Inject constructor(
                         }
                     },
                 )
+                val thumbResult = if (renderInput.aspectRatio.isYouTubeFormat) {
+                    _uiState.update {
+                        it.copy(exportState = ExportState.Rendering(0.96f, "Generating 1280×720 thumbnail…"))
+                    }
+                    runCatching {
+                        generateAndSaveThumbnail(appContext, renderInput, state.previewPositionMs)
+                    }.getOrNull()
+                } else {
+                    null
+                }
                 _uiState.update {
-                    it.copy(exportState = ExportState.Completed(result.uri, result.displayPath))
+                    it.copy(
+                        exportState = ExportState.Completed(
+                            outputUri = result.uri,
+                            displayPath = result.displayPath,
+                            thumbnailUri = thumbResult?.uri,
+                            thumbnailDisplayPath = thumbResult?.displayPath,
+                        ),
+                        thumbnailState = if (thumbResult != null) {
+                            ThumbnailState.Saved(thumbResult.uri, thumbResult.displayPath)
+                        } else {
+                            it.thumbnailState
+                        },
+                    )
                 }
             } catch (_: CancellationException) {
                 _uiState.update { it.copy(exportState = ExportState.Idle) }
@@ -715,6 +802,7 @@ class ClipViewModel @Inject constructor(
         lyricsObserverJob?.cancel()
         artworkJob?.cancel()
         exportJob?.cancel()
+        thumbnailJob?.cancel()
         super.onCleared()
     }
 }
