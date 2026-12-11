@@ -2,7 +2,6 @@ package com.metrolist.music.clip.render
 
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.DashPathEffect
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
@@ -14,7 +13,6 @@ import com.metrolist.music.clip.model.ClipBackgroundStyle
 import com.metrolist.music.clip.model.ClipRenderInput
 import kotlin.math.PI
 import kotlin.math.cos
-import kotlin.math.min
 import kotlin.math.sin
 
 internal object ClipRomanticRenderers {
@@ -28,17 +26,8 @@ internal object ClipRomanticRenderers {
         timeMs: Long,
         typeface: Typeface,
     ): ClipContentRegion {
-        if (input.customization.backgroundStyle == ClipBackgroundStyle.THEME_DEFAULT) {
-            ClipAtmosphericEffects.drawBokehHearts(canvas, w, h, scale, timeMs, 0xFFD9778A.toInt(), count = 10)
-        }
-
-        // Cream stationery sheet with faint deckled shadow & subtle envelope V-fold crease
         val sheet = RectF(w * 0.06f, h * 0.055f, w * 0.94f, h * 0.945f)
-        canvas.drawRoundRect(
-            RectF(sheet.left + 8f * scale, sheet.top + 10f * scale, sheet.right + 8f * scale, sheet.bottom + 10f * scale),
-            12f * scale, 12f * scale,
-            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x362C141A },
-        )
+        ClipDepth3dEffects.drawLayeredDropShadow(canvas, sheet, 12f * scale, 7f * scale, 9f * scale, 0x442C141A)
         canvas.drawRoundRect(sheet, 10f * scale, 10f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = input.theme.surfaceColor
         })
@@ -47,7 +36,7 @@ internal object ClipRomanticRenderers {
             color = 0xAAC59B5F.toInt(); style = Paint.Style.STROKE; strokeWidth = 1.6f * scale
         })
 
-        // Faint envelope flap V-crease at top of stationery
+        // Faint envelope flap V-crease + delicate ruled letter lines
         val creasePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = 0x268B5E3C; style = Paint.Style.STROKE; strokeWidth = 1.5f * scale
         }
@@ -58,7 +47,14 @@ internal object ClipRomanticRenderers {
         }
         canvas.drawPath(flapPath, creasePaint)
 
-        // Crimson embossed wax seal at bottom-right (holds logo bitmap or heart crest)
+        val ruleP = Paint().apply { color = 0x188B5E3C; strokeWidth = 1.1f * scale }
+        var ry = innerGold.top + 140f * scale
+        while (ry < innerGold.bottom - 95f * scale) {
+            canvas.drawLine(innerGold.left + 20f * scale, ry, innerGold.right - 20f * scale, ry, ruleP)
+            ry += 44f * scale
+        }
+
+        // Crimson embossed wax seal bottom-right
         val sealR = 34f * scale
         val sealCx = innerGold.right - 48f * scale
         val sealCy = innerGold.bottom - 44f * scale
@@ -90,7 +86,6 @@ internal object ClipRomanticRenderers {
             drawTinyHeart(canvas, sealCx, sealCy + 2f * scale, 13f * scale, 0xFFFBE9E7.toInt())
         }
 
-        // Handwritten letter sign-off next to wax seal
         val signY = sealCy
         val handle = ClipRenderPrimitives.formatHandle(input.branding.handle)
         val signText = if (handle.isNotEmpty()) "Yours, $handle" else "With all my love"
@@ -109,12 +104,25 @@ internal object ClipRomanticRenderers {
             canvas.drawText(signText, sealCx - sealR - 18f * scale, signY + 7f * scale, signPaint)
         }
 
-        val inner = RectF(innerGold.left + 22f * scale, innerGold.top + 38f * scale, innerGold.right - 22f * scale, sealCy - 38f * scale)
-        return ClipRenderPrimitives.computeAdaptiveLayout(
-            inner = inner, scale = scale, input = input, headerColor = 0xFF3A1A21.toInt(),
-            coverFilter = ClipCoverFilter.ROMANTIC_SOFT, coverShape = ClipCoverShape.STAMP,
-            coverBorderColor = 0xFFC59B5F.toInt(), lyricSurfaceStyle = ClipLyricSurfaceStyle.ROMANTIC_SERIF_GLOW,
-            forceLandscapeSideBySide = w > h * 1.18f,
+        val inner = RectF(innerGold.left + 18f * scale, innerGold.top + 30f * scale, innerGold.right - 18f * scale, sealCy - 36f * scale)
+        return ClipLayoutTemplates.topRightFloatingCoverLayout(
+            inner = inner,
+            scale = scale,
+            input = input,
+            headerColor = 0xFF3A1A21.toInt(),
+            lyricPresentation = ClipLyricPresentation.HANDWRITTEN_STAGGER_NOTES,
+            lyricSurfaceStyle = ClipLyricSurfaceStyle.ROMANTIC_SERIF_GLOW,
+            coverShape = ClipCoverShape.STAMP,
+            coverFilter = ClipCoverFilter.ROMANTIC_SOFT,
+            coverBorderColor = 0xFFC59B5F.toInt(),
+            trackInfoStyle = ClipTrackInfoStyle.NEWS_BYLINE,
+            coverRotationDeg = 5f,
+            coverTiltYDeg = -10f,
+            foregroundOverlay = { fg ->
+                if (input.customization.backgroundStyle == ClipBackgroundStyle.THEME_DEFAULT) {
+                    ClipAtmosphericEffects.drawBokehHearts(fg, w, h, scale, timeMs, 0xFFD9778A.toInt(), count = 8)
+                }
+            },
         )
     }
 
@@ -140,12 +148,7 @@ internal object ClipRomanticRenderers {
                 },
             )
         }
-        ClipAtmosphericEffects.drawFallingPetals(
-            canvas, w, h, scale, timeMs,
-            petalColor = 0xFFE11D48.toInt(), highlightColor = 0xFFFDA4AF.toInt(), count = 20, speedMultiplier = 0.85f,
-        )
 
-        // Delicate gold corner filigree brackets (cardless open velvet frame)
         val m = 34f * scale
         val b = 42f * scale
         val goldP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -168,14 +171,28 @@ internal object ClipRomanticRenderers {
             })
         }
 
-        val inner = RectF(m + 14f * scale, m + 16f * scale, w - m - 14f * scale, footY - 32f * scale)
-        return ClipRenderPrimitives.computeAdaptiveLayout(
-            inner = inner, scale = scale, input = input, headerColor = 0xFFFFF1F2.toInt(),
-            coverFilter = ClipCoverFilter.ROMANTIC_SOFT, coverShape = ClipCoverShape.HEART,
-            coverBorderColor = 0xFFFDA4AF.toInt(), coverBorderWidthDp = 3f,
+        val inner = RectF(m + 14f * scale, m + 16f * scale, w - m - 14f * scale, footY - 30f * scale)
+        return ClipLayoutTemplates.splitSideColumnLayout(
+            inner = inner,
+            scale = scale,
+            input = input,
+            headerColor = 0xFFFFF1F2.toInt(),
+            lyricPresentation = ClipLyricPresentation.POETIC_DRIFT_STANZA,
+            coverOnRight = true,
             lyricSurfaceStyle = ClipLyricSurfaceStyle.ROMANTIC_SERIF_GLOW,
+            coverShape = ClipCoverShape.HEART,
+            coverFilter = ClipCoverFilter.ROMANTIC_SOFT,
+            coverBorderColor = 0xFFFDA4AF.toInt(),
+            trackInfoStyle = ClipTrackInfoStyle.VINYL_SPINE_STRIP,
+            coverTiltYDeg = 10f,
             lyricTextShadowColor = 0xCC19020B.toInt(),
-            forceLandscapeSideBySide = w > h * 1.18f,
+            foregroundOverlay = { fg ->
+                ClipAtmosphericEffects.drawFallingPetals(
+                    fg, w, h, scale, timeMs,
+                    petalColor = 0xFFE11D48.toInt(), highlightColor = 0xFFFDA4AF.toInt(), count = 18, speedMultiplier = 0.85f,
+                )
+                ClipDepth3dEffects.drawCornerVignette(fg, w, h, strengthAlpha = 75)
+            },
         )
     }
 
@@ -188,16 +205,12 @@ internal object ClipRomanticRenderers {
         timeMs: Long,
         typeface: Typeface,
     ): ClipContentRegion {
-        ClipAtmosphericEffects.drawCandleGlowAndEmbers(canvas, w, h, scale, timeMs, 0xFFFFB74D.toInt(), emberCount = 20)
-
-        // Two glowing tabletop pillar candles anchoring bottom corners
         val flickerL = sin(timeMs * 0.011).toFloat() * 3f * scale
         val flickerR = cos(timeMs * 0.013).toFloat() * 3f * scale
         drawPillarCandle(canvas, w * 0.11f, h * 0.90f, 22f * scale, 64f * scale, flickerL, scale)
         drawPillarCandle(canvas, w * 0.89f, h * 0.90f, 22f * scale, 52f * scale, flickerR, scale)
 
-        // Subtle warm tablecloth horizon line & signature keepsake menu line
-        val footY = h - 36f * scale
+        val footY = h - 34f * scale
         val drewBrand = ClipRenderPrimitives.drawSignatureBranding(
             canvas, w / 2f, footY, w * 0.62f, scale, input,
             0xFFFFF3E0.toInt(), 0xFFFFB74D.toInt(), typeface, textSizeSp = 22f,
@@ -209,12 +222,23 @@ internal object ClipRomanticRenderers {
             })
         }
 
-        val inner = RectF(w * 0.08f, 38f * scale, w * 0.92f, footY - 34f * scale)
-        return ClipRenderPrimitives.computeAdaptiveLayout(
-            inner = inner, scale = scale, input = input, headerColor = 0xFFFFF8E7.toInt(),
-            coverFilter = ClipCoverFilter.SEPIA_WARM, coverShape = ClipCoverShape.ARCH,
-            coverBorderColor = 0xFFFFCA7A.toInt(), lyricSurfaceStyle = ClipLyricSurfaceStyle.ROMANTIC_SERIF_GLOW,
-            lyricTextShadowColor = 0xDD1A0B05.toInt(), forceLandscapeSideBySide = w > h * 1.18f,
+        val inner = RectF(w * 0.08f, 36f * scale, w * 0.92f, footY - 32f * scale)
+        return ClipLayoutTemplates.bottomBarPlayerLayout(
+            inner = inner,
+            scale = scale,
+            input = input,
+            headerColor = 0xFFFFF8E7.toInt(),
+            lyricPresentation = ClipLyricPresentation.POETIC_DRIFT_STANZA,
+            lyricSurfaceStyle = ClipLyricSurfaceStyle.ROMANTIC_SERIF_GLOW,
+            coverShape = ClipCoverShape.ARCH,
+            coverFilter = ClipCoverFilter.SEPIA_WARM,
+            coverBorderColor = 0xFFFFCA7A.toInt(),
+            trackInfoStyle = ClipTrackInfoStyle.MINIMAL_CREDIT,
+            lyricTextShadowColor = 0xDD1A0B05.toInt(),
+            foregroundOverlay = { fg ->
+                ClipAtmosphericEffects.drawCandleGlowAndEmbers(fg, w, h, scale, timeMs, 0xFFFFB74D.toInt(), emberCount = 18)
+                ClipDepth3dEffects.drawCornerVignette(fg, w, h, strengthAlpha = 95)
+            },
         )
     }
 
@@ -227,12 +251,9 @@ internal object ClipRomanticRenderers {
         timeMs: Long,
         typeface: Typeface,
     ): ClipContentRegion {
-        ClipAtmosphericEffects.drawTwinklingStars(canvas, w, h, scale, timeMs, 0xFFE0E7FF.toInt(), count = 52, includeShootingStar = true)
-
-        // Crescent moon upper-right corner
-        val moonCx = w * 0.85f
-        val moonCy = h * 0.12f
-        val moonR = 28f * scale
+        val moonCx = w * 0.14f
+        val moonCy = h * 0.11f
+        val moonR = 26f * scale
         val moonPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = 0xFFFEF3C7.toInt()
             setShadowLayer(18f * scale, 0f, 0f, 0xAAFEF08A.toInt())
@@ -246,7 +267,6 @@ internal object ClipRomanticRenderers {
         }
         canvas.drawPath(crescent, moonPaint)
 
-        // Soft distant hillside horizon curve
         val hill = Path().apply {
             moveTo(0f, h * 0.89f)
             quadTo(w * 0.35f, h * 0.84f, w * 0.68f, h * 0.88f)
@@ -267,12 +287,25 @@ internal object ClipRomanticRenderers {
             })
         }
 
-        val inner = RectF(36f * scale, 38f * scale, w - 36f * scale, footY - 32f * scale)
-        return ClipRenderPrimitives.computeAdaptiveLayout(
-            inner = inner, scale = scale, input = input, headerColor = 0xFFF8FAFC.toInt(),
-            coverFilter = ClipCoverFilter.ROMANTIC_SOFT, coverShape = ClipCoverShape.CIRCLE,
-            coverBorderColor = 0xFFC7D2FE.toInt(), lyricSurfaceStyle = ClipLyricSurfaceStyle.SCENIC_SCRIM,
-            lyricTextShadowColor = 0xDD07081C.toInt(), forceLandscapeSideBySide = w > h * 1.18f,
+        val inner = RectF(34f * scale, 46f * scale, w - 34f * scale, footY - 28f * scale)
+        return ClipLayoutTemplates.topRightFloatingCoverLayout(
+            inner = inner,
+            scale = scale,
+            input = input,
+            headerColor = 0xFFF8FAFC.toInt(),
+            lyricPresentation = ClipLyricPresentation.PERSPECTIVE_HORIZON_SCROLL,
+            lyricSurfaceStyle = ClipLyricSurfaceStyle.SCENIC_SCRIM,
+            coverShape = ClipCoverShape.CIRCLE,
+            coverFilter = ClipCoverFilter.ROMANTIC_SOFT,
+            coverBorderColor = 0xFFC7D2FE.toInt(),
+            trackInfoStyle = ClipTrackInfoStyle.MINIMAL_CREDIT,
+            coverRotationDeg = 0f,
+            coverTiltYDeg = -12f,
+            lyricAlign = Paint.Align.CENTER,
+            lyricTextShadowColor = 0xDD07081C.toInt(),
+            foregroundOverlay = { fg ->
+                ClipAtmosphericEffects.drawTwinklingStars(fg, w, h * 0.86f, scale, timeMs, 0xFFE0E7FF.toInt(), count = 48, includeShootingStar = true)
+            },
         )
     }
 
@@ -285,7 +318,6 @@ internal object ClipRomanticRenderers {
         timeMs: Long,
         typeface: Typeface,
     ): ClipContentRegion {
-        // Ink sakura branch sweeping from top-left edge with 5-petal blossoms
         val branchPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = 0xFF4A2535.toInt(); style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeWidth = 6f * scale
         }
@@ -298,12 +330,6 @@ internal object ClipRomanticRenderers {
         drawSakuraCluster(canvas, w * 0.23f, h * 0.085f, 15f * scale)
         drawSakuraCluster(canvas, w * 0.33f, h * 0.052f, 13f * scale)
 
-        ClipAtmosphericEffects.drawFallingPetals(
-            canvas, w, h, scale, timeMs,
-            petalColor = 0xFFF9A8D4.toInt(), highlightColor = 0xFFFCE7F3.toInt(), count = 22, speedMultiplier = 0.78f,
-        )
-
-        // Delicate ivory silk frame hairline + crimson woodblock seal + plum signature
         val pad = 30f * scale
         canvas.drawRoundRect(
             RectF(pad, pad, w - pad, h - pad), 18f * scale, 18f * scale,
@@ -324,13 +350,28 @@ internal object ClipRomanticRenderers {
             })
         }
 
-        val inner = RectF(pad + 18f * scale, pad + 34f * scale, w - pad - 18f * scale, footY - 30f * scale)
-        return ClipRenderPrimitives.computeAdaptiveLayout(
-            inner = inner, scale = scale, input = input, headerColor = 0xFF431328.toInt(),
-            coverFilter = ClipCoverFilter.ROMANTIC_SOFT, coverShape = ClipCoverShape.CIRCLE,
-            coverBorderColor = 0xFFFFFFFF.toInt(), coverBorderWidthDp = 3.2f,
+        val inner = RectF(pad + 18f * scale, pad + 34f * scale, w - pad - 18f * scale, footY - 28f * scale)
+        return ClipLayoutTemplates.splitSideColumnLayout(
+            inner = inner,
+            scale = scale,
+            input = input,
+            headerColor = 0xFF431328.toInt(),
+            lyricPresentation = ClipLyricPresentation.POETIC_DRIFT_STANZA,
+            coverOnRight = true,
             lyricSurfaceStyle = ClipLyricSurfaceStyle.ROMANTIC_SERIF_GLOW,
-            lyricTextShadowColor = 0x44FFFFFF, forceLandscapeSideBySide = w > h * 1.18f,
+            coverShape = ClipCoverShape.CIRCLE,
+            coverFilter = ClipCoverFilter.ROMANTIC_SOFT,
+            coverBorderColor = 0xFFFFFFFF.toInt(),
+            trackInfoStyle = ClipTrackInfoStyle.MINIMAL_CREDIT,
+            coverTiltYDeg = 8f,
+            coverRotationDeg = 3f,
+            lyricTextShadowColor = 0x44FFFFFF,
+            foregroundOverlay = { fg ->
+                ClipAtmosphericEffects.drawFallingPetals(
+                    fg, w, h, scale, timeMs,
+                    petalColor = 0xFFF9A8D4.toInt(), highlightColor = 0xFFFCE7F3.toInt(), count = 20, speedMultiplier = 0.78f,
+                )
+            },
         )
     }
 

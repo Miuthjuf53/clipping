@@ -26,14 +26,42 @@ internal object ClipLyricTextRenderer {
         timeMs: Long,
         typeface: Typeface,
     ) {
-        drawCoverAndTrackInfo(canvas, region, scale, input, typeface)
+        drawCoverAndTrackInfo(canvas, region, scale, input, timeMs, typeface)
 
         if (input.lyrics.isEmpty()) {
-            drawNoLyricsVisualizer(canvas, region, scale, input, timeMs, typeface)
-            return
+            ClipMusicOnlyVisualizer.drawMusicOnlyStage(canvas, region, scale, input, timeMs, typeface)
+        } else {
+            val activeLine = ClipLyricsProcessor.findActiveLine(input.lyrics, timeMs)
+            if (activeLine != null) {
+                val prevLine = input.lyrics.getOrNull(activeLine.index - 1)
+                val nextLine = input.lyrics.getOrNull(activeLine.index + 1)
+
+                val handledSpecial = if (region.lyricPresentation != ClipLyricPresentation.STANDARD_TRIO &&
+                    input.customization.customLayout == null
+                ) {
+                    ClipSpecialLyricRenderers.drawSpecialPresentation(
+                        canvas = canvas,
+                        region = region,
+                        scale = scale,
+                        input = input,
+                        timeMs = timeMs,
+                        typeface = typeface,
+                        activeLine = activeLine,
+                        prevLine = prevLine,
+                        nextLine = nextLine,
+                    )
+                } else {
+                    false
+                }
+
+                if (!handledSpecial) {
+                    drawAnimatedLyrics(canvas, region, scale, input, timeMs, typeface)
+                }
+            }
         }
 
-        drawAnimatedLyrics(canvas, region, scale, input, timeMs, typeface)
+        // Foreground atmospheric/depth pass rendered ON TOP of cover & lyrics
+        region.foregroundOverlay?.invoke(canvas)
     }
 
     private fun drawCoverAndTrackInfo(
@@ -41,14 +69,20 @@ internal object ClipLyricTextRenderer {
         region: ClipContentRegion,
         scale: Float,
         input: ClipRenderInput,
+        timeMs: Long,
         typeface: Typeface,
     ) {
         val coverRect = region.coverRect
         val isNoLyrics = input.lyrics.isEmpty()
+        val isYouTube = input.aspectRatio.isYouTubeFormat
         val isCenteredHeader = region.forceCenterHeaderText
             ?: (isNoLyrics || input.effectiveLayout == ClipLayoutStyle.SPLIT_COVER_TOP)
 
         if (!region.suppressDefaultCoverCard) {
+            if (isNoLyrics) {
+                ClipMusicOnlyVisualizer.drawCoverAura(canvas, coverRect, scale, input, region, timeMs)
+            }
+
             val cornerRadius = when (input.theme.frameStyle) {
                 ClipFrameStyle.NOKIA_LCD, ClipFrameStyle.GAME_BOY, ClipFrameStyle.RETRO_ARCADE, ClipFrameStyle.COMIC_POP, ClipFrameStyle.NEWSPAPER -> 5f * scale
                 else -> 16f * scale
@@ -62,122 +96,184 @@ internal object ClipLyricTextRenderer {
             } else {
                 region.coverBorderWidthDp * scale
             }
-            ClipRenderPrimitives.drawCoverBitmapStyled(
+
+            val beatScale = if (isNoLyrics && region.lyricSurfaceStyle != ClipLyricSurfaceStyle.MONOCHROME_PIXEL) {
+                1f + 0.020f * ClipMusicOnlyVisualizer.beatEnvelope(timeMs, input.songId.hashCode())
+            } else {
+                1f
+            }
+
+            val coverSave = canvas.save()
+            if (beatScale != 1f) {
+                canvas.scale(beatScale, beatScale, coverRect.centerX(), coverRect.centerY())
+            }
+            ClipDepth3dEffects.with3dTransform(
                 canvas = canvas,
-                bitmap = input.coverArt,
-                dst = coverRect,
-                cornerRadius = cornerRadius,
-                filter = region.coverFilter,
-                fallbackColor = (input.effectiveAccentColor and 0x00FFFFFF) or 0x55000000,
-                borderColor = borderColor,
-                borderWidth = borderWidth,
-                shape = region.coverShape,
-            )
+                pivotX = coverRect.centerX(),
+                pivotY = coverRect.centerY(),
+                rotXDeg = region.coverTiltXDeg,
+                rotYDeg = region.coverTiltYDeg,
+                rotZDeg = region.coverRotationDeg,
+            ) {
+                region.coverShadowColor?.let { shadowCol ->
+                    if (region.coverShape == ClipCoverShape.ROUNDED_RECT) {
+                        ClipDepth3dEffects.drawLayeredDropShadow(canvas, coverRect, cornerRadius, 5f * scale, 8f * scale, shadowCol)
+                    }
+                }
+                ClipRenderPrimitives.drawCoverBitmapStyled(
+                    canvas = canvas,
+                    bitmap = input.coverArt,
+                    dst = coverRect,
+                    cornerRadius = cornerRadius,
+                    filter = region.coverFilter,
+                    fallbackColor = (input.effectiveAccentColor and 0x00FFFFFF) or 0x55000000,
+                    borderColor = borderColor,
+                    borderWidth = borderWidth,
+                    shape = region.coverShape,
+                )
+            }
+            canvas.restoreToCount(coverSave)
         }
 
         if (region.suppressHeaderTrackText) return
 
+        val accent = region.trackAccentColor ?: input.effectiveAccentColor
+        val box = region.trackInfoRect
+        if (box != null) {
+            drawStyledTrackInfoBox(canvas, box, region, scale, input, typeface, accent)
+            return
+        }
+
         val textX = when {
             isCenteredHeader -> region.contentBounds.centerX()
             region.suppressDefaultCoverCard -> region.contentBounds.left
-            else -> coverRect.right + 18f * scale
+            else -> coverRect.right + (if (isNoLyrics && isYouTube) 42f else 18f) * scale
         }
         val maxTextW = when {
             isCenteredHeader -> (region.contentBounds.width() - 16f * scale).coerceAtLeast(60f * scale)
             else -> (region.contentBounds.right - textX - 8f * scale).coerceAtLeast(60f * scale)
         }
-        val align = if (isCenteredHeader) Paint.Align.CENTER else Paint.Align.LEFT
+        val align = region.trackInfoAlign ?: if (isCenteredHeader) Paint.Align.CENTER else Paint.Align.LEFT
+        val ytTextBoost = if (isYouTube) 1.16f else 1f
 
         val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = region.headerTextColor
-            textSize = (if (isNoLyrics) 36f else 30f) * scale
+            textSize = (if (isNoLyrics) 38f else 28f) * ytTextBoost * scale
             this.typeface = Typeface.create(typeface, Typeface.BOLD)
             textAlign = align
             region.lyricTextShadowColor?.let { setShadowLayer(8f * scale, 0f, 2f * scale, it) }
         }
         val artistPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = region.headerTextColor
-            alpha = 185
-            textSize = (if (isNoLyrics) 26f else 22f) * scale
+            alpha = 192
+            textSize = (if (isNoLyrics) 26f else 21f) * ytTextBoost * scale
             this.typeface = typeface
             textAlign = align
             region.lyricTextShadowColor?.let { setShadowLayer(6f * scale, 0f, 2f * scale, it) }
         }
 
-        canvas.drawText(
-            ClipRenderPrimitives.ellipsizeText(input.title, titlePaint, maxTextW),
-            textX,
-            region.titleY,
-            titlePaint,
-        )
-        canvas.drawText(
-            ClipRenderPrimitives.ellipsizeText(input.artist, artistPaint, maxTextW),
-            textX,
-            region.artistY,
-            artistPaint,
-        )
+        when (region.trackInfoStyle) {
+            ClipTrackInfoStyle.MINIMAL_CREDIT -> {
+                val combined = "${input.title} — ${input.artist}"
+                val minP = Paint(artistPaint).apply { textSize = 21f * scale; alpha = 215 }
+                canvas.drawText(
+                    ClipRenderPrimitives.ellipsizeText(combined, minP, maxTextW),
+                    textX,
+                    (region.titleY + region.artistY) * 0.5f,
+                    minP,
+                )
+            }
+            ClipTrackInfoStyle.NEWS_BYLINE -> {
+                canvas.drawText(
+                    ClipRenderPrimitives.ellipsizeText(input.title.uppercase(), titlePaint, maxTextW),
+                    textX,
+                    region.titleY,
+                    titlePaint,
+                )
+                val byP = Paint(artistPaint).apply { this.typeface = Typeface.create(typeface, Typeface.ITALIC) }
+                canvas.drawText(
+                    ClipRenderPrimitives.ellipsizeText("By ${input.artist}", byP, maxTextW),
+                    textX,
+                    region.artistY,
+                    byP,
+                )
+            }
+            else -> {
+                canvas.drawText(
+                    ClipRenderPrimitives.ellipsizeText(input.title, titlePaint, maxTextW),
+                    textX,
+                    region.titleY,
+                    titlePaint,
+                )
+                canvas.drawText(
+                    ClipRenderPrimitives.ellipsizeText(input.artist, artistPaint, maxTextW),
+                    textX,
+                    region.artistY,
+                    artistPaint,
+                )
+            }
+        }
     }
 
-    private fun drawNoLyricsVisualizer(
+    private fun drawStyledTrackInfoBox(
         canvas: Canvas,
+        box: RectF,
         region: ClipContentRegion,
         scale: Float,
         input: ClipRenderInput,
-        timeMs: Long,
         typeface: Typeface,
+        accent: Int,
     ) {
-        val bounds = region.lyricBounds
-        val barCount = 26
-        val totalW = min(bounds.width() * 0.86f, 640f * scale)
-        val startX = bounds.centerX() - totalW / 2f
-        val barSlot = totalW / barCount
-        val barW = (barSlot * 0.56f).coerceAtLeast(2f)
-        val maxH = min(bounds.height() * 0.42f, 84f * scale).coerceAtLeast(22f * scale)
-        val baseY = (bounds.centerY() - 12f * scale).coerceIn(bounds.top + maxH * 0.55f, bounds.bottom - 48f * scale)
-
-        val clipDur = (input.clipEndMs - input.clipStartMs).coerceAtLeast(1L)
-        val progress = ((timeMs - input.clipStartMs).toFloat() / clipDur).coerceIn(0f, 1f)
-
-        val barPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-        for (i in 0 until barCount) {
-            val norm = i.toFloat() / barCount
-            val wave = (sin(timeMs * 0.006 + i * 0.45) * 0.5 + 0.5) *
-                (cos(timeMs * 0.003 + i * 0.9) * 0.35 + 0.65)
-            val bh = (8f * scale + (maxH - 8f * scale) * wave.toFloat())
-            barPaint.color = if (norm <= progress) input.effectiveHighlightTextColor else input.effectiveAccentColor
-            barPaint.alpha = if (norm <= progress) 245 else 115
-            val bx = startX + i * barSlot
-            canvas.drawRoundRect(
-                RectF(bx, baseY - bh / 2f, bx + barW, baseY + bh / 2f),
-                barW / 2f, barW / 2f, barPaint
-            )
+        val align = region.trackInfoAlign ?: Paint.Align.LEFT
+        val pad = 12f * scale
+        val maxW = (box.width() - pad * 2f).coerceAtLeast(48f * scale)
+        val anchorX = when (align) {
+            Paint.Align.CENTER -> box.centerX()
+            Paint.Align.RIGHT -> box.right - pad
+            else -> box.left + pad
         }
 
-        val barTop = baseY + maxH * 0.65f
-        val trackRect = RectF(startX, barTop, startX + totalW, barTop + 6f * scale)
-        canvas.drawRoundRect(trackRect, 3f * scale, 3f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = region.headerTextColor; alpha = 60
-        })
-        canvas.drawRoundRect(
-            RectF(startX, barTop, startX + totalW * progress, barTop + 6f * scale),
-            3f * scale, 3f * scale,
-            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = input.effectiveAccentColor }
-        )
-
-        val timeText = "${formatMmSs(timeMs)} / ${formatMmSs(input.clipEndMs)}"
-        canvas.drawText(
-            timeText,
-            bounds.centerX(),
-            barTop + 32f * scale,
-            Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = region.headerTextColor
-                alpha = 185
-                textSize = 20f * scale
-                textAlign = Paint.Align.CENTER
-                this.typeface = typeface
+        when (region.trackInfoStyle) {
+            ClipTrackInfoStyle.BADGE_PILL -> {
+                canvas.drawRoundRect(box, 14f * scale, 14f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = (accent and 0x00FFFFFF) or 0x33000000
+                })
+                canvas.drawRoundRect(box, 14f * scale, 14f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = accent; style = Paint.Style.STROKE; strokeWidth = 1.6f * scale
+                })
             }
-        )
+            ClipTrackInfoStyle.HUD_READOUT_BOX -> {
+                canvas.drawRect(box, Paint().apply { color = 0x88060B14.toInt() })
+                canvas.drawRect(box, Paint().apply { color = accent; style = Paint.Style.STROKE; strokeWidth = 1.8f * scale })
+            }
+            ClipTrackInfoStyle.STAMP_TAG -> {
+                canvas.drawRect(box, Paint().apply { color = accent; alpha = 220 })
+            }
+            ClipTrackInfoStyle.VINYL_SPINE_STRIP -> {
+                canvas.drawLine(box.left, box.top, box.left, box.bottom, Paint().apply { color = accent; strokeWidth = 3f * scale })
+            }
+            else -> Unit
+        }
+
+        val titleColor = if (region.trackInfoStyle == ClipTrackInfoStyle.STAMP_TAG) 0xFF111111.toInt() else region.headerTextColor
+        val titleP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = titleColor
+            textSize = (box.height() * 0.34f).coerceIn(17f * scale, 28f * scale)
+            this.typeface = Typeface.create(typeface, Typeface.BOLD)
+            textAlign = align
+        }
+        val artistP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = titleColor
+            alpha = 190
+            textSize = (box.height() * 0.25f).coerceIn(14f * scale, 21f * scale)
+            this.typeface = typeface
+            textAlign = align
+        }
+        canvas.drawText(ClipRenderPrimitives.ellipsizeText(input.title, titleP, maxW), anchorX, box.top + box.height() * 0.44f, titleP)
+        canvas.drawText(ClipRenderPrimitives.ellipsizeText(input.artist, artistP, maxW), anchorX, box.top + box.height() * 0.80f, artistP)
     }
+
+
 
     private fun drawAnimatedLyrics(
         canvas: Canvas,
@@ -194,13 +290,12 @@ internal object ClipLyricTextRenderer {
         val bounds = region.lyricBounds
         val horizPad = if (region.lyricSurfaceStyle == ClipLyricSurfaceStyle.CHAT_BUBBLE) 28f * scale else 12f * scale
         val maxLineW = (bounds.width() - horizPad * 2f).coerceAtLeast(80f * scale)
-        val align = input.effectiveTextAlign
+        val align = region.lyricAlignOverride ?: input.effectiveTextAlign
         val anim = input.effectiveAnimation
         val wordByWord = input.effectiveWordByWord
         val surfaceStyle = region.lyricSurfaceStyle
 
-        // Automatically scale down lyric font slightly if wrapped rows would exceed tight device/16:9 height
-        var fontSize = input.theme.baseTextSizePx * scale
+        var fontSize = input.theme.baseTextSizePx * region.lyricFontScale * scale
         val activePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             textSize = fontSize
             this.typeface = Typeface.create(typeface, Typeface.BOLD)
@@ -225,10 +320,9 @@ internal object ClipLyricTextRenderer {
         val activeStartY = when (input.effectiveLayout) {
             ClipLayoutStyle.BOTTOM_THIRD -> (bounds.bottom - activeBlockH - (if (nextLine != null) fontSize * 0.75f else 10f * scale))
                 .coerceAtLeast(bounds.top + fontSize)
-            else -> bounds.centerY() - activeBlockH / 2f + fontSize * 0.42f
+            else -> bounds.top + (bounds.height() - activeBlockH).coerceAtLeast(0f) * region.lyricVerticalBias + fontSize * 0.42f
         } + slideOffsetY
 
-        // Chat Messenger active speech bubble backdrop behind lyric rows
         if (surfaceStyle == ClipLyricSurfaceStyle.CHAT_BUBBLE) {
             val bubbleRect = RectF(
                 bounds.left + 8f * scale,
@@ -242,7 +336,6 @@ internal object ClipLyricTextRenderer {
             )
         }
 
-        // Previous context line if space allows
         if (prevLine != null && activeStartY - rowHeight * 1.25f > bounds.top + 8f * scale) {
             val ctxPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = input.effectivePrimaryTextColor
@@ -282,7 +375,6 @@ internal object ClipLyricTextRenderer {
                 else -> bounds.centerX() - rowTotalW / 2f
             }
 
-            // Notebook subtle yellow highlighter ribbon or chalk underline across active row
             if (surfaceStyle == ClipLyricSurfaceStyle.NOTEBOOK_HIGHLIGHT && rowTotalW > 0f) {
                 canvas.drawRoundRect(
                     RectF(cursorX - 6f * scale, baselineY - fontSize * 0.78f, cursorX + rowTotalW + 6f * scale, baselineY + fontSize * 0.16f),
@@ -314,7 +406,6 @@ internal object ClipLyricTextRenderer {
                 val wordProgress = ((timeMs - word.startMs).toFloat() /
                     (word.endMs - word.startMs).coerceAtLeast(1L)).coerceIn(0f, 1f)
 
-                // Split-flap mechanical tile behind each word
                 if (surfaceStyle == ClipLyricSurfaceStyle.SPLIT_FLAP_TILES) {
                     val tileRect = RectF(cursorX - 4f * scale, baselineY - fontSize * 0.88f, cursorX + wordW + 4f * scale, baselineY + fontSize * 0.22f)
                     canvas.drawRoundRect(tileRect, 5f * scale, 5f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -543,10 +634,5 @@ internal object ClipLyricTextRenderer {
     private fun easeOutCubic(t: Float): Float {
         val inv = 1f - t.coerceIn(0f, 1f)
         return 1f - inv * inv * inv
-    }
-
-    private fun formatMmSs(ms: Long): String {
-        val totalSec = (ms / 1000L).coerceAtLeast(0L)
-        return String.format("%d:%02d", totalSec / 60L, totalSec % 60L)
     }
 }

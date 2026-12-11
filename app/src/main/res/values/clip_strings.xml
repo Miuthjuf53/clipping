@@ -37,4 +37,6 @@
     <string name="clip_trim_start_label">Start</string>
     <string name="clip_trim_end_label">End</string>
     <string name="clip_timeline_gesture_hint">Drag handles to trim • Drag/tap playhead dot to scrub</string>
+    <string name="clip_duration_full_music">Full Music</string>
+    <string name="clip_youtube_ready_hint">YouTube 16:9 HD/Full HD format</string>
 </resources>

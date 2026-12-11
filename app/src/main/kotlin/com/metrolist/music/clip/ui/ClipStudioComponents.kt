@@ -185,20 +185,22 @@ fun ClipAspectRatioRow(
     onSelectRatio: (AspectRatioOption) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(
+    LazyRow(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp),
+            .padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AspectRatioOption.entries.forEach { option ->
+        items(AspectRatioOption.entries) { option ->
             val selected = option == selectedRatio
+            val isYouTube = option.isYouTubeFormat
             Surface(
-                color = if (selected) {
-                    MaterialTheme.colorScheme.primaryContainer
-                } else {
-                    MaterialTheme.colorScheme.surfaceContainerHigh
+                color = when {
+                    selected && isYouTube -> MaterialTheme.colorScheme.primaryContainer
+                    selected -> MaterialTheme.colorScheme.primaryContainer
+                    else -> MaterialTheme.colorScheme.surfaceContainerHigh
                 },
                 contentColor = if (selected) {
                     MaterialTheme.colorScheme.onPrimaryContainer
@@ -217,34 +219,44 @@ fun ClipAspectRatioRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.padding(horizontal = 12.dp),
                 ) {
-                    // Mini visual frame glyph
                     val glyphW = when (option) {
                         AspectRatioOption.SQUARE -> 12.dp
                         AspectRatioOption.PORTRAIT_4_5 -> 10.dp
                         AspectRatioOption.REELS_9_16 -> 8.dp
-                        AspectRatioOption.LANDSCAPE_16_9 -> 15.dp
+                        AspectRatioOption.LANDSCAPE_16_9 -> 17.dp
                     }
                     val glyphH = when (option) {
                         AspectRatioOption.SQUARE -> 12.dp
                         AspectRatioOption.PORTRAIT_4_5 -> 13.dp
                         AspectRatioOption.REELS_9_16 -> 14.dp
-                        AspectRatioOption.LANDSCAPE_16_9 -> 9.dp
+                        AspectRatioOption.LANDSCAPE_16_9 -> 11.dp
+                    }
+                    val strokeColor = if (selected) {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
                     }
                     Box(
+                        contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .size(width = glyphW, height = glyphH)
                             .border(
                                 width = 1.5.dp,
-                                color = if (selected) {
-                                    MaterialTheme.colorScheme.onPrimaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                                shape = RoundedCornerShape(2.dp),
+                                color = strokeColor,
+                                shape = RoundedCornerShape(if (isYouTube) 3.dp else 2.dp),
                             ),
-                    )
+                    ) {
+                        if (isYouTube) {
+                            Icon(
+                                painter = painterResource(R.drawable.play),
+                                contentDescription = null,
+                                tint = strokeColor,
+                                modifier = Modifier.size(7.dp),
+                            )
+                        }
+                    }
                     Text(
-                        text = option.label,
+                        text = if (isYouTube) "YouTube 16:9" else option.label,
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                     )

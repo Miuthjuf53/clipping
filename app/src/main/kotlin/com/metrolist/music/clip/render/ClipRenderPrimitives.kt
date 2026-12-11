@@ -38,6 +38,35 @@ internal enum class ClipLyricSurfaceStyle {
     CHALK_HANDWRITTEN,
 }
 
+internal enum class ClipLyricPresentation {
+    STANDARD_TRIO,
+    SINGLE_WORD_SMASH,
+    CHAT_CONVERSATION_STACK,
+    PERSPECTIVE_HORIZON_SCROLL,
+    TERMINAL_LOG_STREAM,
+    SPLIT_FLAP_BOARD_GRID,
+    EDITORIAL_PULL_QUOTE,
+    DIAGONAL_KINETIC_RIBBON,
+    HUD_TELEMETRY_LOCK,
+    VERTICAL_TOKYO_NEON,
+    KARAOKE_BOUNCING_STAGE,
+    SUBTITLE_WIDESCREEN_CINEMA,
+    HANDWRITTEN_STAGGER_NOTES,
+    VERTICAL_RECEIPT_ITEMS,
+    POETIC_DRIFT_STANZA,
+    FLOATING_TAPE_INLAY,
+}
+
+internal enum class ClipTrackInfoStyle {
+    STANDARD_INLINE,
+    BADGE_PILL,
+    VINYL_SPINE_STRIP,
+    HUD_READOUT_BOX,
+    NEWS_BYLINE,
+    STAMP_TAG,
+    MINIMAL_CREDIT,
+}
+
 internal enum class ClipCoverShape {
     ROUNDED_RECT,
     CIRCLE,
@@ -80,6 +109,23 @@ internal data class ClipContentRegion(
     val coverBorderWidthDp: Float = 2.4f,
     val lyricTextShadowColor: Int? = null,
     val forceCenterHeaderText: Boolean? = null,
+    // New spatial, 3D depth, bespoke lyric, and foreground layer fields
+    val lyricPresentation: ClipLyricPresentation = ClipLyricPresentation.STANDARD_TRIO,
+    val lyricRotationDeg: Float = 0f,
+    val lyricTiltXDeg: Float = 0f,
+    val lyricTiltYDeg: Float = 0f,
+    val lyricFontScale: Float = 1f,
+    val lyricAlignOverride: Paint.Align? = null,
+    val lyricVerticalBias: Float = 0.5f,
+    val coverRotationDeg: Float = 0f,
+    val coverTiltXDeg: Float = 0f,
+    val coverTiltYDeg: Float = 0f,
+    val coverShadowColor: Int? = 0x55000000,
+    val trackInfoRect: RectF? = null,
+    val trackInfoAlign: Paint.Align? = null,
+    val trackInfoStyle: ClipTrackInfoStyle = ClipTrackInfoStyle.STANDARD_INLINE,
+    val trackAccentColor: Int? = null,
+    val foregroundOverlay: ((Canvas) -> Unit)? = null,
 )
 
 internal object ClipRenderPrimitives {
@@ -551,10 +597,6 @@ internal object ClipRenderPrimitives {
         }
     }
 
-    /**
-     * Draws an inline or pill branding lockup (optional logo + social icon + normalized @handle).
-     * Returns true if anything was drawn.
-     */
     fun drawInlineBranding(
         canvas: Canvas,
         centerX: Float,
@@ -576,24 +618,28 @@ internal object ClipRenderPrimitives {
         val branding = input.branding
         if (!branding.hasAnyBranding) return false
 
+        val isYouTube = input.aspectRatio.isYouTubeFormat
+        val effectiveTextSp = if (isYouTube) textSizeSp * 1.14f else textSizeSp
+        val logoMultiplier = if (isYouTube) 2.05f else 1.50f
+
         val handleText = formatHandle(branding.handle)
         val logo = branding.logoBitmap?.takeIf { !it.isRecycled }
         val showSocial = branding.platform != SocialPlatform.NONE && handleText.isNotEmpty()
 
         val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = textColor
-            textSize = textSizeSp * scale
+            textSize = effectiveTextSp * scale
             this.typeface = Typeface.create(typeface, Typeface.BOLD)
             textAlign = Paint.Align.LEFT
             if (shadowColor != null) {
                 setShadowLayer(6f * scale, 0f, 2f * scale, shadowColor)
             }
         }
-        val logoSize = if (logo != null) textSizeSp * scale * 1.50f else 0f
-        val iconSize = if (showSocial) textSizeSp * scale * 1.10f else 0f
-        val gap = 9f * scale
-        val padX = if (pillBgColor != null) 14f * scale else 0f
-        val padY = if (pillBgColor != null) 7f * scale else 0f
+        val logoSize = if (logo != null) effectiveTextSp * scale * logoMultiplier else 0f
+        val iconSize = if (showSocial) effectiveTextSp * scale * 1.12f else 0f
+        val gap = (if (isYouTube) 11f else 9f) * scale
+        val padX = if (pillBgColor != null) (if (isYouTube) 16f else 14f) * scale else 0f
+        val padY = if (pillBgColor != null) (if (isYouTube) 8f else 7f) * scale else 0f
 
         val fixedW = (if (logo != null) logoSize + (if (showSocial || handleText.isNotEmpty()) gap else 0f) else 0f) +
             (if (showSocial) iconSize + (if (handleText.isNotEmpty()) gap * 0.75f else 0f) else 0f)
@@ -602,7 +648,7 @@ internal object ClipRenderPrimitives {
         val handleW = if (drawnHandle.isNotEmpty()) textPaint.measureText(drawnHandle) else 0f
         val totalContentW = (fixedW + handleW).coerceAtMost(maxWidth - padX * 2f)
         val boxW = totalContentW + padX * 2f
-        val boxH = maxOf(logoSize, textSizeSp * scale * 1.25f) + padY * 2f
+        val boxH = maxOf(logoSize, effectiveTextSp * scale * 1.25f) + padY * 2f
 
         val leftX = when (align) {
             Paint.Align.LEFT -> centerX
@@ -619,7 +665,7 @@ internal object ClipRenderPrimitives {
                 canvas.drawRoundRect(pillRect, boxH / 2f, boxH / 2f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = pillBorderColor
                     style = Paint.Style.STROKE
-                    strokeWidth = 1.6f * scale
+                    strokeWidth = (if (isYouTube) 2.0f else 1.6f) * scale
                 })
             }
         }
@@ -632,10 +678,10 @@ internal object ClipRenderPrimitives {
                 logo = logo,
                 rect = lRect,
                 circular = circularLogo,
-                cornerRadius = 5f * scale,
+                cornerRadius = 6f * scale,
                 filter = logoFilter,
                 borderColor = accentColor,
-                borderStrokeWidth = 1.6f * scale,
+                borderStrokeWidth = (if (isYouTube) 2.1f else 1.6f) * scale,
             )
             cursorX += logoSize + gap
         }
@@ -658,10 +704,6 @@ internal object ClipRenderPrimitives {
         return true
     }
 
-    /**
-     * Draws an organic, pill-free signature lockup with optional decorative hairline rules
-     * so the handle belongs directly to the world (letter sign-off, chalk ledge, sky watermark).
-     */
     fun drawSignatureBranding(
         canvas: Canvas,
         centerX: Float,
@@ -724,7 +766,8 @@ internal object ClipRenderPrimitives {
     }
 
     /**
-     * Computes clean adaptive cover/title/artist/lyric bounds inside [inner] across 1:1, 4:5, 9:16, and 16:9.
+     * Builds an adaptive layout with full support for bespoke lyric presentations,
+     * asymmetric cover placement, 3D tilts, custom track-info styles, and foreground overlays.
      */
     fun computeAdaptiveLayout(
         inner: RectF,
@@ -743,9 +786,25 @@ internal object ClipRenderPrimitives {
         coverBorderColor: Int? = null,
         coverBorderWidthDp: Float = 2.4f,
         lyricTextShadowColor: Int? = null,
+        lyricPresentation: ClipLyricPresentation = ClipLyricPresentation.STANDARD_TRIO,
+        lyricRotationDeg: Float = 0f,
+        lyricTiltXDeg: Float = 0f,
+        lyricTiltYDeg: Float = 0f,
+        lyricFontScale: Float = 1f,
+        lyricAlignOverride: Paint.Align? = null,
+        lyricVerticalBias: Float = 0.5f,
+        coverRotationDeg: Float = 0f,
+        coverTiltXDeg: Float = 0f,
+        coverTiltYDeg: Float = 0f,
+        coverShadowColor: Int? = 0x55000000,
+        trackInfoStyle: ClipTrackInfoStyle = ClipTrackInfoStyle.STANDARD_INLINE,
+        trackAccentColor: Int? = null,
+        foregroundOverlay: ((Canvas) -> Unit)? = null,
     ): ClipContentRegion {
         val isNoLyrics = input.lyrics.isEmpty()
         val isLandscape = inner.width() > inner.height() * 1.18f
+        val isYouTube = input.aspectRatio.isYouTubeFormat
+        val ytLyricBoost = if (isYouTube) 1.12f else 1f
         val top = inner.top + topPadding
         val bottom = inner.bottom - bottomPadding
         val availH = (bottom - top).coerceAtLeast(120f * scale)
@@ -753,14 +812,14 @@ internal object ClipRenderPrimitives {
 
         if (isLandscape && (forceLandscapeSideBySide || !suppressDefaultCoverCard)) {
             if (isNoLyrics) {
-                val coverSize = min(availH * 0.54f, availW * 0.28f) * coverSizeMultiplier
-                val coverX = inner.left + 20f * scale
-                val coverY = top + (availH - coverSize) * 0.22f
+                val coverSize = min(availH * 0.65f, availW * 0.34f) * coverSizeMultiplier
+                val coverX = inner.left + maxOf(26f * scale, availW * 0.04f)
+                val coverY = top + (availH - coverSize) * 0.44f
                 val coverRect = RectF(coverX, coverY, coverX + coverSize, coverY + coverSize)
-                val rightLeft = coverRect.right + 28f * scale
-                val titleY = coverY + coverSize * 0.34f
-                val artistY = titleY + 34f * scale
-                val lyricRect = RectF(rightLeft, artistY + 24f * scale, inner.right - 16f * scale, bottom)
+                val rightLeft = coverRect.right + 42f * scale
+                val titleY = top + maxOf(42f * scale, availH * 0.17f)
+                val artistY = titleY + 40f * scale
+                val lyricRect = RectF(rightLeft, artistY + 26f * scale, inner.right - 20f * scale, bottom - 4f * scale)
                 return ClipContentRegion(
                     contentBounds = inner,
                     coverRect = coverRect,
@@ -777,17 +836,31 @@ internal object ClipRenderPrimitives {
                     coverBorderWidthDp = coverBorderWidthDp,
                     lyricTextShadowColor = lyricTextShadowColor,
                     forceCenterHeaderText = false,
+                    lyricPresentation = lyricPresentation,
+                    lyricRotationDeg = lyricRotationDeg,
+                    lyricTiltXDeg = lyricTiltXDeg,
+                    lyricTiltYDeg = lyricTiltYDeg,
+                    lyricFontScale = lyricFontScale * ytLyricBoost,
+                    lyricAlignOverride = lyricAlignOverride,
+                    lyricVerticalBias = lyricVerticalBias,
+                    coverRotationDeg = coverRotationDeg,
+                    coverTiltXDeg = coverTiltXDeg,
+                    coverTiltYDeg = coverTiltYDeg,
+                    coverShadowColor = coverShadowColor,
+                    trackInfoStyle = trackInfoStyle,
+                    trackAccentColor = trackAccentColor,
+                    foregroundOverlay = foregroundOverlay,
                 )
             }
 
             if (forceLandscapeSideBySide || input.effectiveLayout != ClipLayoutStyle.BOTTOM_THIRD) {
-                val leftPaneW = min(availW * 0.34f, availH * 0.85f)
-                val coverSize = min(leftPaneW * 0.78f, availH * 0.56f) * coverSizeMultiplier
+                val leftPaneW = min(availW * (if (isYouTube) 0.38f else 0.34f), availH * 0.90f)
+                val coverSize = min(leftPaneW * (if (isYouTube) 0.84f else 0.78f), availH * (if (isYouTube) 0.62f else 0.56f)) * coverSizeMultiplier
                 val coverX = inner.left + (leftPaneW - coverSize) / 2f
-                val coverY = top + (availH - coverSize) * 0.25f
+                val coverY = top + (availH - coverSize) * 0.23f
                 val coverRect = RectF(coverX, coverY, coverX + coverSize, coverY + coverSize)
-                val titleY = coverRect.bottom + 34f * scale
-                val artistY = titleY + 30f * scale
+                val titleY = coverRect.bottom + (if (isYouTube) 38f else 34f) * scale
+                val artistY = titleY + (if (isYouTube) 34f else 30f) * scale
                 val lyricRect = RectF(
                     inner.left + leftPaneW + 18f * scale,
                     top + 10f * scale,
@@ -810,18 +883,32 @@ internal object ClipRenderPrimitives {
                     coverBorderWidthDp = coverBorderWidthDp,
                     lyricTextShadowColor = lyricTextShadowColor,
                     forceCenterHeaderText = true,
+                    lyricPresentation = lyricPresentation,
+                    lyricRotationDeg = lyricRotationDeg,
+                    lyricTiltXDeg = lyricTiltXDeg,
+                    lyricTiltYDeg = lyricTiltYDeg,
+                    lyricFontScale = lyricFontScale * ytLyricBoost,
+                    lyricAlignOverride = lyricAlignOverride,
+                    lyricVerticalBias = lyricVerticalBias,
+                    coverRotationDeg = coverRotationDeg,
+                    coverTiltXDeg = coverTiltXDeg,
+                    coverTiltYDeg = coverTiltYDeg,
+                    coverShadowColor = coverShadowColor,
+                    trackInfoStyle = trackInfoStyle,
+                    trackAccentColor = trackAccentColor,
+                    foregroundOverlay = foregroundOverlay,
                 )
             }
         }
 
         if (isNoLyrics) {
-            val coverSize = min(availW * 0.44f, availH * 0.40f) * coverSizeMultiplier
+            val coverSize = min(availW * 0.48f, availH * 0.42f) * coverSizeMultiplier
             val coverX = inner.centerX() - coverSize / 2f
-            val coverY = top + availH * 0.06f
+            val coverY = top + availH * 0.05f
             val coverRect = RectF(coverX, coverY, coverX + coverSize, coverY + coverSize)
-            val titleY = coverRect.bottom + 42f * scale
-            val artistY = titleY + 34f * scale
-            val lyricRect = RectF(inner.left, artistY + 26f * scale, inner.right, bottom)
+            val titleY = coverRect.bottom + 46f * scale
+            val artistY = titleY + 35f * scale
+            val lyricRect = RectF(inner.left + 6f * scale, artistY + 26f * scale, inner.right - 6f * scale, bottom)
             return ClipContentRegion(
                 contentBounds = inner,
                 coverRect = coverRect,
@@ -838,6 +925,20 @@ internal object ClipRenderPrimitives {
                 coverBorderWidthDp = coverBorderWidthDp,
                 lyricTextShadowColor = lyricTextShadowColor,
                 forceCenterHeaderText = true,
+                lyricPresentation = lyricPresentation,
+                lyricRotationDeg = lyricRotationDeg,
+                lyricTiltXDeg = lyricTiltXDeg,
+                lyricTiltYDeg = lyricTiltYDeg,
+                lyricFontScale = lyricFontScale * ytLyricBoost,
+                lyricAlignOverride = lyricAlignOverride,
+                lyricVerticalBias = lyricVerticalBias,
+                coverRotationDeg = coverRotationDeg,
+                coverTiltXDeg = coverTiltXDeg,
+                coverTiltYDeg = coverTiltYDeg,
+                coverShadowColor = coverShadowColor,
+                trackInfoStyle = trackInfoStyle,
+                trackAccentColor = trackAccentColor,
+                foregroundOverlay = foregroundOverlay,
             )
         }
 
@@ -866,6 +967,20 @@ internal object ClipRenderPrimitives {
                 coverBorderWidthDp = coverBorderWidthDp,
                 lyricTextShadowColor = lyricTextShadowColor,
                 forceCenterHeaderText = true,
+                lyricPresentation = lyricPresentation,
+                lyricRotationDeg = lyricRotationDeg,
+                lyricTiltXDeg = lyricTiltXDeg,
+                lyricTiltYDeg = lyricTiltYDeg,
+                lyricFontScale = lyricFontScale,
+                lyricAlignOverride = lyricAlignOverride,
+                lyricVerticalBias = lyricVerticalBias,
+                coverRotationDeg = coverRotationDeg,
+                coverTiltXDeg = coverTiltXDeg,
+                coverTiltYDeg = coverTiltYDeg,
+                coverShadowColor = coverShadowColor,
+                trackInfoStyle = trackInfoStyle,
+                trackAccentColor = trackAccentColor,
+                foregroundOverlay = foregroundOverlay,
             )
         }
 
@@ -890,6 +1005,20 @@ internal object ClipRenderPrimitives {
             coverBorderWidthDp = coverBorderWidthDp,
             lyricTextShadowColor = lyricTextShadowColor,
             forceCenterHeaderText = false,
+            lyricPresentation = lyricPresentation,
+            lyricRotationDeg = lyricRotationDeg,
+            lyricTiltXDeg = lyricTiltXDeg,
+            lyricTiltYDeg = lyricTiltYDeg,
+            lyricFontScale = lyricFontScale,
+            lyricAlignOverride = lyricAlignOverride,
+            lyricVerticalBias = lyricVerticalBias,
+            coverRotationDeg = coverRotationDeg,
+            coverTiltXDeg = coverTiltXDeg,
+            coverTiltYDeg = coverTiltYDeg,
+            coverShadowColor = coverShadowColor,
+            trackInfoStyle = trackInfoStyle,
+            trackAccentColor = trackAccentColor,
+            foregroundOverlay = foregroundOverlay,
         )
     }
 }

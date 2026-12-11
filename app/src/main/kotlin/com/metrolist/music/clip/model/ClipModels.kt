@@ -14,8 +14,11 @@ enum class AspectRatioOption(
     SQUARE("1:1", 1, 1),
     PORTRAIT_4_5("4:5", 4, 5),
     REELS_9_16("9:16", 9, 16),
-    LANDSCAPE_16_9("16:9", 16, 9),
+    LANDSCAPE_16_9("YouTube", 16, 9),
     ;
+
+    val isYouTubeFormat: Boolean
+        get() = this == LANDSCAPE_16_9
 
     val aspectFloat: Float
         get() = ratioWidth.toFloat() / ratioHeight.toFloat()

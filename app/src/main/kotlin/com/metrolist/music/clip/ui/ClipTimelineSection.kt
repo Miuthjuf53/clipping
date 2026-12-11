@@ -58,11 +58,9 @@ import kotlin.math.max
 import kotlin.math.sin
 
 private val MAX_DURATION_PRESETS_MS = listOf(
-    15_000L to "15s",
     30_000L to "30s",
-    45_000L to "45s",
+    40_000L to "40s",
     60_000L to "1m",
-    90_000L to "90s",
     120_000L to "2m",
     180_000L to "3m",
 )
@@ -74,6 +72,7 @@ fun ClipTimelineSection(
     clipStartMs: Long,
     clipEndMs: Long,
     maxClipDurationMs: Long,
+    isFullMusic: Boolean,
     previewPositionMs: Long,
     lyrics: List<ClipLyricLine>,
     isLoadingLyrics: Boolean,
@@ -82,6 +81,7 @@ fun ClipTimelineSection(
     onPlayheadScrub: (Long, Boolean) -> Unit,
     onReplayFromStart: () -> Unit,
     onMaxDurationChange: (Long) -> Unit,
+    onSelectFullMusic: () -> Unit,
     onSelectLyricLine: (ClipLyricLine) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -153,9 +153,14 @@ fun ClipTimelineSection(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier.padding(horizontal = 10.dp),
                     ) {
-                        val clipLenSec = (clipEndMs - clipStartMs).coerceAtLeast(1_000L) / 1000f
+                        val clipLenMs = (clipEndMs - clipStartMs).coerceAtLeast(1_000L)
+                        val lengthBadgeText = when {
+                            isFullMusic -> "Full • ${formatSecondsCompact(clipLenMs)}"
+                            clipLenMs >= 60_000L -> formatSecondsCompact(clipLenMs)
+                            else -> "%.1fs".format(clipLenMs / 1000f)
+                        }
                         Text(
-                            text = "%.1fs".format(clipLenSec),
+                            text = lengthBadgeText,
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -233,8 +238,45 @@ fun ClipTimelineSection(
             LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
+                item(key = "full_music") {
+                    Surface(
+                        color = if (isFullMusic) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHigh
+                        },
+                        contentColor = if (isFullMusic) {
+                            MaterialTheme.colorScheme.onPrimary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier
+                            .height(34.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(onClick = onSelectFullMusic)
+                            .testTag("clip_duration_full_music"),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.padding(horizontal = 10.dp),
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.music_note),
+                                contentDescription = null,
+                                modifier = Modifier.size(14.dp),
+                            )
+                            Text(
+                                text = stringResource(R.string.clip_duration_full_music),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = if (isFullMusic) FontWeight.Bold else FontWeight.SemiBold,
+                            )
+                        }
+                    }
+                }
                 items(MAX_DURATION_PRESETS_MS) { (presetMs, label) ->
-                    val selected = abs(maxClipDurationMs - presetMs) < 1000L
+                    val selected = !isFullMusic && abs(maxClipDurationMs - presetMs) < 1000L
                     Surface(
                         color = if (selected) {
                             MaterialTheme.colorScheme.primaryContainer
@@ -248,7 +290,7 @@ fun ClipTimelineSection(
                         },
                         shape = RoundedCornerShape(8.dp),
                         modifier = Modifier
-                            .height(32.dp)
+                            .height(34.dp)
                             .clip(RoundedCornerShape(8.dp))
                             .clickable { onMaxDurationChange(presetMs) }
                             .testTag("clip_maxlen_$label"),

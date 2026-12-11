@@ -1,18 +1,14 @@
 package com.metrolist.music.clip.render
 
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.DashPathEffect
-import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
-import com.metrolist.music.clip.model.ClipBackgroundStyle
 import com.metrolist.music.clip.model.ClipRenderInput
-import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
 
@@ -27,11 +23,6 @@ internal object ClipSadRenderers {
         timeMs: Long,
         typeface: Typeface,
     ): ClipContentRegion {
-        ClipAtmosphericEffects.drawRainStreaksAndDroplets(
-            canvas, w, h, scale, timeMs, streakColor = 0xFFBAE6FD.toInt(), count = 38, drawGlassBeads = true,
-        )
-
-        // Frosted condensation vignette around the glass perimeter
         val mistPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = RadialGradient(
                 w * 0.5f, h * 0.5f, maxOf(w, h) * 0.65f,
@@ -41,7 +32,6 @@ internal object ClipSadRenderers {
         }
         canvas.drawRect(0f, 0f, w, h, mistPaint)
 
-        // Thin wooden window sash frame + bottom sill condensation branding
         val pad = 26f * scale
         canvas.drawRect(
             RectF(pad, pad, w - pad, h - pad),
@@ -60,12 +50,23 @@ internal object ClipSadRenderers {
             })
         }
 
-        val inner = RectF(pad + 18f * scale, pad + 20f * scale, w - pad - 18f * scale, sillY - 28f * scale)
-        return ClipRenderPrimitives.computeAdaptiveLayout(
-            inner = inner, scale = scale, input = input, headerColor = 0xFFF0F9FF.toInt(),
-            coverFilter = ClipCoverFilter.COLD_BLUE_SAD, coverShape = ClipCoverShape.ARCH,
-            coverBorderColor = 0x88BAE6FD.toInt(), lyricSurfaceStyle = ClipLyricSurfaceStyle.SCENIC_SCRIM,
-            lyricTextShadowColor = 0xCC050B16.toInt(), forceLandscapeSideBySide = w > h * 1.18f,
+        val inner = RectF(pad + 18f * scale, pad + 20f * scale, w - pad - 18f * scale, sillY - 26f * scale)
+        return ClipLayoutTemplates.cinemaLowerSubtitlesLayout(
+            inner = inner,
+            scale = scale,
+            input = input,
+            headerColor = 0xFFF0F9FF.toInt(),
+            coverShape = ClipCoverShape.ARCH,
+            coverFilter = ClipCoverFilter.COLD_BLUE_SAD,
+            coverBorderColor = 0x88BAE6FD.toInt(),
+            trackInfoStyle = ClipTrackInfoStyle.MINIMAL_CREDIT,
+            lyricPresentation = ClipLyricPresentation.POETIC_DRIFT_STANZA,
+            lyricSurfaceStyle = ClipLyricSurfaceStyle.SCENIC_SCRIM,
+            foregroundOverlay = { fg ->
+                ClipAtmosphericEffects.drawRainStreaksAndDroplets(
+                    fg, w, h, scale, timeMs, streakColor = 0xFFBAE6FD.toInt(), count = 34, drawGlassBeads = true,
+                )
+            },
         )
     }
 
@@ -78,10 +79,9 @@ internal object ClipSadRenderers {
         timeMs: Long,
         typeface: Typeface,
     ): ClipContentRegion {
-        // Subtle dark rain reflections on street at bottom + flickering broken neon heart outline in backdrop
         val flicker = if (((timeMs / 170L) % 19L) == 0L) 0.35f else 0.85f + 0.15f * sin(timeMs * 0.006).toFloat()
         val heartCx = w * 0.5f
-        val heartCy = h * 0.48f
+        val heartCy = h * 0.52f
         val hs = min(w, h) * 0.34f
 
         val leftHalf = Path().apply {
@@ -121,12 +121,25 @@ internal object ClipSadRenderers {
             })
         }
 
-        val inner = RectF(36f * scale, 38f * scale, w - 36f * scale, footY - 34f * scale)
-        return ClipRenderPrimitives.computeAdaptiveLayout(
-            inner = inner, scale = scale, input = input, headerColor = 0xFFFDF2F8.toInt(),
-            coverFilter = ClipCoverFilter.COLD_BLUE_SAD, coverShape = ClipCoverShape.DIAMOND,
-            coverBorderColor = 0xFFFF2E7E.toInt(), lyricSurfaceStyle = ClipLyricSurfaceStyle.CRT_GLOW,
-            lyricTextShadowColor = 0xCC090212.toInt(), forceLandscapeSideBySide = w > h * 1.18f,
+        val inner = RectF(34f * scale, 36f * scale, w - 34f * scale, footY - 32f * scale)
+        return ClipLayoutTemplates.topRightFloatingCoverLayout(
+            inner = inner,
+            scale = scale,
+            input = input,
+            headerColor = 0xFFFDF2F8.toInt(),
+            lyricPresentation = ClipLyricPresentation.DIAGONAL_KINETIC_RIBBON,
+            lyricSurfaceStyle = ClipLyricSurfaceStyle.CRT_GLOW,
+            coverShape = ClipCoverShape.DIAMOND,
+            coverFilter = ClipCoverFilter.COLD_BLUE_SAD,
+            coverBorderColor = 0xFFFF2E7E.toInt(),
+            trackInfoStyle = ClipTrackInfoStyle.BADGE_PILL,
+            coverRotationDeg = -6f,
+            coverTiltYDeg = -14f,
+            lyricAlign = Paint.Align.CENTER,
+            lyricTextShadowColor = 0xCC090212.toInt(),
+            foregroundOverlay = { fg ->
+                ClipDepth3dEffects.drawCornerVignette(fg, w, h, strengthAlpha = 95)
+            },
         )
     }
 
@@ -139,23 +152,12 @@ internal object ClipSadRenderers {
         timeMs: Long,
         typeface: Typeface,
     ): ClipContentRegion {
-        // Warm amber desk lamp light cone on left + rainy midnight window pane in upper-right
-        val lampGlow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = RadialGradient(
-                w * 0.22f, h * 0.34f, maxOf(w, h) * 0.56f,
-                intArrayOf(0x44F59E0B, 0x1AF59E0B, 0x00000000),
-                floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP,
-            )
-        }
-        canvas.drawCircle(w * 0.22f, h * 0.34f, maxOf(w, h) * 0.56f, lampGlow)
-
         val winRect = RectF(w * 0.72f, h * 0.05f, w * 0.94f, h * 0.26f)
         canvas.drawRect(winRect, Paint().apply { color = 0x660F172A })
         canvas.drawRect(winRect, Paint().apply { color = 0xFF334155.toInt(); style = Paint.Style.STROKE; strokeWidth = 3f * scale })
         canvas.drawLine(winRect.centerX(), winRect.top, winRect.centerX(), winRect.bottom, Paint().apply { color = 0xFF334155.toInt(); strokeWidth = 2f * scale })
         canvas.drawLine(winRect.left, winRect.centerY(), winRect.right, winRect.centerY(), Paint().apply { color = 0xFF334155.toInt(); strokeWidth = 2f * scale })
 
-        // Subtle desk plank & digital alarm clock readout bottom-left
         val deskY = h - 54f * scale
         canvas.drawRect(0f, deskY, w, h, Paint().apply { color = 0x991C1410.toInt() })
         canvas.drawLine(0f, deskY, w, deskY, Paint().apply { color = 0x55F59E0B; strokeWidth = 2f * scale })
@@ -171,12 +173,27 @@ internal object ClipSadRenderers {
             shadowColor = 0xAA000000.toInt(),
         )
 
-        val inner = RectF(34f * scale, 42f * scale, w - 34f * scale, deskY - 22f * scale)
-        return ClipRenderPrimitives.computeAdaptiveLayout(
-            inner = inner, scale = scale, input = input, headerColor = 0xFFFEF3C7.toInt(),
-            coverFilter = ClipCoverFilter.SEPIA_WARM, coverShape = ClipCoverShape.ROUNDED_RECT,
-            coverBorderColor = 0x88F59E0B.toInt(), lyricSurfaceStyle = ClipLyricSurfaceStyle.SCENIC_SCRIM,
-            lyricTextShadowColor = 0xCC0D0906.toInt(), forceLandscapeSideBySide = w > h * 1.18f,
+        val inner = RectF(30f * scale, 42f * scale, w - 30f * scale, deskY - 22f * scale)
+        return ClipLayoutTemplates.splitSideColumnLayout(
+            inner = inner,
+            scale = scale,
+            input = input,
+            headerColor = 0xFFFEF3C7.toInt(),
+            lyricPresentation = ClipLyricPresentation.FLOATING_TAPE_INLAY,
+            coverOnRight = false,
+            lyricSurfaceStyle = ClipLyricSurfaceStyle.SCENIC_SCRIM,
+            coverShape = ClipCoverShape.ROUNDED_RECT,
+            coverFilter = ClipCoverFilter.SEPIA_WARM,
+            coverBorderColor = 0x88F59E0B.toInt(),
+            trackInfoStyle = ClipTrackInfoStyle.VINYL_SPINE_STRIP,
+            coverTiltYDeg = 10f,
+            lyricTextShadowColor = 0xCC0D0906.toInt(),
+            foregroundOverlay = { fg ->
+                ClipDepth3dEffects.drawLightBeamCone(
+                    fg, w * 0.14f, h * 0.10f, w * 0.34f, deskY,
+                    w * 0.38f, 0xF59E0B, peakAlpha = 32,
+                )
+            },
         )
     }
 
@@ -189,18 +206,6 @@ internal object ClipSadRenderers {
         timeMs: Long,
         typeface: Typeface,
     ): ClipContentRegion {
-        ClipAtmosphericEffects.drawSmokeWisps(canvas, w, h, scale, timeMs, 0xFFCBD5E1.toInt())
-
-        // Drifting pale ash specks
-        val ashPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFE2E8F0.toInt() }
-        for (i in 0 until 20) {
-            val x = ((i * 0.17f + sin(timeMs * 0.0009 + i).toFloat() * 0.04f + 1f) % 1f) * w
-            val y = ((1f - ((timeMs * 0.00003f + i * 0.13f) % 1f))) * h
-            ashPaint.alpha = 70 + (i % 5) * 22
-            canvas.drawCircle(x, y, (1.5f + (i % 3)) * scale, ashPaint)
-        }
-
-        // Delicate distressed dashed memory border
         val pad = 34f * scale
         canvas.drawRect(
             RectF(pad, pad, w - pad, h - pad),
@@ -222,12 +227,30 @@ internal object ClipSadRenderers {
             })
         }
 
-        val inner = RectF(pad + 18f * scale, pad + 22f * scale, w - pad - 18f * scale, footY - 30f * scale)
-        return ClipRenderPrimitives.computeAdaptiveLayout(
-            inner = inner, scale = scale, input = input, headerColor = 0xFFF1F5F9.toInt(),
-            coverFilter = ClipCoverFilter.FADED_MEMORY, coverShape = ClipCoverShape.STAMP,
-            coverBorderColor = 0xFFCBD5E1.toInt(), lyricSurfaceStyle = ClipLyricSurfaceStyle.SCENIC_SCRIM,
-            lyricTextShadowColor = 0xCC0C0E12.toInt(), forceLandscapeSideBySide = w > h * 1.18f,
+        val inner = RectF(pad + 18f * scale, pad + 22f * scale, w - pad - 18f * scale, footY - 28f * scale)
+        return ClipLayoutTemplates.cinemaLowerSubtitlesLayout(
+            inner = inner,
+            scale = scale,
+            input = input,
+            headerColor = 0xFFF1F5F9.toInt(),
+            coverShape = ClipCoverShape.STAMP,
+            coverFilter = ClipCoverFilter.FADED_MEMORY,
+            coverBorderColor = 0xFFCBD5E1.toInt(),
+            trackInfoStyle = ClipTrackInfoStyle.NEWS_BYLINE,
+            lyricPresentation = ClipLyricPresentation.EDITORIAL_PULL_QUOTE,
+            lyricSurfaceStyle = ClipLyricSurfaceStyle.SCENIC_SCRIM,
+            coverRotationDeg = -4f,
+            foregroundOverlay = { fg ->
+                ClipAtmosphericEffects.drawSmokeWisps(fg, w, h, scale, timeMs, 0xFFCBD5E1.toInt())
+                val ashPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFE2E8F0.toInt() }
+                for (i in 0 until 20) {
+                    val x = ((i * 0.17f + sin(timeMs * 0.0009 + i).toFloat() * 0.04f + 1f) % 1f) * w
+                    val y = ((1f - ((timeMs * 0.00003f + i * 0.13f) % 1f))) * h
+                    ashPaint.alpha = 70 + (i % 5) * 22
+                    fg.drawCircle(x, y, (1.5f + (i % 3)) * scale, ashPaint)
+                }
+                ClipDepth3dEffects.drawCornerVignette(fg, w, h, strengthAlpha = 95)
+            },
         )
     }
 }

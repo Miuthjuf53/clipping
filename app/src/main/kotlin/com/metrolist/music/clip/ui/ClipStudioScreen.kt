@@ -254,6 +254,7 @@ private fun StudioTabBody(
                 clipStartMs = uiState.clipStartMs,
                 clipEndMs = uiState.clipEndMs,
                 maxClipDurationMs = uiState.maxClipDurationMs,
+                isFullMusic = uiState.isFullMusic,
                 previewPositionMs = uiState.previewPositionMs,
                 lyrics = uiState.lyrics,
                 isLoadingLyrics = uiState.isLoadingLyrics,
@@ -268,6 +269,7 @@ private fun StudioTabBody(
                 onMaxDurationChange = { maxMs ->
                     viewModel.setMaxClipDuration(maxMs, playerConnection)
                 },
+                onSelectFullMusic = { viewModel.selectFullMusic(playerConnection) },
                 onSelectLyricLine = { line ->
                     viewModel.jumpStartToLyricLine(line, playerConnection)
                 },

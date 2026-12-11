@@ -163,4 +163,122 @@ class ClipRendererAndLyricsTest {
         cover.recycle()
         logo.recycle()
     }
+
+    @Test
+    fun `all 66 redesigned themes exhibit diverse lyric presentations and foreground depth overlays`() {
+        val appContext = ApplicationProvider.getApplicationContext<android.app.Application>()
+        val typefaceCache = ClipTypefaceCache(appContext)
+        val lyrics = ClipLyricsProcessor.processRawLyrics(
+            "[00:05.00]Neon lights across the skyline glowing bright\n[00:09.00]Dancing through the night",
+            songDurationMs = 45_000L,
+        )
+        val presentationsUsed = mutableSetOf<com.metrolist.music.clip.render.ClipLyricPresentation>()
+        val trackStylesUsed = mutableSetOf<com.metrolist.music.clip.render.ClipTrackInfoStyle>()
+        var foregroundCount = 0
+        var customTrackRectCount = 0
+
+        ClipThemes.all.forEachIndexed { index, theme ->
+            val bmp = Bitmap.createBitmap(270, 480, Bitmap.Config.ARGB_8888)
+            val region = com.metrolist.music.clip.render.ClipThemeBackdropRenderer.drawBackdropAndFrame(
+                canvas = Canvas(bmp),
+                w = 270f,
+                h = 480f,
+                scale = 0.25f,
+                input = ClipRenderInput(
+                    songId = "div_$index",
+                    title = "Midnight Drive",
+                    artist = "Synthwave Artist",
+                    albumTitle = "After Hours",
+                    coverArt = null,
+                    blurredCoverArt = null,
+                    lyrics = lyrics,
+                    clipStartMs = 4_000L,
+                    clipEndMs = 18_000L,
+                    songDurationMs = 45_000L,
+                    theme = theme,
+                    customization = ClipCustomization(),
+                    branding = ClipBranding(handle = "@metrolist", platform = SocialPlatform.INSTAGRAM),
+                    aspectRatio = AspectRatioOption.REELS_9_16,
+                ),
+                timeMs = 6_200L,
+                typeface = typefaceCache.get(theme.font),
+            )
+            presentationsUsed.add(region.lyricPresentation)
+            trackStylesUsed.add(region.trackInfoStyle)
+            if (region.foregroundOverlay != null) foregroundCount++
+            if (region.trackInfoRect != null) customTrackRectCount++
+            bmp.recycle()
+        }
+
+        assertTrue(
+            "Expected >= 14 distinct lyric presentations, found ${presentationsUsed.size}: $presentationsUsed",
+            presentationsUsed.size >= 14,
+        )
+        assertTrue(
+            "Expected >= 5 distinct track info styles, found ${trackStylesUsed.size}: $trackStylesUsed",
+            trackStylesUsed.size >= 5,
+        )
+        assertTrue(
+            "Expected >= 25 themes with foreground depth overlays, found $foregroundCount",
+            foregroundCount >= 25,
+        )
+        assertTrue(
+            "Expected >= 45 themes with bespoke trackInfoRect layouts, found $customTrackRectCount",
+            customTrackRectCount >= 45,
+        )
+    }
+
+    @Test
+    fun `youtube 16_9 format produces standard HD and Full HD dimensions and renders full music visualizer`() {
+        val appContext = ApplicationProvider.getApplicationContext<android.app.Application>()
+        val typefaceCache = ClipTypefaceCache(appContext)
+
+        assertTrue(AspectRatioOption.LANDSCAPE_16_9.isYouTubeFormat)
+        assertEquals(1280 to 720, AspectRatioOption.LANDSCAPE_16_9.dimensions(VideoQuality.HD_720))
+        assertEquals(1920 to 1080, AspectRatioOption.LANDSCAPE_16_9.dimensions(VideoQuality.FHD_1080))
+
+        val cover = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888).apply {
+            eraseColor(Color.BLUE)
+        }
+        val logo = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888).apply {
+            eraseColor(Color.YELLOW)
+        }
+
+        // Test full-length 4m15s track (255_000ms) in YouTube 16:9 music-only mode across representative themes
+        val fullDurationMs = 255_000L
+        ClipThemes.all.forEachIndexed { index, theme ->
+            val bmp = Bitmap.createBitmap(320, 180, Bitmap.Config.ARGB_8888)
+            ClipFrameRenderer.drawFrame(
+                canvas = Canvas(bmp),
+                width = 320,
+                height = 180,
+                input = ClipRenderInput(
+                    songId = "yt_full_$index",
+                    title = "Ocean Horizon",
+                    artist = "Metrolist Live",
+                    albumTitle = "Instrumental Sessions",
+                    coverArt = cover,
+                    blurredCoverArt = cover,
+                    lyrics = emptyList(),
+                    clipStartMs = 0L,
+                    clipEndMs = fullDurationMs,
+                    songDurationMs = fullDurationMs,
+                    theme = theme,
+                    customization = ClipCustomization(),
+                    branding = ClipBranding(
+                        handle = "@metrolistyt",
+                        platform = SocialPlatform.YOUTUBE,
+                        logoBitmap = logo,
+                    ),
+                    aspectRatio = AspectRatioOption.LANDSCAPE_16_9,
+                ),
+                timeMs = 142_500L,
+                typefaceCache = typefaceCache,
+            )
+            bmp.recycle()
+        }
+
+        cover.recycle()
+        logo.recycle()
+    }
 }

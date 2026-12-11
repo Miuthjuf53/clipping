@@ -88,14 +88,20 @@ object ClipVideoExporter {
             var encoder: EglBitmapVideoEncoder? = null
 
             try {
+                val targetBitrate = if (input.aspectRatio.isYouTubeFormat) {
+                    (quality.bitrateBps * 5) / 4
+                } else {
+                    quality.bitrateBps
+                }
                 encoder = EglBitmapVideoEncoder(
                     width = width,
                     height = height,
                     fps = fps,
-                    bitrateBps = quality.bitrateBps,
+                    bitrateBps = targetBitrate,
                     outputFile = tempVideo,
                 )
 
+                val progressStride = if (totalFrames > 1_500) 8 else 4
                 for (frameIndex in 0 until totalFrames) {
                     currentCoroutineContext().ensureActive()
                     val frameTimeMs = input.clipStartMs + (frameIndex * 1000L) / fps
@@ -111,9 +117,9 @@ object ClipVideoExporter {
                     val ptsNs = (frameIndex * 1_000_000_000L) / fps
                     encoder.encodeFrame(bitmap, ptsNs)
 
-                    if (frameIndex % 4 == 0 || frameIndex == totalFrames - 1) {
+                    if (frameIndex % progressStride == 0 || frameIndex == totalFrames - 1) {
                         val videoFrac = (frameIndex + 1).toFloat() / totalFrames.toFloat()
-                        onProgress(0.10f + 0.62f * videoFrac, "Rendering lyric frames (${(videoFrac * 100).toInt()}%)…")
+                        onProgress(0.10f + 0.62f * videoFrac, "Rendering video frames (${(videoFrac * 100).toInt()}%)…")
                     }
                 }
                 encoder.finish()

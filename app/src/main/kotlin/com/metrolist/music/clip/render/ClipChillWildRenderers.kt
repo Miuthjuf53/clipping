@@ -3,7 +3,6 @@ package com.metrolist.music.clip.render
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.DashPathEffect
-import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RadialGradient
@@ -12,7 +11,6 @@ import android.graphics.Shader
 import android.graphics.Typeface
 import com.metrolist.music.clip.model.ClipBackgroundStyle
 import com.metrolist.music.clip.model.ClipRenderInput
-import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
 
@@ -27,10 +25,6 @@ internal object ClipChillWildRenderers {
         timeMs: Long,
         typeface: Typeface,
     ): ClipContentRegion {
-        ClipAtmosphericEffects.drawTwinklingStars(canvas, w, h * 0.75f, scale, timeMs, 0xFFE2E8F0.toInt(), count = 34, includeShootingStar = false)
-        ClipAtmosphericEffects.drawAuroraWaves(canvas, w, h, scale, timeMs, 0xFF2DD4BF.toInt(), 0xFFA855F7.toInt())
-
-        // Arctic mountain silhouette ridge at bottom
         val ridge = Path().apply {
             moveTo(0f, h)
             lineTo(0f, h * 0.89f)
@@ -56,12 +50,22 @@ internal object ClipChillWildRenderers {
             })
         }
 
-        val inner = RectF(36f * scale, 36f * scale, w - 36f * scale, footY - 30f * scale)
-        return ClipRenderPrimitives.computeAdaptiveLayout(
-            inner = inner, scale = scale, input = input, headerColor = 0xFFF0FDFA.toInt(),
-            coverShape = ClipCoverShape.CIRCLE, coverBorderColor = 0xFF5EEAD4.toInt(),
-            lyricSurfaceStyle = ClipLyricSurfaceStyle.SCENIC_SCRIM, lyricTextShadowColor = 0xCC040914.toInt(),
-            forceLandscapeSideBySide = w > h * 1.18f,
+        val inner = RectF(34f * scale, 34f * scale, w - 34f * scale, footY - 28f * scale)
+        return ClipLayoutTemplates.bottomBarPlayerLayout(
+            inner = inner,
+            scale = scale,
+            input = input,
+            headerColor = 0xFFF0FDFA.toInt(),
+            lyricPresentation = ClipLyricPresentation.POETIC_DRIFT_STANZA,
+            lyricSurfaceStyle = ClipLyricSurfaceStyle.SCENIC_SCRIM,
+            coverShape = ClipCoverShape.CIRCLE,
+            coverBorderColor = 0xFF5EEAD4.toInt(),
+            trackInfoStyle = ClipTrackInfoStyle.BADGE_PILL,
+            lyricTextShadowColor = 0xCC040914.toInt(),
+            foregroundOverlay = { fg ->
+                ClipAtmosphericEffects.drawTwinklingStars(fg, w, h * 0.75f, scale, timeMs, 0xFFE2E8F0.toInt(), count = 32, includeShootingStar = false)
+                ClipAtmosphericEffects.drawAuroraWaves(fg, w, h, scale, timeMs, 0xFF2DD4BF.toInt(), 0xFFA855F7.toInt())
+            },
         )
     }
 
@@ -74,13 +78,6 @@ internal object ClipChillWildRenderers {
         timeMs: Long,
         typeface: Typeface,
     ): ClipContentRegion {
-        ClipAtmosphericEffects.drawSunflareAndDust(canvas, w, h, scale, timeMs, 0xFFFDE68A.toInt())
-
-        // Soft warm bokeh flare circles drifting diagonally from top-right sun
-        val flarePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x26FFFFFF }
-        canvas.drawCircle(w * 0.62f, h * 0.30f, 34f * scale, flarePaint)
-        canvas.drawCircle(w * 0.48f, h * 0.44f, 18f * scale, flarePaint)
-
         val footY = h - 34f * scale
         val drewBrand = ClipRenderPrimitives.drawSignatureBranding(
             canvas, w / 2f, footY, w * 0.84f, scale, input,
@@ -94,12 +91,27 @@ internal object ClipChillWildRenderers {
             })
         }
 
-        val inner = RectF(36f * scale, 38f * scale, w - 36f * scale, footY - 30f * scale)
-        return ClipRenderPrimitives.computeAdaptiveLayout(
-            inner = inner, scale = scale, input = input, headerColor = Color.WHITE,
-            coverFilter = ClipCoverFilter.SEPIA_WARM, coverShape = ClipCoverShape.ARCH,
-            coverBorderColor = 0xFFFEF3C7.toInt(), lyricSurfaceStyle = ClipLyricSurfaceStyle.ROMANTIC_SERIF_GLOW,
-            lyricTextShadowColor = 0xAA78350F.toInt(), forceLandscapeSideBySide = w > h * 1.18f,
+        val inner = RectF(34f * scale, 36f * scale, w - 34f * scale, footY - 28f * scale)
+        return ClipLayoutTemplates.topRightFloatingCoverLayout(
+            inner = inner,
+            scale = scale,
+            input = input,
+            headerColor = Color.WHITE,
+            lyricPresentation = ClipLyricPresentation.POETIC_DRIFT_STANZA,
+            lyricSurfaceStyle = ClipLyricSurfaceStyle.ROMANTIC_SERIF_GLOW,
+            coverShape = ClipCoverShape.ARCH,
+            coverFilter = ClipCoverFilter.SEPIA_WARM,
+            coverBorderColor = 0xFFFEF3C7.toInt(),
+            trackInfoStyle = ClipTrackInfoStyle.MINIMAL_CREDIT,
+            coverRotationDeg = 4f,
+            coverTiltYDeg = -10f,
+            lyricTextShadowColor = 0xAA78350F.toInt(),
+            foregroundOverlay = { fg ->
+                ClipAtmosphericEffects.drawSunflareAndDust(fg, w, h, scale, timeMs, 0xFFFDE68A.toInt())
+                val flarePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x26FFFFFF }
+                fg.drawCircle(w * 0.62f, h * 0.30f, 34f * scale, flarePaint)
+                fg.drawCircle(w * 0.48f, h * 0.44f, 18f * scale, flarePaint)
+            },
         )
     }
 
@@ -112,11 +124,6 @@ internal object ClipChillWildRenderers {
         timeMs: Long,
         typeface: Typeface,
     ): ClipContentRegion {
-        ClipAtmosphericEffects.drawDiscoRaysAndSparkles(
-            canvas, w, h, scale, timeMs, primaryColor = 0xFFE879F9.toInt(), accentColor = 0xFF38BDF8.toInt(),
-        )
-
-        // Hanging faceted mirror ball at top-center
         val ballR = 34f * scale
         val ballCx = w * 0.5f
         val ballCy = 46f * scale
@@ -128,7 +135,6 @@ internal object ClipChillWildRenderers {
                 null, Shader.TileMode.CLAMP,
             )
         })
-        // Rotating facet highlights on the ball
         val facetSpin = ((timeMs / 80L) % 6L).toInt()
         val tileP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
         for (row in -2..2) {
@@ -154,12 +160,23 @@ internal object ClipChillWildRenderers {
             })
         }
 
-        val inner = RectF(34f * scale, ballCy + ballR + 14f * scale, w - 34f * scale, footY - 30f * scale)
-        return ClipRenderPrimitives.computeAdaptiveLayout(
-            inner = inner, scale = scale, input = input, headerColor = Color.WHITE,
-            coverShape = ClipCoverShape.CIRCLE, coverBorderColor = 0xFFE879F9.toInt(), coverBorderWidthDp = 3f,
-            lyricSurfaceStyle = ClipLyricSurfaceStyle.CRT_GLOW, lyricTextShadowColor = 0xCC0C0318.toInt(),
-            forceLandscapeSideBySide = w > h * 1.18f,
+        val inner = RectF(32f * scale, ballCy + ballR + 12f * scale, w - 32f * scale, footY - 28f * scale)
+        return ClipLayoutTemplates.bottomBarPlayerLayout(
+            inner = inner,
+            scale = scale,
+            input = input,
+            headerColor = Color.WHITE,
+            lyricPresentation = ClipLyricPresentation.SINGLE_WORD_SMASH,
+            lyricSurfaceStyle = ClipLyricSurfaceStyle.CRT_GLOW,
+            coverShape = ClipCoverShape.CIRCLE,
+            coverBorderColor = 0xFFE879F9.toInt(),
+            trackInfoStyle = ClipTrackInfoStyle.BADGE_PILL,
+            lyricTextShadowColor = 0xCC0C0318.toInt(),
+            foregroundOverlay = { fg ->
+                ClipAtmosphericEffects.drawDiscoRaysAndSparkles(
+                    fg, w, h, scale, timeMs, primaryColor = 0xFFE879F9.toInt(), accentColor = 0xFF38BDF8.toInt(),
+                )
+            },
         )
     }
 
@@ -172,12 +189,10 @@ internal object ClipChillWildRenderers {
         timeMs: Long,
         typeface: Typeface,
     ): ClipContentRegion {
-        // Dusty chalkboard streaks
         val smudgeP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x0FFFFFFF; strokeWidth = 22f * scale; strokeCap = Paint.Cap.ROUND }
         canvas.drawLine(w * 0.14f, h * 0.25f, w * 0.44f, h * 0.18f, smudgeP)
         canvas.drawLine(w * 0.56f, h * 0.72f, w * 0.88f, h * 0.65f, smudgeP)
 
-        // Warm wooden chalkboard frame & bottom chalk ledge
         val frameW = 24f * scale
         val board = RectF(frameW, frameW, w - frameW, h - frameW)
         canvas.drawRect(board, Paint().apply {
@@ -192,7 +207,6 @@ internal object ClipChillWildRenderers {
         )
 
         val ledgeY = board.bottom - 34f * scale
-        // Tiny chalk pieces resting on ledge
         canvas.drawRoundRect(RectF(board.left + 32f * scale, ledgeY + 14f * scale, board.left + 64f * scale, ledgeY + 22f * scale), 3f * scale, 3f * scale, Paint().apply { color = 0xFFF8FAFC.toInt() })
         canvas.drawRoundRect(RectF(board.left + 72f * scale, ledgeY + 14f * scale, board.left + 98f * scale, ledgeY + 22f * scale), 3f * scale, 3f * scale, Paint().apply { color = 0xFFFDE047.toInt() })
 
@@ -206,12 +220,19 @@ internal object ClipChillWildRenderers {
             })
         }
 
-        val inner = RectF(board.left + 26f * scale, board.top + 26f * scale, board.right - 26f * scale, ledgeY - 28f * scale)
-        return ClipRenderPrimitives.computeAdaptiveLayout(
-            inner = inner, scale = scale, input = input, headerColor = 0xFFF8FAFC.toInt(),
-            coverShape = ClipCoverShape.STAMP, coverBorderColor = 0xFFFEF9C3.toInt(),
+        val inner = RectF(board.left + 22f * scale, board.top + 24f * scale, board.right - 22f * scale, ledgeY - 26f * scale)
+        return ClipLayoutTemplates.splitSideColumnLayout(
+            inner = inner,
+            scale = scale,
+            input = input,
+            headerColor = 0xFFF8FAFC.toInt(),
+            lyricPresentation = ClipLyricPresentation.HANDWRITTEN_STAGGER_NOTES,
+            coverOnRight = false,
             lyricSurfaceStyle = ClipLyricSurfaceStyle.CHALK_HANDWRITTEN,
-            forceLandscapeSideBySide = w > h * 1.18f,
+            coverShape = ClipCoverShape.STAMP,
+            coverBorderColor = 0xFFFEF9C3.toInt(),
+            trackInfoStyle = ClipTrackInfoStyle.STAMP_TAG,
+            coverTiltYDeg = 8f,
         )
     }
 
@@ -239,9 +260,7 @@ internal object ClipChillWildRenderers {
                 },
             )
         }
-        ClipAtmosphericEffects.drawTwinklingStars(canvas, w, h, scale, timeMs, Color.WHITE, count = 56, includeShootingStar = true)
 
-        // Tilted orbital ellipse arc framing the cosmos
         val save = canvas.save()
         canvas.rotate(-18f, w * 0.5f, h * 0.5f)
         canvas.drawOval(
@@ -264,12 +283,23 @@ internal object ClipChillWildRenderers {
             })
         }
 
-        val inner = RectF(36f * scale, 38f * scale, w - 36f * scale, footY - 30f * scale)
-        return ClipRenderPrimitives.computeAdaptiveLayout(
-            inner = inner, scale = scale, input = input, headerColor = Color.WHITE,
-            coverShape = ClipCoverShape.HEXAGON, coverBorderColor = 0xFF38BDF8.toInt(),
-            lyricSurfaceStyle = ClipLyricSurfaceStyle.CRT_GLOW, lyricTextShadowColor = 0xCC040314.toInt(),
-            forceLandscapeSideBySide = w > h * 1.18f,
+        val inner = RectF(34f * scale, 36f * scale, w - 34f * scale, footY - 28f * scale)
+        return ClipLayoutTemplates.topRightFloatingCoverLayout(
+            inner = inner,
+            scale = scale,
+            input = input,
+            headerColor = Color.WHITE,
+            lyricPresentation = ClipLyricPresentation.PERSPECTIVE_HORIZON_SCROLL,
+            lyricSurfaceStyle = ClipLyricSurfaceStyle.CRT_GLOW,
+            coverShape = ClipCoverShape.HEXAGON,
+            coverBorderColor = 0xFF38BDF8.toInt(),
+            trackInfoStyle = ClipTrackInfoStyle.MINIMAL_CREDIT,
+            coverTiltYDeg = -14f,
+            lyricAlign = Paint.Align.CENTER,
+            lyricTextShadowColor = 0xCC040314.toInt(),
+            foregroundOverlay = { fg ->
+                ClipAtmosphericEffects.drawTwinklingStars(fg, w, h, scale, timeMs, Color.WHITE, count = 52, includeShootingStar = true)
+            },
         )
     }
 
@@ -282,9 +312,6 @@ internal object ClipChillWildRenderers {
         timeMs: Long,
         typeface: Typeface,
     ): ClipContentRegion {
-        ClipAtmosphericEffects.drawRainStreaksAndDroplets(canvas, w, h, scale, timeMs, 0xFF38BDF8.toInt(), count = 26, drawGlassBeads = false)
-
-        // Vertical neon street sign columns flanking left & right edges
         val signW = 36f * scale
         val leftSign = RectF(16f * scale, h * 0.14f, 16f * scale + signW, h * 0.78f)
         val rightSign = RectF(w - 16f * scale - signW, h * 0.18f, w - 16f * scale, h * 0.82f)
@@ -311,7 +338,6 @@ internal object ClipChillWildRenderers {
             canvas.drawText(ch, rightSign.centerX(), rightSign.top + 38f * scale + idx * 46f * scale, glyphPaint)
         }
 
-        // Top cyber billboard header sign
         val topMarq = RectF(leftSign.right + 16f * scale, 26f * scale, rightSign.left - 16f * scale, 78f * scale)
         canvas.drawRoundRect(topMarq, 8f * scale, 8f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xD80A0F1E.toInt() })
         canvas.drawRoundRect(topMarq, 8f * scale, 8f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -328,12 +354,21 @@ internal object ClipChillWildRenderers {
             })
         }
 
-        val inner = RectF(leftSign.right + 16f * scale, topMarq.bottom + 14f * scale, rightSign.left - 16f * scale, h - 28f * scale)
-        return ClipRenderPrimitives.computeAdaptiveLayout(
-            inner = inner, scale = scale, input = input, headerColor = Color.WHITE,
-            coverShape = ClipCoverShape.ROUNDED_RECT, coverBorderColor = 0xFFFF006E.toInt(),
-            lyricSurfaceStyle = ClipLyricSurfaceStyle.VHS_CHROMATIC, lyricTextShadowColor = 0xCC04060D.toInt(),
-            forceLandscapeSideBySide = w > h * 1.18f,
+        val inner = RectF(leftSign.right + 12f * scale, topMarq.bottom + 14f * scale, rightSign.left - 12f * scale, h - 28f * scale)
+        return ClipLayoutTemplates.bottomBarPlayerLayout(
+            inner = inner,
+            scale = scale,
+            input = input,
+            headerColor = Color.WHITE,
+            lyricPresentation = ClipLyricPresentation.VERTICAL_TOKYO_NEON,
+            lyricSurfaceStyle = ClipLyricSurfaceStyle.VHS_CHROMATIC,
+            coverShape = ClipCoverShape.ROUNDED_RECT,
+            coverBorderColor = 0xFFFF006E.toInt(),
+            trackInfoStyle = ClipTrackInfoStyle.BADGE_PILL,
+            lyricTextShadowColor = 0xCC04060D.toInt(),
+            foregroundOverlay = { fg ->
+                ClipAtmosphericEffects.drawRainStreaksAndDroplets(fg, w, h, scale, timeMs, 0xFF38BDF8.toInt(), count = 24, drawGlassBeads = false)
+            },
         )
     }
 
@@ -347,7 +382,6 @@ internal object ClipChillWildRenderers {
         typeface: Typeface,
     ): ClipContentRegion {
         if (input.customization.backgroundStyle == ClipBackgroundStyle.THEME_DEFAULT) {
-            // Subtle diagonal denim twill weave lines
             val twillP = Paint().apply { color = 0x1693C5FD; strokeWidth = 2.4f * scale }
             var offset = -h
             val step = 18f * scale
@@ -357,7 +391,6 @@ internal object ClipChillWildRenderers {
             }
         }
 
-        // Golden-orange double saddle-stitch border & copper rivets
         val seam = 26f * scale
         val stitchPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = 0xFFF59E0B.toInt(); style = Paint.Style.STROKE; strokeWidth = 2.6f * scale
@@ -374,7 +407,6 @@ internal object ClipChillWildRenderers {
             canvas.drawCircle(rx, ry, 4f * scale, rivetRing)
         }
 
-        // Woven tan leather waist patch at bottom center for handle + logo
         val patchW = min(w * 0.62f, 360f * scale)
         val patchH = 48f * scale
         val patchRect = RectF(w / 2f - patchW / 2f, h - seam - patchH - 12f * scale, w / 2f + patchW / 2f, h - seam - 12f * scale)
@@ -398,11 +430,20 @@ internal object ClipChillWildRenderers {
             })
         }
 
-        val inner = RectF(seam + 22f * scale, seam + 22f * scale, w - seam - 22f * scale, patchRect.top - 16f * scale)
-        return ClipRenderPrimitives.computeAdaptiveLayout(
-            inner = inner, scale = scale, input = input, headerColor = 0xFFFEF3C7.toInt(),
-            coverShape = ClipCoverShape.STAMP, coverBorderColor = 0xFFF59E0B.toInt(),
-            lyricTextShadowColor = 0xCC0F172A.toInt(), forceLandscapeSideBySide = w > h * 1.18f,
+        val inner = RectF(seam + 20f * scale, seam + 20f * scale, w - seam - 20f * scale, patchRect.top - 16f * scale)
+        return ClipLayoutTemplates.splitSideColumnLayout(
+            inner = inner,
+            scale = scale,
+            input = input,
+            headerColor = 0xFFFEF3C7.toInt(),
+            lyricPresentation = ClipLyricPresentation.EDITORIAL_PULL_QUOTE,
+            coverOnRight = true,
+            coverShape = ClipCoverShape.STAMP,
+            coverBorderColor = 0xFFF59E0B.toInt(),
+            trackInfoStyle = ClipTrackInfoStyle.STAMP_TAG,
+            coverTiltYDeg = 8f,
+            coverRotationDeg = -3f,
+            lyricTextShadowColor = 0xCC0F172A.toInt(),
         )
     }
 }

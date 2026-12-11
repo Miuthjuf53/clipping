@@ -149,8 +149,14 @@ fun ClipExportSection(
         }
 
         // Output spec summary
+        val durFormatted = if (clipDurationMs >= 60_000L) {
+            formatSecondsCompact(clipDurationMs)
+        } else {
+            "${(clipDurationMs / 1000L).coerceAtLeast(1)}s"
+        }
+        val formatTag = if (aspectRatio.isYouTubeFormat) "YouTube 16:9 · " else ""
         Text(
-            text = "Output: ${outW}×${outH} MP4 · ${fps.fps}fps · ${(clipDurationMs / 1000L).coerceAtLeast(1)}s",
+            text = "Output: $formatTag${outW}×${outH} MP4 · ${fps.fps}fps · $durFormatted",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

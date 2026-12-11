@@ -79,6 +79,7 @@ data class ClipStudioUiState(
     val aspectRatio: AspectRatioOption = AspectRatioOption.SQUARE,
     val quality: VideoQuality = VideoQuality.HD_720,
     val fps: VideoFps = VideoFps.FPS_30,
+    val isFullMusic: Boolean = false,
     val exportState: ExportState = ExportState.Idle,
 ) {
     val hasSong: Boolean get() = songId.isNotBlank()
@@ -169,6 +170,7 @@ class ClipViewModel @Inject constructor(
                 clipStartMs = adjustedStart,
                 clipEndMs = initialEnd,
                 maxClipDurationMs = 60_000L,
+                isFullMusic = false,
                 previewPositionMs = adjustedStart + 1_200L,
                 isPreviewPlaying = false,
                 coverArt = null,
@@ -286,10 +288,12 @@ class ClipViewModel @Inject constructor(
                 }
             }
             committedStart = s
+            val coversWholeSong = s <= 250L && e >= maxTrack - 250L
             state.copy(
                 clipStartMs = s,
                 clipEndMs = e,
                 previewPositionMs = s,
+                isFullMusic = coversWholeSong && state.isFullMusic,
                 isPreviewPlaying = if (isDragging) false else state.isPreviewPlaying,
             )
         }
@@ -360,6 +364,7 @@ class ClipViewModel @Inject constructor(
                 clipStartMs = adjustedStart,
                 clipEndMs = newEnd,
                 previewPositionMs = adjustedStart,
+                isFullMusic = false,
             )
         }
         restartPreviewFrom(adjustedStart, previewConnectionRef)
@@ -370,21 +375,44 @@ class ClipViewModel @Inject constructor(
         playerConnection: PlayerConnection? = previewConnectionRef,
     ) {
         if (playerConnection != null) previewConnectionRef = playerConnection
-        val clampedMax = maxDurationMs.coerceIn(10_000L, 180_000L)
         var targetStart = 0L
         _uiState.update { state ->
             val maxTrack = state.songDurationMs.coerceAtLeast(10_000L)
+            val clampedMax = maxDurationMs.coerceIn(10_000L, max(180_000L, maxTrack))
             val effectiveMax = min(clampedMax, maxTrack)
-            val newEnd = min(state.clipEndMs, state.clipStartMs + effectiveMax)
+            val newEnd = (state.clipStartMs + effectiveMax)
+                .coerceAtMost(maxTrack)
                 .coerceAtLeast(min(maxTrack, state.clipStartMs + 3_000L))
-            targetStart = state.clipStartMs
+            val adjustedStart = if (newEnd - state.clipStartMs < effectiveMax && maxTrack >= effectiveMax) {
+                (newEnd - effectiveMax).coerceAtLeast(0L)
+            } else {
+                state.clipStartMs
+            }
+            targetStart = adjustedStart
             state.copy(
                 maxClipDurationMs = clampedMax,
+                clipStartMs = adjustedStart,
                 clipEndMs = newEnd,
-                previewPositionMs = state.clipStartMs,
+                isFullMusic = false,
+                previewPositionMs = adjustedStart,
             )
         }
         restartPreviewFrom(targetStart, previewConnectionRef)
+    }
+
+    fun selectFullMusic(playerConnection: PlayerConnection? = previewConnectionRef) {
+        if (playerConnection != null) previewConnectionRef = playerConnection
+        _uiState.update { state ->
+            val maxTrack = state.songDurationMs.coerceAtLeast(10_000L)
+            state.copy(
+                maxClipDurationMs = maxTrack,
+                clipStartMs = 0L,
+                clipEndMs = maxTrack,
+                isFullMusic = true,
+                previewPositionMs = 0L,
+            )
+        }
+        restartPreviewFrom(0L, previewConnectionRef)
     }
 
     fun replayFromClipStart(playerConnection: PlayerConnection? = previewConnectionRef) {
