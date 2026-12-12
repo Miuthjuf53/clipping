@@ -1,12 +1,26 @@
 package com.metrolist.music.clip.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -19,24 +33,36 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -52,6 +78,7 @@ enum class ClipStudioTab(val titleRes: Int, val iconRes: Int, val testTag: Strin
     THEMES(R.string.clip_tab_themes, R.drawable.palette, "clip_tab_themes"),
     CUSTOMIZE(R.string.clip_tab_customize, R.drawable.edit, "clip_tab_customize"),
     BRAND(R.string.clip_tab_brand, R.drawable.insert_photo, "clip_tab_brand"),
+    DETAILS(R.string.clip_tab_details, R.drawable.content_copy, "clip_tab_details"),
     RENDER(R.string.clip_tab_export, R.drawable.upload, "clip_tab_export"),
 }
 
@@ -65,11 +92,45 @@ fun ClipPreviewStage(
     onReplayFromStart: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
+    val haptics = LocalHapticFeedback.current
     val typefaceCache = remember(context) { ClipTypefaceCache(context) }
+
+    val themeAccentGlow by animateColorAsState(
+        targetValue = Color(renderInput.effectiveAccentColor).copy(alpha = 0.24f),
+        animationSpec = tween(durationMillis = 380),
+        label = "preview_ambient_glow",
+    )
+    val playPillBg by animateColorAsState(
+        targetValue = if (isPlaying) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.primaryContainer
+        },
+        animationSpec = tween(durationMillis = 220),
+        label = "preview_play_bg",
+    )
+    val playPillFg by animateColorAsState(
+        targetValue = if (isPlaying) {
+            MaterialTheme.colorScheme.onPrimary
+        } else {
+            MaterialTheme.colorScheme.onPrimaryContainer
+        },
+        animationSpec = tween(durationMillis = 220),
+        label = "preview_play_fg",
+    )
 
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
+            .drawBehind {
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(themeAccentGlow, Color.Transparent),
+                        center = Offset(size.width * 0.5f, size.height * 0.48f),
+                        radius = size.maxDimension * 0.56f,
+                    ),
+                )
+            }
             .padding(horizontal = 16.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -88,11 +149,17 @@ fun ClipPreviewStage(
 
         Box(
             modifier = sizeModifier
-                .clip(RoundedCornerShape(16.dp))
+                .shadow(
+                    elevation = 14.dp,
+                    shape = RoundedCornerShape(18.dp),
+                    ambientColor = themeAccentGlow,
+                    spotColor = themeAccentGlow,
+                )
+                .clip(RoundedCornerShape(18.dp))
                 .border(
                     width = 1.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                    shape = RoundedCornerShape(18.dp),
                 )
                 .background(Color.Black),
         ) {
@@ -113,43 +180,60 @@ fun ClipPreviewStage(
                 }
             }
 
-            // Floating preview play/pause, replay & clip time pill
+            // Sleek floating playback HUD pill
             Surface(
-                color = Color.Black.copy(alpha = 0.66f),
+                color = Color(0xCC0D1017),
                 contentColor = Color.White,
-                shape = RoundedCornerShape(24.dp),
+                shape = RoundedCornerShape(28.dp),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
+                tonalElevation = 4.dp,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = 10.dp),
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(start = 4.dp, end = 12.dp, top = 2.dp, bottom = 2.dp),
+                    modifier = Modifier.padding(start = 4.dp, end = 14.dp, top = 2.dp, bottom = 2.dp),
                 ) {
                     FilledTonalIconButton(
-                        onClick = onTogglePlay,
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onTogglePlay()
+                        },
                         colors = IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                            containerColor = playPillBg,
+                            contentColor = playPillFg,
                         ),
                         modifier = Modifier
                             .size(48.dp)
-                            .padding(6.dp)
+                            .padding(5.dp)
                             .clip(CircleShape)
                             .testTag("clip_preview_play_button"),
                     ) {
-                        Icon(
-                            painter = painterResource(if (isPlaying) R.drawable.pause else R.drawable.play),
-                            contentDescription = stringResource(
-                                if (isPlaying) R.string.clip_preview_pause else R.string.clip_preview_play,
-                            ),
-                            modifier = Modifier.size(20.dp),
-                        )
+                        AnimatedContent(
+                            targetState = isPlaying,
+                            transitionSpec = {
+                                (scaleIn(initialScale = 0.72f) + fadeIn(tween(150))) togetherWith
+                                    (scaleOut(targetScale = 0.72f) + fadeOut(tween(120)))
+                            },
+                            label = "play_pause_icon",
+                        ) { playing ->
+                            Icon(
+                                painter = painterResource(if (playing) R.drawable.pause else R.drawable.play),
+                                contentDescription = stringResource(
+                                    if (playing) R.string.clip_preview_pause else R.string.clip_preview_play,
+                                ),
+                                modifier = Modifier.size(19.dp),
+                            )
+                        }
                     }
 
                     if (onReplayFromStart != null) {
-                        androidx.compose.material3.IconButton(
-                            onClick = onReplayFromStart,
+                        IconButton(
+                            onClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onReplayFromStart()
+                            },
                             modifier = Modifier
                                 .size(48.dp)
                                 .testTag("clip_preview_replay_button"),
@@ -157,7 +241,7 @@ fun ClipPreviewStage(
                             Icon(
                                 painter = painterResource(R.drawable.replay),
                                 contentDescription = stringResource(R.string.clip_replay_start),
-                                tint = Color.White,
+                                tint = Color.White.copy(alpha = 0.92f),
                                 modifier = Modifier.size(18.dp),
                             )
                         }
@@ -170,8 +254,9 @@ fun ClipPreviewStage(
                     val total = (renderInput.clipEndMs - renderInput.clipStartMs).coerceAtLeast(1_000L)
                     Text(
                         text = "${formatSecondsTenths(elapsed)} / ${formatSecondsCompact(total)}",
-                        style = MaterialTheme.typography.labelMedium,
+                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                         fontWeight = FontWeight.SemiBold,
+                        color = Color.White.copy(alpha = 0.95f),
                     )
                 }
             }
@@ -185,38 +270,67 @@ fun ClipAspectRatioRow(
     onSelectRatio: (AspectRatioOption) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val haptics = LocalHapticFeedback.current
     LazyRow(
         modifier = modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        items(AspectRatioOption.entries) { option ->
+        items(AspectRatioOption.entries, key = { it.name }) { option ->
             val selected = option == selectedRatio
             val isYouTube = option.isYouTubeFormat
-            Surface(
-                color = when {
-                    selected && isYouTube -> MaterialTheme.colorScheme.primaryContainer
-                    selected -> MaterialTheme.colorScheme.primaryContainer
-                    else -> MaterialTheme.colorScheme.surfaceContainerHigh
+            val interactionSource = remember { MutableInteractionSource() }
+
+            val bgColor by animateColorAsState(
+                targetValue = if (selected) {
+                    MaterialTheme.colorScheme.primaryContainer
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerHigh
                 },
-                contentColor = if (selected) {
+                animationSpec = tween(180),
+                label = "ratio_bg",
+            )
+            val fgColor by animateColorAsState(
+                targetValue = if (selected) {
                     MaterialTheme.colorScheme.onPrimaryContainer
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 },
-                shape = RoundedCornerShape(10.dp),
+                animationSpec = tween(180),
+                label = "ratio_fg",
+            )
+            val borderColor by animateColorAsState(
+                targetValue = if (selected) {
+                    MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
+                } else {
+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                },
+                animationSpec = tween(180),
+                label = "ratio_border",
+            )
+
+            Surface(
+                color = bgColor,
+                contentColor = fgColor,
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(if (selected) 1.5.dp else 1.dp, borderColor),
                 modifier = Modifier
-                    .height(34.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .clickable { onSelectRatio(option) }
+                    .minimumInteractiveComponentSize()
+                    .height(38.dp)
+                    .clipPressScale(interactionSource)
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable(interactionSource = interactionSource) {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onSelectRatio(option)
+                    }
                     .testTag("clip_ratio_${option.name.lowercase()}"),
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
                     modifier = Modifier.padding(horizontal = 12.dp),
                 ) {
                     val glyphW = when (option) {
@@ -231,18 +345,13 @@ fun ClipAspectRatioRow(
                         AspectRatioOption.REELS_9_16 -> 14.dp
                         AspectRatioOption.LANDSCAPE_16_9 -> 11.dp
                     }
-                    val strokeColor = if (selected) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    }
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .size(width = glyphW, height = glyphH)
                             .border(
                                 width = 1.5.dp,
-                                color = strokeColor,
+                                color = fgColor,
                                 shape = RoundedCornerShape(if (isYouTube) 3.dp else 2.dp),
                             ),
                     ) {
@@ -250,7 +359,7 @@ fun ClipAspectRatioRow(
                             Icon(
                                 painter = painterResource(R.drawable.play),
                                 contentDescription = null,
-                                tint = strokeColor,
+                                tint = fgColor,
                                 modifier = Modifier.size(7.dp),
                             )
                         }
@@ -272,37 +381,74 @@ fun ClipStudioTabBar(
     onSelectTab: (ClipStudioTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val listState = rememberLazyListState()
+    val haptics = LocalHapticFeedback.current
+
+    LaunchedEffect(selectedTab) {
+        val targetIndex = ClipStudioTab.entries.indexOf(selectedTab).coerceAtLeast(0)
+        listState.animateScrollToItem(targetIndex)
+    }
+
     LazyRow(
+        state = listState,
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = 6.dp),
+            .padding(top = 10.dp, bottom = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp),
     ) {
-        items(ClipStudioTab.entries) { tab ->
+        itemsIndexed(ClipStudioTab.entries, key = { _, tab -> tab.name }) { _, tab ->
             val selected = tab == selectedTab
-            Surface(
-                color = if (selected) {
+            val interactionSource = remember { MutableInteractionSource() }
+
+            val bgColor by animateColorAsState(
+                targetValue = if (selected) {
                     MaterialTheme.colorScheme.primary
                 } else {
-                    MaterialTheme.colorScheme.surfaceContainerLow
+                    MaterialTheme.colorScheme.surfaceContainerHigh
                 },
-                contentColor = if (selected) {
+                animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                label = "tab_bg",
+            )
+            val contentColor by animateColorAsState(
+                targetValue = if (selected) {
                     MaterialTheme.colorScheme.onPrimary
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 },
-                shape = RoundedCornerShape(14.dp),
+                animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                label = "tab_fg",
+            )
+            val elevation by animateDpAsState(
+                targetValue = if (selected) 3.dp else 0.dp,
+                animationSpec = tween(180),
+                label = "tab_elev",
+            )
+
+            Surface(
+                color = bgColor,
+                contentColor = contentColor,
+                shape = RoundedCornerShape(16.dp),
+                tonalElevation = elevation,
+                border = if (selected) null else BorderStroke(
+                    width = 1.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                ),
                 modifier = Modifier
+                    .minimumInteractiveComponentSize()
                     .height(48.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .clickable { onSelectTab(tab) }
+                    .clipPressScale(interactionSource)
+                    .clip(RoundedCornerShape(16.dp))
+                    .clickable(interactionSource = interactionSource) {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onSelectTab(tab)
+                    }
                     .testTag(tab.testTag),
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.padding(horizontal = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    modifier = Modifier.padding(horizontal = 15.dp),
                 ) {
                     Icon(
                         painter = painterResource(tab.iconRes),

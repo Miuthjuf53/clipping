@@ -10,11 +10,13 @@ import com.metrolist.music.clip.model.ClipCustomization
 import com.metrolist.music.clip.model.ClipLyricsProcessor
 import com.metrolist.music.clip.model.ClipRenderInput
 import com.metrolist.music.clip.model.ClipThemeMood
+import com.metrolist.music.clip.model.ClipThumbnailStyle
 import com.metrolist.music.clip.model.SocialPlatform
 import com.metrolist.music.clip.model.VideoQuality
 import com.metrolist.music.clip.render.ClipFrameRenderer
 import com.metrolist.music.clip.render.ClipTypefaceCache
 import com.metrolist.music.clip.theme.ClipThemes
+import com.metrolist.music.clip.viewmodel.ClipStudioUiState
 import com.metrolist.music.db.entities.LyricsEntity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -53,10 +55,10 @@ class ClipRendererAndLyricsTest {
     }
 
     @Test
-    fun `all 66 themes and mood categories are unique and well-populated`() {
-        assertEquals(66, ClipThemes.all.size)
-        assertEquals(66, ClipThemes.all.map { it.id }.toSet().size)
-        assertEquals(66, ClipThemes.all.map { it.frameStyle }.toSet().size)
+    fun `all 74 themes and mood categories are unique and well-populated`() {
+        assertEquals(74, ClipThemes.all.size)
+        assertEquals(74, ClipThemes.all.map { it.id }.toSet().size)
+        assertEquals(74, ClipThemes.all.map { it.frameStyle }.toSet().size)
 
         ClipThemeMood.entries
             .filter { it != ClipThemeMood.ALL }
@@ -79,7 +81,7 @@ class ClipRendererAndLyricsTest {
     }
 
     @Test
-    fun `all 66 themes render cleanly across all aspect ratios and lyric modes`() {
+    fun `all 74 themes render cleanly across all aspect ratios and lyric modes`() {
         val appContext = ApplicationProvider.getApplicationContext<android.app.Application>()
         val typefaceCache = ClipTypefaceCache(appContext)
 
@@ -165,7 +167,7 @@ class ClipRendererAndLyricsTest {
     }
 
     @Test
-    fun `all 66 redesigned themes exhibit diverse lyric presentations and foreground depth overlays`() {
+    fun `all 74 redesigned themes exhibit diverse lyric presentations and foreground depth overlays`() {
         val appContext = ApplicationProvider.getApplicationContext<android.app.Application>()
         val typefaceCache = ClipTypefaceCache(appContext)
         val lyrics = ClipLyricsProcessor.processRawLyrics(
@@ -283,7 +285,7 @@ class ClipRendererAndLyricsTest {
     }
 
     @Test
-    fun `thumbnail generator creates 1280x720 theme-matched images across all 66 themes`() {
+    fun `promotional thumbnail generator creates 1280x720 images across all 74 themes and 7 poster styles`() {
         val appContext = ApplicationProvider.getApplicationContext<android.app.Application>()
         val typefaceCache = ClipTypefaceCache(appContext)
 
@@ -313,6 +315,7 @@ class ClipRendererAndLyricsTest {
                 theme = theme,
                 customization = ClipCustomization(),
                 branding = ClipBranding(
+                    channelName = "Nightwave Sounds",
                     handle = "@metrolist",
                     platform = SocialPlatform.YOUTUBE,
                     logoBitmap = logo,
@@ -329,8 +332,66 @@ class ClipRendererAndLyricsTest {
             bmp.recycle()
         }
 
+        // Verify each explicit ClipThumbnailStyle poster composition renders cleanly at 1280x720
+        ClipThumbnailStyle.entries.forEach { thumbStyle ->
+            val input = ClipRenderInput(
+                songId = "thumb_style_${thumbStyle.name}",
+                title = "Starlight Avenue",
+                artist = "Synth Collective",
+                albumTitle = "Horizon EP",
+                coverArt = cover,
+                blurredCoverArt = cover,
+                lyrics = lyrics,
+                clipStartMs = 0L,
+                clipEndMs = 30_000L,
+                songDurationMs = 195_000L,
+                theme = ClipThemes.all.first(),
+                customization = ClipCustomization(thumbnailStyle = thumbStyle),
+                branding = ClipBranding(channelName = "Velvet Audio FM", logoBitmap = logo),
+                aspectRatio = AspectRatioOption.LANDSCAPE_16_9,
+            )
+            val bmp = com.metrolist.music.clip.export.ClipThumbnailGenerator.renderThumbnailBitmap(
+                input = input,
+                previewTimeMs = 5_000L,
+                typefaceCache = typefaceCache,
+            )
+            assertEquals(1280, bmp.width)
+            assertEquals(720, bmp.height)
+            bmp.recycle()
+        }
+
         cover.recycle()
         logo.recycle()
+    }
+
+    @Test
+    fun `ui state builds editable and copyable youtube metadata summaries accurately`() {
+        val lyrics = ClipLyricsProcessor.processRawLyrics(
+            "[00:05.00]First line here\n[00:10.00]Second line here",
+            songDurationMs = 185_000L,
+        )
+        val state = ClipStudioUiState(
+            songId = "song_1",
+            title = "Neon Echoes",
+            artist = "Luna Ray",
+            albumTitle = "Afterglow",
+            songDurationMs = 185_000L,
+            lyrics = lyrics,
+            branding = ClipBranding(channelName = "Luna Vibes TV"),
+        )
+
+        assertEquals("Luna Vibes TV", state.effectiveChannelName)
+        assertEquals("Neon Echoes - Luna Ray | Lyric Video", state.effectiveYouTubeVideoTitle)
+        assertTrue(state.effectiveYouTubeDescription.contains("Track: Neon Echoes"))
+        assertTrue(state.effectiveYouTubeDescription.contains("Artist: Luna Ray"))
+        assertTrue(state.effectiveYouTubeDescription.contains("Album: Afterglow"))
+        assertTrue(state.effectiveYouTubeDescription.contains("Channel: Luna Vibes TV"))
+        assertTrue(state.effectiveYouTubeDescription.contains("Duration: 3:05"))
+        assertEquals("First line here\nSecond line here", state.buildPlainLyricsText())
+
+        val customized = state.copy(customYouTubeVideoTitle = "Custom Title Override")
+        assertEquals("Custom Title Override", customized.effectiveYouTubeVideoTitle)
+        assertTrue(customized.buildCopyAllSummary().contains("Custom Title Override"))
     }
 
     @Test

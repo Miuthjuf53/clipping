@@ -46,4 +46,24 @@
     <string name="clip_thumbnail_share">Share Thumbnail</string>
     <string name="clip_thumbnail_save_again">Save Again</string>
     <string name="clip_thumbnail_auto_saved_note">1280×720 theme thumbnail saved:</string>
+    <string name="clip_tab_details">Details</string>
+    <string name="clip_brand_channel_label">YouTube channel name</string>
+    <string name="clip_brand_channel_hint">Your Music Channel</string>
+    <string name="clip_thumbnail_layout_label">Thumbnail layout</string>
+    <string name="clip_copied_toast_format">Copied %1$s</string>
+    <string name="clip_details_track_header">Edit Track &amp; Channel Info</string>
+    <string name="clip_details_track_hint">Edits update your live video preview and YouTube thumbnail right away.</string>
+    <string name="clip_details_music_title">Music title</string>
+    <string name="clip_details_artist_name">Artist name</string>
+    <string name="clip_details_album">Album / release</string>
+    <string name="clip_details_album_hint">Optional album name</string>
+    <string name="clip_details_youtube_header">YouTube Upload Info</string>
+    <string name="clip_details_yt_title_label">YouTube video title</string>
+    <string name="clip_details_yt_desc_label">YouTube video description</string>
+    <string name="clip_details_reset_auto">Reset auto</string>
+    <string name="clip_details_copy_yt_desc">Copy Description</string>
+    <string name="clip_details_copy_all">Copy All Info</string>
+    <string name="clip_details_copy_lyrics">Copy Lyrics</string>
+    <string name="clip_details_copied">Copied!</string>
+    <string name="clip_details_copy_field_cd">Copy %1$s</string>
 </resources>

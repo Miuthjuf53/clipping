@@ -3,10 +3,27 @@ package com.metrolist.music.clip.ui
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,21 +44,28 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -93,168 +117,228 @@ fun ClipCustomizeSection(
     onReset: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val haptics = LocalHapticFeedback.current
     val effectiveFont = customization.customFont ?: theme.font
     val effectiveAnimation = customization.customAnimation ?: theme.defaultAnimation
     val effectiveLayout = customization.customLayout ?: theme.defaultLayout
     val effectiveWordMode = customization.wordByWordOverride ?: theme.wordByWordDefault
 
+    val showBgPalette = customization.backgroundStyle == ClipBackgroundStyle.SOLID_CUSTOM ||
+        customization.backgroundStyle == ClipBackgroundStyle.GRADIENT_CUSTOM
+
     Column(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 6.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        if (customization.isCustomized) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-            ) {
-                TextButton(
-                    onClick = onReset,
-                    modifier = Modifier.testTag("clip_reset_customize_button"),
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.refresh),
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.clip_customize_reset))
-                }
-            }
-        }
-
-        // Background mode
-        CustomizeLabel("Background style")
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(ClipBackgroundStyle.entries) { bgStyle ->
-                SelectableOptionChip(
-                    label = bgStyle.label,
-                    selected = customization.backgroundStyle == bgStyle,
-                    onClick = { onBackgroundStyleChange(bgStyle) },
-                )
-            }
-        }
-
-        if (customization.backgroundStyle == ClipBackgroundStyle.SOLID_CUSTOM ||
-            customization.backgroundStyle == ClipBackgroundStyle.GRADIENT_CUSTOM
+        AnimatedVisibility(
+            visible = customization.isCustomized,
+            enter = expandVertically() + fadeIn(tween(180)),
+            exit = shrinkVertically() + fadeOut(tween(140)),
         ) {
-            CustomizeLabel("Background palette")
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(CURATED_BG_SWATCHES) { (primary, secondary) ->
-                    val isSelected = customization.customBgColorPrimary == primary
-                    Box(
+            Surface(
+                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f),
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(
+                    width = 1.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = theme.name,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    )
+                    FilledTonalButton(
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onReset()
+                        },
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
                         modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(Color(primary))
-                            .border(
-                                width = if (isSelected) 3.dp else 1.5.dp,
-                                color = if (isSelected) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.outlineVariant
+                            .minimumInteractiveComponentSize()
+                            .testTag("clip_reset_customize_button"),
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.refresh),
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.clip_customize_reset))
+                    }
+                }
+            }
+        }
+
+        // Card 1: Backdrop & Colors
+        StudioSectionCard(
+            title = "Backdrop",
+            iconRes = R.drawable.palette,
+        ) {
+            CustomizeLabel("Background style")
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(ClipBackgroundStyle.entries, key = { it.name }) { bgStyle ->
+                    StudioSelectablePill(
+                        label = bgStyle.label,
+                        selected = customization.backgroundStyle == bgStyle,
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onBackgroundStyleChange(bgStyle)
+                        },
+                    )
+                }
+            }
+
+            AnimatedVisibility(
+                visible = showBgPalette,
+                enter = expandVertically() + fadeIn(tween(180)),
+                exit = shrinkVertically() + fadeOut(tween(140)),
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CustomizeLabel("Background palette")
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        contentPadding = PaddingValues(vertical = 2.dp),
+                    ) {
+                        items(CURATED_BG_SWATCHES) { (primary, secondary) ->
+                            val isSelected = customization.customBgColorPrimary == primary
+                            DualGradientSwatch(
+                                primary = primary,
+                                secondary = secondary,
+                                selected = isSelected,
+                                onClick = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onBgColorsChange(primary, secondary)
                                 },
-                                shape = CircleShape,
                             )
-                            .clickable { onBgColorsChange(primary, secondary) },
+                        }
+                    }
+                }
+            }
+        }
+
+        // Card 2: Typography & Lyric Text Colors
+        StudioSectionCard(
+            title = "Typography & Colors",
+            iconRes = R.drawable.edit,
+        ) {
+            CustomizeLabel("Font")
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(ClipFontOption.entries, key = { it.name }) { fontOption ->
+                    StudioSelectablePill(
+                        label = fontOption.displayName,
+                        selected = effectiveFont == fontOption,
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onFontChange(if (fontOption == theme.font) null else fontOption)
+                        },
+                    )
+                }
+            }
+
+            CustomizeLabel("Text color")
+            ColorSwatchRow(
+                selectedColor = customization.customPrimaryTextColor ?: theme.primaryTextColor,
+                onSelect = { color ->
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onPrimaryTextColorChange(if (color == theme.primaryTextColor) null else color)
+                },
+            )
+
+            CustomizeLabel("Highlight color")
+            ColorSwatchRow(
+                selectedColor = customization.customHighlightTextColor ?: theme.highlightTextColor,
+                onSelect = { color ->
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onHighlightTextColorChange(if (color == theme.highlightTextColor) null else color)
+                },
+            )
+        }
+
+        // Card 3: Lyric Motion & Composition
+        StudioSectionCard(
+            title = "Lyric Motion & Layout",
+            iconRes = R.drawable.tune,
+        ) {
+            CustomizeLabel("Lyric mode & animation")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                StudioSelectablePill(
+                    label = "Word-by-word",
+                    selected = effectiveWordMode,
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        val next = true
+                        onWordByWordChange(if (next == theme.wordByWordDefault) null else next)
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+                StudioSelectablePill(
+                    label = "Line-by-line",
+                    selected = !effectiveWordMode,
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        val next = false
+                        onWordByWordChange(if (next == theme.wordByWordDefault) null else next)
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(LyricAnimationStyle.entries, key = { it.name }) { anim ->
+                    StudioSelectablePill(
+                        label = anim.label,
+                        selected = effectiveAnimation == anim,
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onAnimationChange(if (anim == theme.defaultAnimation) null else anim)
+                        },
+                    )
+                }
+            }
+
+            CustomizeLabel("Layout")
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(ClipLayoutStyle.entries, key = { it.name }) { layout ->
+                    StudioSelectablePill(
+                        label = layout.label,
+                        selected = effectiveLayout == layout,
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onLayoutChange(if (layout == theme.defaultLayout) null else layout)
+                        },
                     )
                 }
             }
         }
 
-        // Typography
-        CustomizeLabel("Font")
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(ClipFontOption.entries) { fontOption ->
-                SelectableOptionChip(
-                    label = fontOption.displayName,
-                    selected = effectiveFont == fontOption,
-                    onClick = {
-                        onFontChange(if (fontOption == theme.font) null else fontOption)
-                    },
-                )
-            }
-        }
-
-        // Lyric Mode & Animation
-        CustomizeLabel("Lyric mode & animation")
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SelectableOptionChip(
-                label = "Word-by-word",
-                selected = effectiveWordMode,
-                onClick = {
-                    val next = true
-                    onWordByWordChange(if (next == theme.wordByWordDefault) null else next)
-                },
-            )
-            SelectableOptionChip(
-                label = "Line-by-line",
-                selected = !effectiveWordMode,
-                onClick = {
-                    val next = false
-                    onWordByWordChange(if (next == theme.wordByWordDefault) null else next)
-                },
-            )
-        }
-
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(LyricAnimationStyle.entries) { anim ->
-                SelectableOptionChip(
-                    label = anim.label,
-                    selected = effectiveAnimation == anim,
-                    onClick = {
-                        onAnimationChange(if (anim == theme.defaultAnimation) null else anim)
-                    },
-                )
-            }
-        }
-
-        // Layout
-        CustomizeLabel("Layout")
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(ClipLayoutStyle.entries) { layout ->
-                SelectableOptionChip(
-                    label = layout.label,
-                    selected = effectiveLayout == layout,
-                    onClick = {
-                        onLayoutChange(if (layout == theme.defaultLayout) null else layout)
-                    },
-                )
-            }
-        }
-
-        // Text colors
-        CustomizeLabel("Text color")
-        ColorSwatchRow(
-            selectedColor = customization.customPrimaryTextColor ?: theme.primaryTextColor,
-            onSelect = { color ->
-                onPrimaryTextColorChange(if (color == theme.primaryTextColor) null else color)
-            },
-        )
-
-        CustomizeLabel("Highlight color")
-        ColorSwatchRow(
-            selectedColor = customization.customHighlightTextColor ?: theme.highlightTextColor,
-            onSelect = { color ->
-                onHighlightTextColorChange(if (color == theme.highlightTextColor) null else color)
-            },
-        )
-
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(12.dp))
     }
 }
 
 @Composable
 fun ClipBrandSection(
     branding: ClipBranding,
+    onChannelNameChange: (String) -> Unit,
     onHandleChange: (String) -> Unit,
     onPlatformChange: (SocialPlatform) -> Unit,
     onPickLogoUri: (android.net.Uri?) -> Unit,
     onClearLogo: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val haptics = LocalHapticFeedback.current
     // Zero-permission Photo Picker compliant with Google Play policy
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia(),
@@ -273,133 +357,219 @@ fun ClipBrandSection(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // Handle input
-        OutlinedTextField(
-            value = branding.handle,
-            onValueChange = onHandleChange,
-            label = { Text(stringResource(R.string.clip_brand_handle_label)) },
-            placeholder = { Text(stringResource(R.string.clip_brand_handle_hint)) },
-            singleLine = true,
-            leadingIcon = {
-                Icon(
-                    painter = painterResource(
-                        if (branding.platform == SocialPlatform.INSTAGRAM) R.drawable.instagram else R.drawable.person,
-                    ),
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                )
-            },
-            trailingIcon = {
-                if (branding.handle.isNotEmpty()) {
+        StudioSectionCard(
+            title = "Channel & Social Handle",
+            iconRes = R.drawable.person,
+        ) {
+            // YouTube Channel Name input (displayed prominently on generated thumbnails & clips)
+            OutlinedTextField(
+                value = branding.channelName,
+                onValueChange = onChannelNameChange,
+                label = { Text(stringResource(R.string.clip_brand_channel_label)) },
+                placeholder = { Text(stringResource(R.string.clip_brand_channel_hint)) },
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp),
+                leadingIcon = {
                     Icon(
-                        painter = painterResource(R.drawable.close),
+                        painter = painterResource(R.drawable.music_note),
                         contentDescription = null,
-                        modifier = Modifier
-                            .size(20.dp)
-                            .clickable { onHandleChange("") },
+                        modifier = Modifier.size(20.dp),
+                    )
+                },
+                trailingIcon = {
+                    if (branding.channelName.isNotEmpty()) {
+                        IconButton(
+                            onClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onChannelNameChange("")
+                            },
+                            modifier = Modifier.minimumInteractiveComponentSize(),
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.close),
+                                contentDescription = stringResource(R.string.clip_brand_logo_remove),
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("clip_brand_channel_input"),
+            )
+
+            // Handle input
+            OutlinedTextField(
+                value = branding.handle,
+                onValueChange = onHandleChange,
+                label = { Text(stringResource(R.string.clip_brand_handle_label)) },
+                placeholder = { Text(stringResource(R.string.clip_brand_handle_hint)) },
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp),
+                leadingIcon = {
+                    Icon(
+                        painter = painterResource(
+                            if (branding.platform == SocialPlatform.INSTAGRAM) R.drawable.instagram else R.drawable.person,
+                        ),
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                    )
+                },
+                trailingIcon = {
+                    if (branding.handle.isNotEmpty()) {
+                        IconButton(
+                            onClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onHandleChange("")
+                            },
+                            modifier = Modifier.minimumInteractiveComponentSize(),
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.close),
+                                contentDescription = stringResource(R.string.clip_brand_logo_remove),
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("clip_brand_handle_input"),
+            )
+
+            // Social icon picker
+            CustomizeLabel(stringResource(R.string.clip_brand_platform_label))
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(SocialPlatform.entries, key = { it.name }) { platform ->
+                    val chipText = if (platform.shortCode.isBlank()) {
+                        platform.label
+                    } else {
+                        "${platform.shortCode} · ${platform.label}"
+                    }
+                    StudioSelectablePill(
+                        label = chipText,
+                        selected = branding.platform == platform,
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onPlatformChange(platform)
+                        },
                     )
                 }
-            },
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("clip_brand_handle_input"),
-        )
-
-        // Social icon picker
-        CustomizeLabel(stringResource(R.string.clip_brand_platform_label))
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(SocialPlatform.entries) { platform ->
-                val chipText = if (platform.shortCode.isBlank()) {
-                    platform.label
-                } else {
-                    "${platform.shortCode} · ${platform.label}"
-                }
-                SelectableOptionChip(
-                    label = chipText,
-                    selected = branding.platform == platform,
-                    onClick = { onPlatformChange(platform) },
-                )
             }
         }
 
         // Logo upload card
-        Surface(
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            shape = RoundedCornerShape(16.dp),
-            modifier = Modifier.fillMaxWidth(),
+        StudioSectionCard(
+            title = "Channel Logo",
+            subtitle = stringResource(R.string.clip_brand_blend_hint),
+            iconRes = R.drawable.insert_photo,
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.65f),
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(
+                    width = 1.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                ),
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                Box(
+                Row(
                     modifier = Modifier
-                        .size(56.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-                    contentAlignment = Alignment.Center,
+                        .fillMaxWidth()
+                        .padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    if (logoImageBitmap != null) {
-                        Image(
-                            bitmap = logoImageBitmap,
-                            contentDescription = "Brand logo preview",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    } else {
-                        Icon(
-                            painter = painterResource(R.drawable.insert_photo),
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(26.dp),
-                        )
-                    }
-                }
-
-                Column(modifier = Modifier.weight(1f)) {
-                    Button(
-                        onClick = {
-                            photoPickerLauncher.launch(
-                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
-                            )
-                        },
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                        modifier = Modifier.testTag("clip_upload_logo_button"),
-                    ) {
-                        Text(
-                            text = stringResource(
-                                if (logoImageBitmap == null) R.string.clip_brand_logo_add else R.string.clip_brand_logo_change,
+                    Box(
+                        modifier = Modifier
+                            .size(60.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                            .border(
+                                width = 1.dp,
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                                shape = RoundedCornerShape(14.dp),
                             ),
-                        )
-                    }
-                }
-
-                if (logoImageBitmap != null) {
-                    OutlinedButton(
-                        onClick = onClearLogo,
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = MaterialTheme.colorScheme.error,
-                        ),
-                        modifier = Modifier.testTag("clip_remove_logo_button"),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Text(stringResource(R.string.clip_brand_logo_remove))
+                        AnimatedContent(
+                            targetState = logoImageBitmap,
+                            transitionSpec = {
+                                (scaleIn(initialScale = 0.85f) + fadeIn(tween(180))) togetherWith
+                                    (scaleOut(targetScale = 0.85f) + fadeOut(tween(140)))
+                            },
+                            label = "brand_logo_preview",
+                        ) { bmp ->
+                            if (bmp != null) {
+                                Image(
+                                    bitmap = bmp,
+                                    contentDescription = "Brand logo preview",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            } else {
+                                Icon(
+                                    painter = painterResource(R.drawable.insert_photo),
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(26.dp),
+                                )
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Button(
+                            onClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                photoPickerLauncher.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                                )
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("clip_upload_logo_button"),
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    if (logoImageBitmap == null) R.string.clip_brand_logo_add else R.string.clip_brand_logo_change,
+                                ),
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+
+                        if (logoImageBitmap != null) {
+                            OutlinedButton(
+                                onClick = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onClearLogo()
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    contentColor = MaterialTheme.colorScheme.error,
+                                ),
+                                modifier = Modifier
+                                    .height(48.dp)
+                                    .testTag("clip_remove_logo_button"),
+                            ) {
+                                Text(stringResource(R.string.clip_brand_logo_remove))
+                            }
+                        }
                     }
                 }
             }
         }
 
-        Text(
-            text = stringResource(R.string.clip_brand_blend_hint),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(12.dp))
     }
 }
 
@@ -409,41 +579,64 @@ private fun CustomizeLabel(text: String) {
         text = text,
         style = MaterialTheme.typography.labelLarge,
         fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.onSurface,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }
 
 @Composable
-private fun SelectableOptionChip(
-    label: String,
+private fun DualGradientSwatch(
+    primary: Int,
+    secondary: Int,
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    Surface(
-        color = if (selected) {
-            MaterialTheme.colorScheme.primaryContainer
+    val interactionSource = remember { MutableInteractionSource() }
+    val scale by animateFloatAsState(
+        targetValue = if (selected) 1.08f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+        label = "bg_swatch_scale",
+    )
+    val borderWidth by animateDpAsState(
+        targetValue = if (selected) 3.dp else 1.5.dp,
+        animationSpec = tween(160),
+        label = "bg_swatch_bw",
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.primary
         } else {
-            MaterialTheme.colorScheme.surfaceContainerHigh
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
         },
-        contentColor = if (selected) {
-            MaterialTheme.colorScheme.onPrimaryContainer
-        } else {
-            MaterialTheme.colorScheme.onSurfaceVariant
-        },
-        shape = RoundedCornerShape(10.dp),
+        animationSpec = tween(160),
+        label = "bg_swatch_bc",
+    )
+
+    Box(
+        contentAlignment = Alignment.Center,
         modifier = Modifier
-            .height(36.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .clickable(onClick = onClick),
+            .minimumInteractiveComponentSize()
+            .size(40.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clipPressScale(interactionSource)
+            .clip(CircleShape)
+            .background(Brush.linearGradient(listOf(Color(primary), Color(secondary))))
+            .border(width = borderWidth, color = borderColor, shape = CircleShape)
+            .clickable(interactionSource = interactionSource, onClick = onClick),
     ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier.padding(horizontal = 14.dp),
+        androidx.compose.animation.AnimatedVisibility(
+            visible = selected,
+            enter = scaleIn() + fadeIn(),
+            exit = scaleOut() + fadeOut(),
         ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            val isLightBg = Color(primary).run { (red + green + blue) / 3f > 0.65f }
+            Icon(
+                painter = painterResource(R.drawable.check),
+                contentDescription = null,
+                tint = if (isLightBg) Color(0xFF18181B) else Color.White,
+                modifier = Modifier.size(16.dp),
             )
         }
     }
@@ -454,25 +647,63 @@ private fun ColorSwatchRow(
     selectedColor: Int,
     onSelect: (Int) -> Unit,
 ) {
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    LazyRow(
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(vertical = 2.dp),
+    ) {
         items(CURATED_COLOR_SWATCHES) { argb ->
             val selected = argb == selectedColor
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(CircleShape)
-                    .background(Color(argb))
-                    .border(
-                        width = if (selected) 3.dp else 1.5.dp,
-                        color = if (selected) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.outlineVariant
-                        },
-                        shape = CircleShape,
-                    )
-                    .clickable { onSelect(argb) },
+            val interactionSource = remember { MutableInteractionSource() }
+            val scale by animateFloatAsState(
+                targetValue = if (selected) 1.08f else 1f,
+                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+                label = "color_swatch_scale",
             )
+            val borderWidth by animateDpAsState(
+                targetValue = if (selected) 3.dp else 1.5.dp,
+                animationSpec = tween(160),
+                label = "color_swatch_bw",
+            )
+            val borderColor by animateColorAsState(
+                targetValue = if (selected) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
+                },
+                animationSpec = tween(160),
+                label = "color_swatch_bc",
+            )
+            val swatchColor = Color(argb)
+            val isLight = (swatchColor.red + swatchColor.green + swatchColor.blue) / 3f > 0.65f
+
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .size(38.dp)
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                    }
+                    .clipPressScale(interactionSource)
+                    .clip(CircleShape)
+                    .background(swatchColor)
+                    .border(width = borderWidth, color = borderColor, shape = CircleShape)
+                    .clickable(interactionSource = interactionSource) { onSelect(argb) },
+            ) {
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = selected,
+                    enter = scaleIn() + fadeIn(),
+                    exit = scaleOut() + fadeOut(),
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.check),
+                        contentDescription = null,
+                        tint = if (isLight) Color(0xFF18181B) else Color.White,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
         }
     }
 }

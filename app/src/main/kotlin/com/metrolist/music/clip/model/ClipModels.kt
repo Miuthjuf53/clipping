@@ -185,7 +185,7 @@ enum class ClipFrameStyle {
     CYBER_HEX_SWARM,
     CAR_DASHBOARD_NIGHT,
     ORIGAMI_FOLDED,
-    // Mood & Expanded Creative Themes (16 new -> 66 total)
+    // Mood & Expanded Creative Themes (16 -> 66)
     LOVE_LETTER_WAX,
     ROSE_PETAL_VELVET,
     CANDLELIGHT_DINNER,
@@ -202,6 +202,26 @@ enum class ClipFrameStyle {
     GALAXY_NEBULA,
     CYBER_BILLBOARD_TOKYO,
     EMBROIDERED_DENIM,
+    // Distinctive Editorial, Print, Deco & Spatial Themes (8 -> 74 total)
+    SWISS_BRUTALIST,
+    BOTANICAL_HERBARIUM,
+    RISOGRAPH_DUOTONE,
+    ART_DECO_GOLD,
+    KINETIC_MONO_BLOCK,
+    UKIYO_WOODBLOCK,
+    FM_BROADCAST_DECK,
+    FROSTED_GLASS_PRISM,
+}
+
+enum class ClipThumbnailStyle(val label: String) {
+    AUTO("Auto (Theme)"),
+    VINYL_DISC_SHOWCASE("Vinyl Sleeve"),
+    POSTER_TYPOGRAPHY_HERO("Poster Headline"),
+    OBI_SLEEVE_EDITORIAL("OBI Magazine"),
+    SPOTLIGHT_HALO_CENTER("Spotlight Halo"),
+    SWISS_GRID_POSTER("Swiss Grid"),
+    ART_DECO_MARQUEE("Art Deco Gold"),
+    GLASS_AURORA_CARD("Spatial Glass"),
 }
 
 data class ClipWordTiming(
@@ -230,6 +250,7 @@ data class ClipCustomization(
     val customAnimation: LyricAnimationStyle? = null,
     val customLayout: ClipLayoutStyle? = null,
     val wordByWordOverride: Boolean? = null,
+    val thumbnailStyle: ClipThumbnailStyle = ClipThumbnailStyle.AUTO,
 ) {
     val isCustomized: Boolean
         get() = backgroundStyle != ClipBackgroundStyle.THEME_DEFAULT ||
@@ -245,13 +266,19 @@ data class ClipCustomization(
 }
 
 data class ClipBranding(
+    val channelName: String = "",
     val handle: String = "",
     val platform: SocialPlatform = SocialPlatform.INSTAGRAM,
     val logoBitmap: Bitmap? = null,
     val logoUriString: String? = null,
 ) {
     val hasAnyBranding: Boolean
-        get() = handle.isNotBlank() || logoBitmap != null
+        get() = channelName.isNotBlank() || handle.isNotBlank() || logoBitmap != null
+
+    val effectiveChannelLabel: String
+        get() = channelName.trim().ifBlank {
+            handle.trim().removePrefix("@")
+        }
 }
 
 data class ClipRenderInput(

@@ -669,7 +669,7 @@ internal object ClipRenderPrimitives {
         val effectiveTextSp = if (isYouTube) textSizeSp * 1.14f else textSizeSp
         val logoMultiplier = if (isYouTube) 2.05f else 1.50f
 
-        val handleText = formatHandle(branding.handle)
+        val handleText = formatHandle(branding.handle).ifEmpty { branding.channelName.trim() }
         val logo = branding.logoBitmap?.takeIf { !it.isRecycled }
         val showSocial = branding.platform != SocialPlatform.NONE && handleText.isNotEmpty()
 

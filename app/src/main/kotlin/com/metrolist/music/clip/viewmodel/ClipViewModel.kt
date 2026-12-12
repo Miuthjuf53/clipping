@@ -29,6 +29,7 @@ import com.metrolist.music.clip.model.ClipLayoutStyle
 import com.metrolist.music.clip.model.ClipLyricLine
 import com.metrolist.music.clip.model.ClipLyricsProcessor
 import com.metrolist.music.clip.model.ClipRenderInput
+import com.metrolist.music.clip.model.ClipThumbnailStyle
 import com.metrolist.music.clip.model.ExportState
 import com.metrolist.music.clip.model.LyricAnimationStyle
 import com.metrolist.music.clip.model.SocialPlatform
@@ -84,11 +85,82 @@ data class ClipStudioUiState(
     val quality: VideoQuality = VideoQuality.HD_720,
     val fps: VideoFps = VideoFps.FPS_30,
     val isFullMusic: Boolean = false,
+    val customYouTubeVideoTitle: String? = null,
+    val customYouTubeDescription: String? = null,
     val exportState: ExportState = ExportState.Idle,
     val thumbnailState: ThumbnailState = ThumbnailState.Idle,
 ) {
     val hasSong: Boolean get() = songId.isNotBlank()
     val clipDurationMs: Long get() = (clipEndMs - clipStartMs).coerceAtLeast(1_000L)
+
+    val effectiveChannelName: String
+        get() = branding.effectiveChannelLabel
+
+    val effectiveYouTubeVideoTitle: String
+        get() = customYouTubeVideoTitle ?: buildDefaultYouTubeTitle()
+
+    val effectiveYouTubeDescription: String
+        get() = customYouTubeDescription ?: buildDefaultYouTubeDescription()
+
+    fun buildDefaultYouTubeTitle(): String {
+        val cleanTitle = title.trim().ifBlank { "Untitled Track" }
+        val cleanArtist = artist.trim().ifBlank { "Metrolist" }
+        val formatLabel = if (lyrics.isNotEmpty()) "Lyric Video" else "Official Audio"
+        return "$cleanTitle - $cleanArtist | $formatLabel"
+    }
+
+    fun buildDefaultYouTubeDescription(): String {
+        val cleanTitle = title.trim().ifBlank { "Untitled Track" }
+        val cleanArtist = artist.trim().ifBlank { "Metrolist" }
+        val cleanAlbum = albumTitle?.trim().orEmpty()
+        val channel = effectiveChannelName
+        val totalSec = (songDurationMs / 1000L).coerceAtLeast(1L)
+        val durationStr = "%d:%02d".format(totalSec / 60L, totalSec % 60L)
+
+        val lines = mutableListOf<String>()
+        lines.add("Track: $cleanTitle")
+        lines.add("Artist: $cleanArtist")
+        if (cleanAlbum.isNotEmpty()) lines.add("Album: $cleanAlbum")
+        if (channel.isNotEmpty()) lines.add("Channel: $channel")
+        lines.add("Duration: $durationStr")
+        lines.add("")
+        if (channel.isNotEmpty()) {
+            lines.add("Presented by $channel")
+            lines.add("")
+        }
+        val tagTitle = cleanTitle.replace(Regex("[^a-zA-Z0-9]+"), "")
+        val tagArtist = cleanArtist.replace(Regex("[^a-zA-Z0-9]+"), "")
+        val tags = buildList {
+            if (tagTitle.isNotEmpty()) add("#$tagTitle")
+            if (tagArtist.isNotEmpty()) add("#$tagArtist")
+            add(if (lyrics.isNotEmpty()) "#LyricVideo" else "#MusicVideo")
+            add("#Music")
+        }
+        lines.add(tags.joinToString(" "))
+        return lines.joinToString("\n")
+    }
+
+    fun buildCopyAllSummary(): String {
+        val cleanTitle = title.trim().ifBlank { "Untitled Track" }
+        val cleanArtist = artist.trim().ifBlank { "Metrolist" }
+        val cleanAlbum = albumTitle?.trim().orEmpty()
+        val channel = effectiveChannelName
+        return buildString {
+            appendLine("Title: $cleanTitle")
+            appendLine("Artist: $cleanArtist")
+            if (cleanAlbum.isNotEmpty()) appendLine("Album: $cleanAlbum")
+            if (channel.isNotEmpty()) appendLine("Channel: $channel")
+            appendLine()
+            appendLine("YouTube Title:")
+            appendLine(effectiveYouTubeVideoTitle)
+            appendLine()
+            appendLine("YouTube Description:")
+            append(effectiveYouTubeDescription)
+        }
+    }
+
+    fun buildPlainLyricsText(): String =
+        lyrics.joinToString("\n") { it.text.trim() }.trim()
 
     fun toRenderInput(): ClipRenderInput = ClipRenderInput(
         songId = songId,
@@ -183,6 +255,8 @@ class ClipViewModel @Inject constructor(
                 blurredCoverArt = null,
                 lyrics = emptyList(),
                 isLoadingLyrics = true,
+                customYouTubeVideoTitle = null,
+                customYouTubeDescription = null,
                 exportState = ExportState.Idle,
                 thumbnailState = ThumbnailState.Idle,
             )
@@ -539,6 +613,53 @@ class ClipViewModel @Inject constructor(
     fun setCustomAnimation(animation: LyricAnimationStyle?) = updateCustomization { it.copy(customAnimation = animation) }
     fun setCustomLayout(layout: ClipLayoutStyle?) = updateCustomization { it.copy(customLayout = layout) }
     fun setWordByWordOverride(enabled: Boolean?) = updateCustomization { it.copy(wordByWordOverride = enabled) }
+    fun setThumbnailStyle(style: ClipThumbnailStyle) = updateCustomization { it.copy(thumbnailStyle = style) }
+
+    fun updateTrackTitle(newTitle: String) {
+        _uiState.update {
+            it.copy(title = newTitle.take(120), thumbnailState = ThumbnailState.Idle)
+        }
+    }
+
+    fun updateArtistName(newArtist: String) {
+        _uiState.update {
+            it.copy(artist = newArtist.take(120), thumbnailState = ThumbnailState.Idle)
+        }
+    }
+
+    fun updateAlbumTitle(newAlbum: String) {
+        _uiState.update {
+            it.copy(
+                albumTitle = newAlbum.take(120).ifBlank { null },
+                thumbnailState = ThumbnailState.Idle,
+            )
+        }
+    }
+
+    fun setChannelName(channelName: String) {
+        _uiState.update {
+            it.copy(
+                branding = it.branding.copy(channelName = channelName.take(48)),
+                thumbnailState = ThumbnailState.Idle,
+            )
+        }
+    }
+
+    fun setCustomYouTubeVideoTitle(videoTitle: String) {
+        _uiState.update { it.copy(customYouTubeVideoTitle = videoTitle.take(140)) }
+    }
+
+    fun resetYouTubeVideoTitle() {
+        _uiState.update { it.copy(customYouTubeVideoTitle = null) }
+    }
+
+    fun setCustomYouTubeDescription(description: String) {
+        _uiState.update { it.copy(customYouTubeDescription = description.take(2500)) }
+    }
+
+    fun resetYouTubeDescription() {
+        _uiState.update { it.copy(customYouTubeDescription = null) }
+    }
 
     fun setBrandHandle(handle: String) {
         _uiState.update { it.copy(branding = it.branding.copy(handle = handle.take(36)), thumbnailState = ThumbnailState.Idle) }

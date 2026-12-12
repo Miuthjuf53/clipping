@@ -92,6 +92,15 @@ internal object ClipThemeBackdropRenderer {
             ClipFrameStyle.GALAXY_NEBULA -> ClipChillWildRenderers.drawGalaxyNebula(canvas, w, h, scale, input, timeMs, typeface)
             ClipFrameStyle.CYBER_BILLBOARD_TOKYO -> ClipChillWildRenderers.drawCyberBillboardTokyo(canvas, w, h, scale, input, timeMs, typeface)
             ClipFrameStyle.EMBROIDERED_DENIM -> ClipChillWildRenderers.drawEmbroideredDenim(canvas, w, h, scale, input, timeMs, typeface)
+
+            ClipFrameStyle.SWISS_BRUTALIST -> ClipUniqueWaveRenderers.drawSwissBrutalist(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.BOTANICAL_HERBARIUM -> ClipUniqueWaveRenderers.drawBotanicalHerbarium(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.RISOGRAPH_DUOTONE -> ClipUniqueWaveRenderers.drawRisographDuotone(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.ART_DECO_GOLD -> ClipUniqueWaveRenderers.drawArtDecoGold(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.KINETIC_MONO_BLOCK -> ClipUniqueWaveRenderers.drawKineticMonoBlock(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.UKIYO_WOODBLOCK -> ClipUniqueWaveRenderers.drawUkiyoWoodblock(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.FM_BROADCAST_DECK -> ClipUniqueWaveRenderers.drawFmBroadcastDeck(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.FROSTED_GLASS_PRISM -> ClipUniqueWaveRenderers.drawFrostedGlassPrism(canvas, w, h, scale, input, timeMs, typeface)
         }
     }
 }

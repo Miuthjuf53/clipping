@@ -68,6 +68,14 @@ object ClipThemes {
         GalaxyNebulaTheme,
         CyberBillboardTokyoTheme,
         EmbroideredDenimTheme,
+        SwissBrutalistTheme,
+        BotanicalHerbariumTheme,
+        RisographDuotoneTheme,
+        ArtDecoGoldTheme,
+        KineticMonoBlockTheme,
+        UkiyoWoodblockTheme,
+        FmBroadcastDeckTheme,
+        FrostedGlassPrismTheme,
     )
 
     fun byId(id: String): ClipThemeConfig =
