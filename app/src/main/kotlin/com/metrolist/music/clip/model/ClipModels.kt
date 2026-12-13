@@ -96,6 +96,7 @@ enum class ClipFontOption(
     BANGERS("bangers", "Comic Bangers", R.font.bangers),
     CORMORANT("cormorant", "Cinema Serif", R.font.cormorant_garamond),
     RIGHTEOUS("righteous", "Vaporwave", R.font.righteous),
+    BBH_BARTLE("bbh_bartle", "Bartle Display", R.font.bbh_bartle_regular),
 }
 
 enum class LyricAnimationStyle(val label: String) {
@@ -220,6 +221,57 @@ enum class ClipFrameStyle {
     OPAL_AURORA_PEARL,
     SOLAR_HALO_CORONA,
     AMBER_LASER_GRID,
+    // Atmospheric, Architectural, Futuristic, Dreamy, Abstract & Retro Expansion (24 -> 106 total)
+    ANALOG_DARKROOM_RED,
+    RAINY_SUBWAY_REFLECTION,
+    DESERT_MIRAGE_HEAT,
+    ABYSSAL_SONAR_RADAR,
+    MONOLITH_OBSIDIAN_GOLD,
+    BAUHAUS_KINETIC_PRIMARY,
+    ALABASTER_GALLERY_PLINTH,
+    BRUTAL_CONCRETE_TAPE,
+    NEURAL_SYNAPSE_WEB,
+    QUANTUM_WIREFRAME_VOID,
+    CHROMATIC_LIQUID_MERCURY,
+    HOLO_PRISM_SHATTER,
+    PASTEL_CLOUDS_DAYDREAM,
+    VELVET_MIDNIGHT_RAIN,
+    FIREFLY_MEADOW_DUSK,
+    FROSTED_WINTER_GLASS,
+    TOPOGRAPHIC_GOLD_CONTOUR,
+    KINETIC_OP_ART_WAVE,
+    STAINED_OIL_IMPRESSION,
+    PAPER_COLLAGE_CUTOUT,
+    ACID_RAVE_STROBE,
+    CASSETTE_WALKMAN_CHROME,
+    BROADCAST_TELETEXT_90S,
+    JUKEBOX_NEON_CHROME,
+    // Editorial, Gallery, Stage & Kinetic Typography Expansion (12 -> 118 total)
+    OBSIDIAN_VINYL_GALLERY,
+    SWISS_KINETIC_POSTER,
+    PARISIAN_CAFE_JOURNAL,
+    MIDNIGHT_JAZZ_CLUB,
+    SCANDI_FROST_STUDIO,
+    MONOCHROME_ZINE_PRESS,
+    TERRACOTTA_SUN_VILLA,
+    BROADWAY_MARQUEE_GOLD,
+    INDIGO_INK_SCROLL,
+    SILVER_GELATIN_CONTACT,
+    CRIMSON_VELVET_THEATER,
+    COPPER_STUDIO_MIXER,
+    // Futuristic, Orbital, Optical & Stadium Expansion (12 -> 130 total)
+    PRISM_ORBITAL_RING,
+    CYBER_KATANA_SLASH,
+    LASER_CHAMBER_VIOLET,
+    COBALT_SIGNAL_TOWER,
+    HOLO_GRID_SCANNER,
+    AMBER_TAPE_REEL_70S,
+    EMERALD_GLASS_ATRIUM,
+    HYPER_POP_CAPSULE,
+    CELESTIAL_ORRERY_BLUE,
+    VAPOR_PALM_RESORT,
+    CHROME_STADIUM_JUMBO,
+    STORM_LIGHTNING_MONO,
 }
 
 enum class ClipThumbnailStyle(val label: String) {
@@ -233,6 +285,35 @@ enum class ClipThumbnailStyle(val label: String) {
     GLASS_AURORA_CARD("Spatial Glass"),
     CINEMA_WIDESCREEN_STAGE("Cinema Stage"),
     NEON_SPLIT_POSTER("Split Poster"),
+    WAVEFORM_STAGE_BANNER("Spectrum Stage"),
+    CASSETTE_TAPE_FEATURE("Cassette Feature"),
+    CD_JEWEL_CASE_3D("CD Jewel Case"),
+    MONUMENTAL_CENTER_DISC("Center Turntable"),
+    CYBER_HUD_BROADCAST("Player Broadcast"),
+    COLLAGE_DIAGONAL_STRIP("Diagonal Collage"),
+    MINIMAL_LUXE_GALLERY("Studio Minimal"),
+}
+
+enum class ClipThumbnailModeLabel(
+    val optionLabel: String,
+    val badgeText: String?,
+    val isVisualizerMode: Boolean?,
+) {
+    AUTO("Auto (Track)", null, null),
+    WITH_LYRICS("With Lyrics", "WITH LYRICS", false),
+    LYRIC_EDITION("Lyrics Edition", "LYRICS EDITION", false),
+    SING_ALONG("Sing-Along Mix", "SING-ALONG MIX", false),
+    ON_SCREEN_LYRICS("Sung Lyrics", "ON-SCREEN LYRICS", false),
+    AUDIO_VISUALIZER("Visualizer", "AUDIO VISUALIZER", true),
+    SOUNDWAVE_MIX("Soundwave Mix", "SOUNDWAVE MIX", true),
+    HI_FI_SPECTRUM("Hi-Fi Spectrum", "HI-FI SPECTRUM", true),
+    ;
+
+    fun resolveBadgeText(hasLyrics: Boolean): String =
+        badgeText ?: if (hasLyrics) "WITH LYRICS" else "SOUNDWAVE MIX"
+
+    fun resolveIsVisualizer(hasLyrics: Boolean): Boolean =
+        isVisualizerMode ?: !hasLyrics
 }
 
 data class ClipWordTiming(
@@ -262,6 +343,7 @@ data class ClipCustomization(
     val customLayout: ClipLayoutStyle? = null,
     val wordByWordOverride: Boolean? = null,
     val thumbnailStyle: ClipThumbnailStyle = ClipThumbnailStyle.AUTO,
+    val thumbnailModeLabel: ClipThumbnailModeLabel = ClipThumbnailModeLabel.AUTO,
     val audioReactivity: AudioReactivityLevel = AudioReactivityLevel.AUTO,
 ) {
     val isCustomized: Boolean

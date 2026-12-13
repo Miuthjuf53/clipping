@@ -52,24 +52,30 @@ internal class EglBitmapVideoEncoder(
     private val bufferInfo = MediaCodec.BufferInfo()
 
     init {
-        val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height).apply {
-            setInteger(
-                MediaFormat.KEY_COLOR_FORMAT,
-                MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface,
-            )
-            setInteger(MediaFormat.KEY_BIT_RATE, bitrateBps)
-            setInteger(MediaFormat.KEY_FRAME_RATE, fps)
-            setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
-        }
+        val format = createBaseFormat(
+            bitrate = bitrateBps,
+            targetFps = fps,
+            includePerformanceHints = true,
+        )
 
         codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
         try {
             codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
-        } catch (e: Exception) {
-            // Safe fallback if a device software codec rejects high 60fps bitrate
-            format.setInteger(MediaFormat.KEY_BIT_RATE, minOf(bitrateBps, 6_000_000))
-            format.setInteger(MediaFormat.KEY_FRAME_RATE, minOf(fps, 30))
-            codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+        } catch (_: Exception) {
+            // Safe fallback #1: drop optional performance hints while keeping requested FPS/bitrate
+            val plainFormat = createBaseFormat(
+                bitrate = bitrateBps,
+                targetFps = fps,
+                includePerformanceHints = false,
+            )
+            try {
+                codec.configure(plainFormat, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+            } catch (_: Exception) {
+                // Safe fallback #2: conservative bitrate/FPS for older software codecs
+                plainFormat.setInteger(MediaFormat.KEY_BIT_RATE, minOf(bitrateBps, 6_000_000))
+                plainFormat.setInteger(MediaFormat.KEY_FRAME_RATE, minOf(fps, 30))
+                codec.configure(plainFormat, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+            }
         }
 
         inputSurface = codec.createInputSurface()
@@ -103,6 +109,25 @@ internal class EglBitmapVideoEncoder(
             .apply { position(0) }
 
         setupEglAndGl()
+    }
+
+    private fun createBaseFormat(
+        bitrate: Int,
+        targetFps: Int,
+        includePerformanceHints: Boolean,
+    ): MediaFormat = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height).apply {
+        setInteger(
+            MediaFormat.KEY_COLOR_FORMAT,
+            MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface,
+        )
+        setInteger(MediaFormat.KEY_BIT_RATE, bitrate)
+        setInteger(MediaFormat.KEY_FRAME_RATE, targetFps)
+        setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 2)
+        if (includePerformanceHints) {
+            // Request maximum hardware throughput instead of power-saving 30fps throttling
+            setInteger(MediaFormat.KEY_PRIORITY, 0)
+            setInteger(MediaFormat.KEY_OPERATING_RATE, Short.MAX_VALUE.toInt())
+        }
     }
 
     private fun setupEglAndGl() {
@@ -171,29 +196,18 @@ internal class EglBitmapVideoEncoder(
         val textures = IntArray(1)
         GLES20.glGenTextures(1, textures, 0)
         textureId = textures[0]
+
+        // Pre-bind invariant GL state once for the dedicated encoder EGL context
+        GLES20.glViewport(0, 0, width, height)
+        GLES20.glDisable(GLES20.GL_BLEND)
+        GLES20.glDisable(GLES20.GL_DEPTH_TEST)
+        GLES20.glUseProgram(programId)
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, textureId)
         GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
         GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
         GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
         GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
-    }
-
-    fun encodeFrame(bitmap: Bitmap, ptsNs: Long) {
-        drainEncoder(endOfStream = false)
-
-        GLES20.glViewport(0, 0, width, height)
-        GLES20.glClearColor(0f, 0f, 0f, 1f)
-        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
-
-        GLES20.glUseProgram(programId)
-        GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
-        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, textureId)
-        if (!texAllocated) {
-            GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bitmap, 0)
-            texAllocated = true
-        } else {
-            GLUtils.texSubImage2D(GLES20.GL_TEXTURE_2D, 0, 0, 0, bitmap)
-        }
         GLES20.glUniform1i(samplerHandle, 0)
 
         vertexBuffer.position(0)
@@ -203,10 +217,19 @@ internal class EglBitmapVideoEncoder(
         texBuffer.position(0)
         GLES20.glEnableVertexAttribArray(texHandle)
         GLES20.glVertexAttribPointer(texHandle, 2, GLES20.GL_FLOAT, false, 0, texBuffer)
+    }
+
+    fun encodeFrame(bitmap: Bitmap, ptsNs: Long) {
+        drainEncoder(endOfStream = false)
+
+        if (!texAllocated) {
+            GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bitmap, 0)
+            texAllocated = true
+        } else {
+            GLUtils.texSubImage2D(GLES20.GL_TEXTURE_2D, 0, 0, 0, bitmap)
+        }
 
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
-        GLES20.glDisableVertexAttribArray(posHandle)
-        GLES20.glDisableVertexAttribArray(texHandle)
 
         EGLExt.eglPresentationTimeANDROID(eglDisplay, eglSurface, ptsNs)
         EGL14.eglSwapBuffers(eglDisplay, eglSurface)

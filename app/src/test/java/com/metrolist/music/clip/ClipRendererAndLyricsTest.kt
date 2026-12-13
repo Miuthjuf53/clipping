@@ -10,6 +10,7 @@ import com.metrolist.music.clip.model.ClipCustomization
 import com.metrolist.music.clip.model.ClipLyricsProcessor
 import com.metrolist.music.clip.model.ClipRenderInput
 import com.metrolist.music.clip.model.ClipThemeMood
+import com.metrolist.music.clip.model.ClipThumbnailModeLabel
 import com.metrolist.music.clip.model.ClipThumbnailStyle
 import com.metrolist.music.clip.model.SocialPlatform
 import com.metrolist.music.clip.model.VideoQuality
@@ -55,10 +56,10 @@ class ClipRendererAndLyricsTest {
     }
 
     @Test
-    fun `all 82 themes and mood categories are unique and well-populated`() {
-        assertEquals(82, ClipThemes.all.size)
-        assertEquals(82, ClipThemes.all.map { it.id }.toSet().size)
-        assertEquals(82, ClipThemes.all.map { it.frameStyle }.toSet().size)
+    fun `all 130 themes and mood categories are unique and well-populated`() {
+        assertEquals(130, ClipThemes.all.size)
+        assertEquals(130, ClipThemes.all.map { it.id }.toSet().size)
+        assertEquals(130, ClipThemes.all.map { it.frameStyle }.toSet().size)
 
         ClipThemeMood.entries
             .filter { it != ClipThemeMood.ALL }
@@ -81,7 +82,7 @@ class ClipRendererAndLyricsTest {
     }
 
     @Test
-    fun `all 82 themes render cleanly across all aspect ratios and lyric modes`() {
+    fun `all 130 themes render cleanly across all aspect ratios and lyric modes`() {
         val appContext = ApplicationProvider.getApplicationContext<android.app.Application>()
         val typefaceCache = ClipTypefaceCache(appContext)
 
@@ -167,7 +168,7 @@ class ClipRendererAndLyricsTest {
     }
 
     @Test
-    fun `all 82 redesigned themes exhibit diverse lyric presentations and foreground depth overlays`() {
+    fun `all 130 redesigned themes exhibit diverse lyric presentations and foreground depth overlays`() {
         val appContext = ApplicationProvider.getApplicationContext<android.app.Application>()
         val typefaceCache = ClipTypefaceCache(appContext)
         val lyrics = ClipLyricsProcessor.processRawLyrics(
@@ -213,9 +214,22 @@ class ClipRendererAndLyricsTest {
         }
 
         assertTrue(
-            "Expected >= 14 distinct lyric presentations, found ${presentationsUsed.size}: $presentationsUsed",
-            presentationsUsed.size >= 14,
+            "Expected >= 22 distinct lyric presentations, found ${presentationsUsed.size}: $presentationsUsed",
+            presentationsUsed.size >= 22,
         )
+        val expectedKineticModes = listOf(
+            com.metrolist.music.clip.render.ClipLyricPresentation.CHAR_CASCADE_REVEAL,
+            com.metrolist.music.clip.render.ClipLyricPresentation.ORBITAL_ARC_STANZA,
+            com.metrolist.music.clip.render.ClipLyricPresentation.KINETIC_STACKED_POSTER,
+            com.metrolist.music.clip.render.ClipLyricPresentation.CHROMATIC_ECHO_TRAIL,
+            com.metrolist.music.clip.render.ClipLyricPresentation.SPOTLIGHT_TICKER_MARQUEE,
+            com.metrolist.music.clip.render.ClipLyricPresentation.NEON_MARQUEE_SIGN,
+            com.metrolist.music.clip.render.ClipLyricPresentation.TYPEWRITER_INK_STAMP,
+            com.metrolist.music.clip.render.ClipLyricPresentation.SPLIT_DUOTONE_SLICE,
+        )
+        expectedKineticModes.forEach { mode ->
+            assertTrue("Expected kinetic presentation $mode to be used by themes", mode in presentationsUsed)
+        }
         assertTrue(
             "Expected >= 5 distinct track info styles, found ${trackStylesUsed.size}: $trackStylesUsed",
             trackStylesUsed.size >= 5,
@@ -285,7 +299,7 @@ class ClipRendererAndLyricsTest {
     }
 
     @Test
-    fun `promotional thumbnail generator creates 1280x720 images across all 82 themes and 9 poster styles`() {
+    fun `promotional thumbnail generator creates 1280x720 images across all 130 themes and 17 poster styles`() {
         val appContext = ApplicationProvider.getApplicationContext<android.app.Application>()
         val typefaceCache = ClipTypefaceCache(appContext)
 
@@ -333,6 +347,7 @@ class ClipRendererAndLyricsTest {
         }
 
         // Verify each explicit ClipThumbnailStyle poster composition renders cleanly at 1280x720
+        assertEquals(17, ClipThumbnailStyle.entries.size)
         ClipThumbnailStyle.entries.forEach { thumbStyle ->
             val input = ClipRenderInput(
                 songId = "thumb_style_${thumbStyle.name}",
@@ -348,6 +363,43 @@ class ClipRendererAndLyricsTest {
                 theme = ClipThemes.all.first(),
                 customization = ClipCustomization(thumbnailStyle = thumbStyle),
                 branding = ClipBranding(channelName = "Velvet Audio FM", logoBitmap = logo),
+                aspectRatio = AspectRatioOption.LANDSCAPE_16_9,
+            )
+            val bmp = com.metrolist.music.clip.export.ClipThumbnailGenerator.renderThumbnailBitmap(
+                input = input,
+                previewTimeMs = 5_000L,
+                typefaceCache = typefaceCache,
+            )
+            assertEquals(1280, bmp.width)
+            assertEquals(720, bmp.height)
+            bmp.recycle()
+        }
+
+        // Verify all ThumbnailModeLabel badges render without "Official"
+        ClipThumbnailModeLabel.entries.forEach { modeLabel ->
+            val badgeLyrics = modeLabel.resolveBadgeText(hasLyrics = true)
+            val badgeViz = modeLabel.resolveBadgeText(hasLyrics = false)
+            assertTrue(!badgeLyrics.contains("Official", ignoreCase = true))
+            assertTrue(!badgeViz.contains("Official", ignoreCase = true))
+            assertTrue(badgeLyrics.isNotBlank() && badgeViz.isNotBlank())
+
+            val input = ClipRenderInput(
+                songId = "thumb_badge_${modeLabel.name}",
+                title = "Neon Horizon",
+                artist = "Velvet Pulse",
+                albumTitle = "Midnight Deluxe",
+                coverArt = cover,
+                blurredCoverArt = cover,
+                lyrics = lyrics,
+                clipStartMs = 0L,
+                clipEndMs = 30_000L,
+                songDurationMs = 195_000L,
+                theme = ClipThemes.all.last(),
+                customization = ClipCustomization(
+                    thumbnailStyle = ClipThumbnailStyle.WAVEFORM_STAGE_BANNER,
+                    thumbnailModeLabel = modeLabel,
+                ),
+                branding = ClipBranding(channelName = "Nightwave FM", logoBitmap = logo),
                 aspectRatio = AspectRatioOption.LANDSCAPE_16_9,
             )
             val bmp = com.metrolist.music.clip.export.ClipThumbnailGenerator.renderThumbnailBitmap(

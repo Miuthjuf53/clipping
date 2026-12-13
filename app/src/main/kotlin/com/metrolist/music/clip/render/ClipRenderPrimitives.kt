@@ -55,6 +55,14 @@ internal enum class ClipLyricPresentation {
     VERTICAL_RECEIPT_ITEMS,
     POETIC_DRIFT_STANZA,
     FLOATING_TAPE_INLAY,
+    CHAR_CASCADE_REVEAL,
+    ORBITAL_ARC_STANZA,
+    KINETIC_STACKED_POSTER,
+    CHROMATIC_ECHO_TRAIL,
+    SPOTLIGHT_TICKER_MARQUEE,
+    NEON_MARQUEE_SIGN,
+    TYPEWRITER_INK_STAMP,
+    SPLIT_DUOTONE_SLICE,
 }
 
 internal enum class ClipTrackInfoStyle {
@@ -130,6 +138,92 @@ internal data class ClipContentRegion(
 
 internal object ClipRenderPrimitives {
 
+    /**
+     * Thread-scoped pre-scaled bitmap & shader cache used during offline video export so
+     * 1080p 60fps rendering avoids scaling large cover/blurred bitmaps 1,800+ times.
+     */
+    internal class ExportRenderCache {
+        private var cachedBgKey: Long = 0L
+        private var cachedBgBitmap: Bitmap? = null
+        private val coverScaledCache = LinkedHashMap<String, Bitmap>(6, 0.75f, true)
+
+        fun getOrCreateBlurBg(
+            src: Bitmap,
+            w: Int,
+            h: Int,
+            scrimAlpha: Int,
+        ): Bitmap? {
+            if (w <= 0 || h <= 0 || src.isRecycled) return null
+            val key = (System.identityHashCode(src).toLong() shl 32) xor
+                ((w.toLong() and 0xFFFF) shl 16) xor (h.toLong() and 0xFFFF) xor scrimAlpha.toLong()
+            val existing = cachedBgBitmap
+            if (existing != null && !existing.isRecycled && cachedBgKey == key) {
+                return existing
+            }
+            existing?.takeIf { !it.isRecycled }?.recycle()
+            val baked = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val c = Canvas(baked)
+            drawBitmapCenterCropRaw(c, src, RectF(0f, 0f, w.toFloat(), h.toFloat()), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+            c.drawColor(Color.argb(scrimAlpha, 10, 12, 18))
+            cachedBgKey = key
+            cachedBgBitmap = baked
+            return baked
+        }
+
+        fun getOrCreateScaledCover(src: Bitmap, dstW: Int, dstH: Int): Bitmap? {
+            if (dstW <= 0 || dstH <= 0 || src.isRecycled) return null
+            // If source is already close to target dimensions, avoid redundant copy
+            if (src.width in dstW..(dstW * 2) && src.height in dstH..(dstH * 2)) return src
+            val key = "${System.identityHashCode(src)}_${dstW}x$dstH"
+            val existing = coverScaledCache[key]
+            if (existing != null && !existing.isRecycled) return existing
+
+            val scaled = Bitmap.createBitmap(dstW, dstH, Bitmap.Config.ARGB_8888)
+            drawBitmapCenterCropRaw(
+                Canvas(scaled),
+                src,
+                RectF(0f, 0f, dstW.toFloat(), dstH.toFloat()),
+                Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG),
+            )
+            if (coverScaledCache.size >= 4) {
+                val eldestKey = coverScaledCache.entries.firstOrNull()?.key
+                if (eldestKey != null) {
+                    coverScaledCache.remove(eldestKey)?.takeIf { !it.isRecycled }?.recycle()
+                }
+            }
+            coverScaledCache[key] = scaled
+            return scaled
+        }
+
+        private val gradientPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+
+        fun gradientPaint(): Paint = gradientPaint
+        fun bgPaint(): Paint = bgPaint
+
+        fun clear() {
+            cachedBgBitmap?.takeIf { !it.isRecycled }?.recycle()
+            cachedBgBitmap = null
+            cachedBgKey = 0L
+            coverScaledCache.values.forEach { if (!it.isRecycled) it.recycle() }
+            coverScaledCache.clear()
+        }
+    }
+
+    private val activeExportCache = ThreadLocal<ExportRenderCache?>()
+    private val coverFilterCache = java.util.EnumMap<ClipCoverFilter, ColorMatrixColorFilter>(ClipCoverFilter::class.java)
+
+    fun beginExportFrameCache(): ExportRenderCache {
+        val cache = ExportRenderCache()
+        activeExportCache.set(cache)
+        return cache
+    }
+
+    fun endExportFrameCache(cache: ExportRenderCache?) {
+        activeExportCache.remove()
+        cache?.clear()
+    }
+
     fun drawBackgroundBase(
         canvas: Canvas,
         w: Float,
@@ -150,25 +244,23 @@ internal object ClipRenderPrimitives {
                 canvas.drawColor(input.effectiveBgPrimary)
             }
             ClipBackgroundStyle.GRADIENT_CUSTOM -> {
-                val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    shader = LinearGradient(
-                        0f, 0f, w, h,
-                        intArrayOf(input.effectiveBgPrimary, input.effectiveBgSecondary),
-                        null,
-                        Shader.TileMode.CLAMP,
-                    )
-                }
+                val paint = activeExportCache.get()?.gradientPaint() ?: Paint(Paint.ANTI_ALIAS_FLAG)
+                paint.shader = LinearGradient(
+                    0f, 0f, w, h,
+                    intArrayOf(input.effectiveBgPrimary, input.effectiveBgSecondary),
+                    null,
+                    Shader.TileMode.CLAMP,
+                )
                 canvas.drawRect(0f, 0f, w, h, paint)
             }
             ClipBackgroundStyle.THEME_DEFAULT -> {
-                val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    shader = LinearGradient(
-                        0f, 0f, 0f, h,
-                        input.effectiveBgPrimary,
-                        input.effectiveBgSecondary,
-                        Shader.TileMode.CLAMP,
-                    )
-                }
+                val paint = activeExportCache.get()?.gradientPaint() ?: Paint(Paint.ANTI_ALIAS_FLAG)
+                paint.shader = LinearGradient(
+                    0f, 0f, 0f, h,
+                    input.effectiveBgPrimary,
+                    input.effectiveBgSecondary,
+                    Shader.TileMode.CLAMP,
+                )
                 canvas.drawRect(0f, 0f, w, h, paint)
             }
         }
@@ -183,8 +275,17 @@ internal object ClipRenderPrimitives {
         scrimAlpha: Int = 148,
     ) {
         if (bitmap != null && !bitmap.isRecycled) {
-            drawBitmapCenterCrop(canvas, bitmap, RectF(0f, 0f, w, h), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
-            canvas.drawColor(Color.argb(scrimAlpha, 10, 10, 18))
+            val exportCache = activeExportCache.get()
+            if (exportCache != null) {
+                val cached = exportCache.getOrCreateBlurBg(bitmap, w.toInt().coerceAtLeast(1), h.toInt().coerceAtLeast(1), scrimAlpha)
+                if (cached != null) {
+                    canvas.drawBitmap(cached, 0f, 0f, null)
+                    return
+                }
+            }
+            val paint = exportCache?.bgPaint() ?: Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+            drawBitmapCenterCropRaw(canvas, bitmap, RectF(0f, 0f, w, h), paint)
+            canvas.drawColor(Color.argb(scrimAlpha, 10, 12, 18))
         } else {
             canvas.drawColor(fallbackColor)
         }
@@ -230,7 +331,10 @@ internal object ClipRenderPrimitives {
         com.metrolist.music.clip.model.ClipFrameStyle.RECEIPT_THERMAL,
         com.metrolist.music.clip.model.ClipFrameStyle.ETCH_A_SKETCH,
         com.metrolist.music.clip.model.ClipFrameStyle.ORIGAMI_FOLDED,
-        com.metrolist.music.clip.model.ClipFrameStyle.LOVE_LETTER_WAX -> false
+        com.metrolist.music.clip.model.ClipFrameStyle.LOVE_LETTER_WAX,
+        com.metrolist.music.clip.model.ClipFrameStyle.SWISS_KINETIC_POSTER,
+        com.metrolist.music.clip.model.ClipFrameStyle.PARISIAN_CAFE_JOURNAL,
+        com.metrolist.music.clip.model.ClipFrameStyle.MONOCHROME_ZINE_PRESS -> false
 
         // Themes rendering lyrics inside an opaque dark bezel / chassis / studio deck
         com.metrolist.music.clip.model.ClipFrameStyle.CRT_CABINET,
@@ -253,13 +357,62 @@ internal object ClipRenderPrimitives {
         com.metrolist.music.clip.model.ClipFrameStyle.CAR_DASHBOARD_NIGHT,
         com.metrolist.music.clip.model.ClipFrameStyle.CYBER_HEX_SWARM,
         com.metrolist.music.clip.model.ClipFrameStyle.ANIME_MECHA_HUD,
-        com.metrolist.music.clip.model.ClipFrameStyle.MATRIX_MAINFRAME -> true
+        com.metrolist.music.clip.model.ClipFrameStyle.MATRIX_MAINFRAME,
+        com.metrolist.music.clip.model.ClipFrameStyle.ANALOG_DARKROOM_RED,
+        com.metrolist.music.clip.model.ClipFrameStyle.RAINY_SUBWAY_REFLECTION,
+        com.metrolist.music.clip.model.ClipFrameStyle.ABYSSAL_SONAR_RADAR,
+        com.metrolist.music.clip.model.ClipFrameStyle.MONOLITH_OBSIDIAN_GOLD,
+        com.metrolist.music.clip.model.ClipFrameStyle.BRUTAL_CONCRETE_TAPE,
+        com.metrolist.music.clip.model.ClipFrameStyle.NEURAL_SYNAPSE_WEB,
+        com.metrolist.music.clip.model.ClipFrameStyle.QUANTUM_WIREFRAME_VOID,
+        com.metrolist.music.clip.model.ClipFrameStyle.CHROMATIC_LIQUID_MERCURY,
+        com.metrolist.music.clip.model.ClipFrameStyle.HOLO_PRISM_SHATTER,
+        com.metrolist.music.clip.model.ClipFrameStyle.VELVET_MIDNIGHT_RAIN,
+        com.metrolist.music.clip.model.ClipFrameStyle.TOPOGRAPHIC_GOLD_CONTOUR,
+        com.metrolist.music.clip.model.ClipFrameStyle.ACID_RAVE_STROBE,
+        com.metrolist.music.clip.model.ClipFrameStyle.CASSETTE_WALKMAN_CHROME,
+        com.metrolist.music.clip.model.ClipFrameStyle.BROADCAST_TELETEXT_90S,
+        com.metrolist.music.clip.model.ClipFrameStyle.JUKEBOX_NEON_CHROME,
+        com.metrolist.music.clip.model.ClipFrameStyle.OBSIDIAN_VINYL_GALLERY,
+        com.metrolist.music.clip.model.ClipFrameStyle.MIDNIGHT_JAZZ_CLUB,
+        com.metrolist.music.clip.model.ClipFrameStyle.BROADWAY_MARQUEE_GOLD,
+        com.metrolist.music.clip.model.ClipFrameStyle.SILVER_GELATIN_CONTACT,
+        com.metrolist.music.clip.model.ClipFrameStyle.CRIMSON_VELVET_THEATER,
+        com.metrolist.music.clip.model.ClipFrameStyle.COPPER_STUDIO_MIXER,
+        com.metrolist.music.clip.model.ClipFrameStyle.PRISM_ORBITAL_RING,
+        com.metrolist.music.clip.model.ClipFrameStyle.CYBER_KATANA_SLASH,
+        com.metrolist.music.clip.model.ClipFrameStyle.LASER_CHAMBER_VIOLET,
+        com.metrolist.music.clip.model.ClipFrameStyle.COBALT_SIGNAL_TOWER,
+        com.metrolist.music.clip.model.ClipFrameStyle.HOLO_GRID_SCANNER,
+        com.metrolist.music.clip.model.ClipFrameStyle.AMBER_TAPE_REEL_70S,
+        com.metrolist.music.clip.model.ClipFrameStyle.CELESTIAL_ORRERY_BLUE,
+        com.metrolist.music.clip.model.ClipFrameStyle.CHROME_STADIUM_JUMBO,
+        com.metrolist.music.clip.model.ClipFrameStyle.STORM_LIGHTNING_MONO -> true
 
         // Borderless themes render directly over the chosen background
         else -> isBackgroundDark(input)
     }
 
     fun drawBitmapCenterCrop(
+        canvas: Canvas,
+        bitmap: Bitmap,
+        dst: RectF,
+        paint: Paint,
+    ) {
+        val exportCache = activeExportCache.get()
+        val sourceToDraw = if (exportCache != null) {
+            exportCache.getOrCreateScaledCover(
+                bitmap,
+                dst.width().toInt().coerceAtLeast(1),
+                dst.height().toInt().coerceAtLeast(1),
+            ) ?: bitmap
+        } else {
+            bitmap
+        }
+        drawBitmapCenterCropRaw(canvas, sourceToDraw, dst, paint)
+    }
+
+    private fun drawBitmapCenterCropRaw(
         canvas: Canvas,
         bitmap: Bitmap,
         dst: RectF,
@@ -283,6 +436,14 @@ internal object ClipRenderPrimitives {
     }
 
     fun createCoverFilter(filter: ClipCoverFilter): ColorMatrixColorFilter? {
+        if (filter == ClipCoverFilter.NONE) return null
+        coverFilterCache[filter]?.let { return it }
+        val built = buildCoverFilter(filter) ?: return null
+        coverFilterCache[filter] = built
+        return built
+    }
+
+    private fun buildCoverFilter(filter: ClipCoverFilter): ColorMatrixColorFilter? {
         return when (filter) {
             ClipCoverFilter.NONE -> null
             ClipCoverFilter.MONOCHROME_GREEN -> {

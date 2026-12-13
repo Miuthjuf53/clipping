@@ -79,6 +79,11 @@ class ClipAudioReactiveTest {
             assertTrue(!s.energy.isNaN() && s.energy in 0f..1f)
             assertTrue(!s.beatPulse.isNaN() && s.beatPulse in 0f..1f)
             assertTrue(!s.onsetFlux.isNaN() && s.onsetFlux in 0f..1f)
+            assertTrue(!s.subBass.isNaN() && s.subBass in 0f..1f)
+            assertTrue(!s.presence.isNaN() && s.presence in 0f..1f)
+            assertTrue(!s.brightness.isNaN() && s.brightness in 0f..1f)
+            assertTrue(!s.sectionEnergy.isNaN() && s.sectionEnergy in 0f..1f)
+            assertTrue(!s.dropIntensity.isNaN() && s.dropIntensity in 0f..1f)
             assertEquals(8, s.bands.size)
             s.bands.forEach { b -> assertTrue(!b.isNaN() && b in 0f..1f) }
         }
@@ -114,8 +119,8 @@ class ClipAudioReactiveTest {
     }
 
     @Test
-    fun `all 82 themes map to distinct aesthetic audio profiles and pixel themes quantize cleanly`() {
-        assertEquals(82, ClipFrameStyle.entries.size)
+    fun `all 130 themes map to distinct aesthetic audio profiles and pixel themes quantize cleanly`() {
+        assertEquals(130, ClipFrameStyle.entries.size)
         val modesSeen = mutableSetOf<AudioReactivityMode>()
         ClipFrameStyle.entries.forEach { style ->
             val profile = ClipThemeAudioProfileRegistry.profileFor(style)
@@ -194,7 +199,7 @@ class ClipAudioReactiveTest {
     }
 
     @Test
-    fun `all 82 themes render with audio timeline across quiet and beat peaks in lyric and instrumental modes`() {
+    fun `all 130 themes render with audio timeline across quiet and beat peaks in lyric and instrumental modes`() {
         val appContext = ApplicationProvider.getApplicationContext<Application>()
         val typefaceCache = ClipTypefaceCache(appContext)
         val timeline = syntheticTimeline()
@@ -305,13 +310,13 @@ class ClipAudioReactiveTest {
         cover.recycle()
 
         assertEquals(
-            "Expected all 82 themes in lyric mode to change canvas output with audio reactivity",
-            82,
+            "Expected all 130 themes in lyric mode to change canvas output with audio reactivity",
+            130,
             themesWithReactiveLyricDrawDelta,
         )
         assertEquals(
-            "Expected all 82 themes in instrumental mode to change canvas output with audio reactivity",
-            82,
+            "Expected all 130 themes in instrumental mode to change canvas output with audio reactivity",
+            130,
             themesWithReactiveInstrumentalDrawDelta,
         )
     }

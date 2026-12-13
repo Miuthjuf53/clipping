@@ -110,6 +110,58 @@ internal object ClipThemeBackdropRenderer {
             ClipFrameStyle.OPAL_AURORA_PEARL -> ClipLuminousRenderers.drawOpalAuroraPearl(canvas, w, h, scale, input, timeMs, typeface)
             ClipFrameStyle.SOLAR_HALO_CORONA -> ClipLuminousRenderers.drawSolarHaloCorona(canvas, w, h, scale, input, timeMs, typeface)
             ClipFrameStyle.AMBER_LASER_GRID -> ClipLuminousRenderers.drawAmberLaserGrid(canvas, w, h, scale, input, timeMs, typeface)
+
+            ClipFrameStyle.ANALOG_DARKROOM_RED -> ClipAtmosphericArtRenderers.drawAnalogDarkroomRed(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.RAINY_SUBWAY_REFLECTION -> ClipAtmosphericArtRenderers.drawRainySubwayReflection(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.DESERT_MIRAGE_HEAT -> ClipAtmosphericArtRenderers.drawDesertMirageHeat(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.ABYSSAL_SONAR_RADAR -> ClipAtmosphericArtRenderers.drawAbyssalSonarRadar(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.MONOLITH_OBSIDIAN_GOLD -> ClipAtmosphericArtRenderers.drawMonolithObsidianGold(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.BAUHAUS_KINETIC_PRIMARY -> ClipAtmosphericArtRenderers.drawBauhausKineticPrimary(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.ALABASTER_GALLERY_PLINTH -> ClipAtmosphericArtRenderers.drawAlabasterGalleryPlinth(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.BRUTAL_CONCRETE_TAPE -> ClipAtmosphericArtRenderers.drawBrutalConcreteTape(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.PASTEL_CLOUDS_DAYDREAM -> ClipAtmosphericArtRenderers.drawPastelCloudsDaydream(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.VELVET_MIDNIGHT_RAIN -> ClipAtmosphericArtRenderers.drawVelvetMidnightRain(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.FIREFLY_MEADOW_DUSK -> ClipAtmosphericArtRenderers.drawFireflyMeadowDusk(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.FROSTED_WINTER_GLASS -> ClipAtmosphericArtRenderers.drawFrostedWinterGlass(canvas, w, h, scale, input, timeMs, typeface)
+
+            ClipFrameStyle.NEURAL_SYNAPSE_WEB -> ClipSignatureFutureRenderers.drawNeuralSynapseWeb(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.QUANTUM_WIREFRAME_VOID -> ClipSignatureFutureRenderers.drawQuantumWireframeVoid(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.CHROMATIC_LIQUID_MERCURY -> ClipSignatureFutureRenderers.drawChromaticLiquidMercury(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.HOLO_PRISM_SHATTER -> ClipSignatureFutureRenderers.drawHoloPrismShatter(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.TOPOGRAPHIC_GOLD_CONTOUR -> ClipSignatureFutureRenderers.drawTopographicGoldContour(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.KINETIC_OP_ART_WAVE -> ClipSignatureFutureRenderers.drawKineticOpArtWave(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.STAINED_OIL_IMPRESSION -> ClipSignatureFutureRenderers.drawStainedOilImpression(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.PAPER_COLLAGE_CUTOUT -> ClipSignatureFutureRenderers.drawPaperCollageCutout(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.ACID_RAVE_STROBE -> ClipSignatureFutureRenderers.drawAcidRaveStrobe(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.CASSETTE_WALKMAN_CHROME -> ClipSignatureFutureRenderers.drawCassetteWalkmanChrome(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.BROADCAST_TELETEXT_90S -> ClipSignatureFutureRenderers.drawBroadcastTeletext90s(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.JUKEBOX_NEON_CHROME -> ClipSignatureFutureRenderers.drawJukeboxNeonChrome(canvas, w, h, scale, input, timeMs, typeface)
+
+            ClipFrameStyle.OBSIDIAN_VINYL_GALLERY -> ClipEditorialCinemaRenderers.drawObsidianVinylGallery(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.SWISS_KINETIC_POSTER -> ClipEditorialCinemaRenderers.drawSwissKineticPoster(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.PARISIAN_CAFE_JOURNAL -> ClipEditorialCinemaRenderers.drawParisianCafeJournal(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.MIDNIGHT_JAZZ_CLUB -> ClipEditorialCinemaRenderers.drawMidnightJazzClub(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.SCANDI_FROST_STUDIO -> ClipEditorialCinemaRenderers.drawScandiFrostStudio(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.MONOCHROME_ZINE_PRESS -> ClipEditorialCinemaRenderers.drawMonochromeZinePress(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.TERRACOTTA_SUN_VILLA -> ClipEditorialCinemaRenderers.drawTerracottaSunVilla(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.BROADWAY_MARQUEE_GOLD -> ClipEditorialCinemaRenderers.drawBroadwayMarqueeGold(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.INDIGO_INK_SCROLL -> ClipEditorialCinemaRenderers.drawIndigoInkScroll(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.SILVER_GELATIN_CONTACT -> ClipEditorialCinemaRenderers.drawSilverGelatinContact(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.CRIMSON_VELVET_THEATER -> ClipEditorialCinemaRenderers.drawCrimsonVelvetTheater(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.COPPER_STUDIO_MIXER -> ClipEditorialCinemaRenderers.drawCopperStudioMixer(canvas, w, h, scale, input, timeMs, typeface)
+
+            ClipFrameStyle.PRISM_ORBITAL_RING -> ClipFutureKineticRenderers.drawPrismOrbitalRing(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.CYBER_KATANA_SLASH -> ClipFutureKineticRenderers.drawCyberKatanaSlash(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.LASER_CHAMBER_VIOLET -> ClipFutureKineticRenderers.drawLaserChamberViolet(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.COBALT_SIGNAL_TOWER -> ClipFutureKineticRenderers.drawCobaltSignalTower(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.HOLO_GRID_SCANNER -> ClipFutureKineticRenderers.drawHoloGridScanner(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.AMBER_TAPE_REEL_70S -> ClipFutureKineticRenderers.drawAmberTapeReel70s(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.EMERALD_GLASS_ATRIUM -> ClipFutureKineticRenderers.drawEmeraldGlassAtrium(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.HYPER_POP_CAPSULE -> ClipFutureKineticRenderers.drawHyperPopCapsule(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.CELESTIAL_ORRERY_BLUE -> ClipFutureKineticRenderers.drawCelestialOrreryBlue(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.VAPOR_PALM_RESORT -> ClipFutureKineticRenderers.drawVaporPalmResort(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.CHROME_STADIUM_JUMBO -> ClipFutureKineticRenderers.drawChromeStadiumJumbo(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.STORM_LIGHTNING_MONO -> ClipFutureKineticRenderers.drawStormLightningMono(canvas, w, h, scale, input, timeMs, typeface)
         }
 
         drawThemeNativeAudioAtmosphere(
@@ -144,9 +196,9 @@ internal object ClipThemeBackdropRenderer {
 
         when (reactive.mode) {
             com.metrolist.music.clip.model.AudioReactivityMode.LUMINOUS_PULSE -> {
-                // Cohesive ambient stage wash behind the active lyric area that blooms on bass/beats
-                val radius = maxOf(w, h) * (0.42f + 0.14f * reactive.accentPulse)
-                val alphaCenter = (14 + (36 * reactive.accentPulse).toInt()).coerceIn(10, 62)
+                // Cohesive ambient stage wash behind the active lyric area that blooms on bass/beats + drops
+                val radius = maxOf(w, h) * (0.42f + 0.14f * reactive.accentPulse + 0.10f * reactive.dropIntensity)
+                val alphaCenter = (14 + (34 * reactive.accentPulse).toInt() + (20 * reactive.dropIntensity).toInt()).coerceIn(10, 74)
                 val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                     shader = android.graphics.RadialGradient(
                         cx,
@@ -154,7 +206,7 @@ internal object ClipThemeBackdropRenderer {
                         radius,
                         intArrayOf(
                             (accent and 0x00FFFFFF) or (alphaCenter shl 24),
-                            (highlight and 0x00FFFFFF) or ((alphaCenter / 3) shl 24),
+                            (highlight and 0x00FFFFFF) or (((alphaCenter * (0.30f + 0.25f * reactive.brightness)).toInt()).coerceIn(6, 38) shl 24),
                             0x00000000,
                         ),
                         floatArrayOf(0f, 0.55f, 1f),
@@ -164,10 +216,10 @@ internal object ClipThemeBackdropRenderer {
                 canvas.drawCircle(cx, cy, radius, p)
             }
             com.metrolist.music.clip.model.AudioReactivityMode.WARM_BREATHE -> {
-                // Soft vocal warmth aura that gently swells with sustained mids
+                // Soft vocal warmth aura that gently swells with sustained mids & presence
                 if (stageIsDark) {
-                    val radius = maxOf(w, h) * (0.46f + 0.10f * reactive.mid)
-                    val alphaCenter = (12 + (26 * reactive.accentPulse).toInt()).coerceIn(8, 46)
+                    val radius = maxOf(w, h) * (0.46f + 0.10f * reactive.mid + 0.06f * reactive.presence)
+                    val alphaCenter = (12 + (26 * reactive.accentPulse).toInt() + (10 * reactive.sectionEnergy).toInt()).coerceIn(8, 52)
                     val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                         shader = android.graphics.RadialGradient(
                             cx,

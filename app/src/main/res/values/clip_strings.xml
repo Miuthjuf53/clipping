@@ -69,4 +69,6 @@
     <string name="clip_audio_reactivity_label">Audio reactivity</string>
     <string name="clip_audio_reactivity_hint">Syncs lighting, visuals, and motion with track rhythm and beats</string>
     <string name="clip_audio_sync_active">Audio-reactive beat &amp; spectrum sync</string>
+    <string name="clip_thumbnail_badge_mode_label">Thumbnail badge</string>
+    <string name="clip_brand_persisted_hint">Saved automatically across songs and app restarts</string>
 </resources>

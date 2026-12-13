@@ -3,7 +3,6 @@ package com.metrolist.music.clip.viewmodel
 import android.app.Application
 import android.content.Intent
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.net.Uri
@@ -26,6 +25,7 @@ import com.metrolist.music.clip.model.AspectRatioOption
 import com.metrolist.music.clip.model.AudioReactivityLevel
 import com.metrolist.music.clip.model.ClipAudioTimeline
 import com.metrolist.music.clip.model.ClipBackgroundStyle
+import com.metrolist.music.clip.model.ClipBrandPersistence
 import com.metrolist.music.clip.model.ClipBranding
 import com.metrolist.music.clip.model.ClipCustomization
 import com.metrolist.music.clip.model.ClipFontOption
@@ -33,6 +33,7 @@ import com.metrolist.music.clip.model.ClipLayoutStyle
 import com.metrolist.music.clip.model.ClipLyricLine
 import com.metrolist.music.clip.model.ClipLyricsProcessor
 import com.metrolist.music.clip.model.ClipRenderInput
+import com.metrolist.music.clip.model.ClipThumbnailModeLabel
 import com.metrolist.music.clip.model.ClipThumbnailStyle
 import com.metrolist.music.clip.model.ExportState
 import com.metrolist.music.clip.model.LyricAnimationStyle
@@ -205,8 +206,38 @@ class ClipViewModel @Inject constructor(
     private var previewTickerJob: Job? = null
     private var exportJob: Job? = null
     private var thumbnailJob: Job? = null
+    private var brandMetaSaveJob: Job? = null
+    private var brandLogoSaveJob: Job? = null
     private var wasPlayingBeforeScrub: Boolean = false
     private var lastSeekTriggeredAtMs: Long = 0L
+
+    @Volatile private var userEditedChannelName: Boolean = false
+    @Volatile private var userEditedHandle: Boolean = false
+    @Volatile private var userEditedPlatform: Boolean = false
+    @Volatile private var userEditedLogo: Boolean = false
+
+    init {
+        hydrateSavedBranding()
+    }
+
+    private fun hydrateSavedBranding() {
+        val appContext = getApplication<Application>()
+        viewModelScope.launch {
+            val saved = ClipBrandPersistence.loadBranding(appContext)
+            _uiState.update { state ->
+                val cur = state.branding
+                state.copy(
+                    branding = cur.copy(
+                        channelName = if (userEditedChannelName) cur.channelName else saved.channelName,
+                        handle = if (userEditedHandle) cur.handle else saved.handle,
+                        platform = if (userEditedPlatform) cur.platform else saved.platform,
+                        logoBitmap = if (userEditedLogo) cur.logoBitmap else saved.logoBitmap,
+                        logoUriString = if (userEditedLogo) cur.logoUriString else saved.logoUriString,
+                    ),
+                )
+            }
+        }
+    }
 
     fun bindSong(
         metadata: MediaMetadata?,
@@ -218,7 +249,9 @@ class ClipViewModel @Inject constructor(
         if (metadata == null) {
             if (boundSongId != null) {
                 boundSongId = null
-                _uiState.value = ClipStudioUiState()
+                _uiState.update { prev ->
+                    ClipStudioUiState(branding = prev.branding)
+                }
             }
             return
         }
@@ -655,6 +688,7 @@ class ClipViewModel @Inject constructor(
     fun setCustomLayout(layout: ClipLayoutStyle?) = updateCustomization { it.copy(customLayout = layout) }
     fun setWordByWordOverride(enabled: Boolean?) = updateCustomization { it.copy(wordByWordOverride = enabled) }
     fun setThumbnailStyle(style: ClipThumbnailStyle) = updateCustomization { it.copy(thumbnailStyle = style) }
+    fun setThumbnailModeLabel(mode: ClipThumbnailModeLabel) = updateCustomization { it.copy(thumbnailModeLabel = mode) }
     fun setAudioReactivity(level: AudioReactivityLevel) = updateCustomization { it.copy(audioReactivity = level) }
 
     fun updateTrackTitle(newTitle: String) {
@@ -679,12 +713,15 @@ class ClipViewModel @Inject constructor(
     }
 
     fun setChannelName(channelName: String) {
+        userEditedChannelName = true
+        val sanitized = channelName.take(48)
         _uiState.update {
             it.copy(
-                branding = it.branding.copy(channelName = channelName.take(48)),
+                branding = it.branding.copy(channelName = sanitized),
                 thumbnailState = ThumbnailState.Idle,
             )
         }
+        scheduleBrandMetadataPersist(debounced = true)
     }
 
     fun setCustomYouTubeVideoTitle(videoTitle: String) {
@@ -704,11 +741,41 @@ class ClipViewModel @Inject constructor(
     }
 
     fun setBrandHandle(handle: String) {
-        _uiState.update { it.copy(branding = it.branding.copy(handle = handle.take(36)), thumbnailState = ThumbnailState.Idle) }
+        userEditedHandle = true
+        val sanitized = handle.take(36)
+        _uiState.update {
+            it.copy(
+                branding = it.branding.copy(handle = sanitized),
+                thumbnailState = ThumbnailState.Idle,
+            )
+        }
+        scheduleBrandMetadataPersist(debounced = true)
     }
 
     fun setBrandPlatform(platform: SocialPlatform) {
-        _uiState.update { it.copy(branding = it.branding.copy(platform = platform), thumbnailState = ThumbnailState.Idle) }
+        userEditedPlatform = true
+        _uiState.update {
+            it.copy(
+                branding = it.branding.copy(platform = platform),
+                thumbnailState = ThumbnailState.Idle,
+            )
+        }
+        scheduleBrandMetadataPersist(debounced = false)
+    }
+
+    private fun scheduleBrandMetadataPersist(debounced: Boolean) {
+        val appContext = getApplication<Application>()
+        brandMetaSaveJob?.cancel()
+        brandMetaSaveJob = viewModelScope.launch {
+            if (debounced) delay(160L)
+            val latest = _uiState.value.branding
+            ClipBrandPersistence.saveBrandMetadata(
+                context = appContext,
+                channelName = latest.channelName,
+                handle = latest.handle,
+                platform = latest.platform,
+            )
+        }
     }
 
     fun setBrandLogoUri(uri: Uri?) {
@@ -716,29 +783,17 @@ class ClipViewModel @Inject constructor(
             clearBrandLogo()
             return
         }
+        userEditedLogo = true
         val appContext = getApplication<Application>()
-        viewModelScope.launch(Dispatchers.IO) {
-            val decoded = runCatching {
-                appContext.contentResolver.openInputStream(uri)?.use { stream ->
-                    val opts = BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888 }
-                    BitmapFactory.decodeStream(stream, null, opts)
-                }
-            }.getOrNull() ?: return@launch
-
-            val maxDim = 420
-            val scaled = if (decoded.width > maxDim || decoded.height > maxDim) {
-                val factor = maxDim.toFloat() / max(decoded.width, decoded.height).toFloat()
-                val w = max(1, (decoded.width * factor).toInt())
-                val h = max(1, (decoded.height * factor).toInt())
-                decoded.scale(w, h)
-            } else {
-                decoded
-            }
+        brandLogoSaveJob?.cancel()
+        brandLogoSaveJob = viewModelScope.launch {
+            val saved = ClipBrandPersistence.saveLogoFromUri(appContext, uri) ?: return@launch
+            val (scaled, internalPath) = saved
             _uiState.update {
                 it.copy(
                     branding = it.branding.copy(
                         logoBitmap = scaled,
-                        logoUriString = uri.toString(),
+                        logoUriString = internalPath,
                     ),
                     thumbnailState = ThumbnailState.Idle,
                 )
@@ -747,6 +802,9 @@ class ClipViewModel @Inject constructor(
     }
 
     fun clearBrandLogo() {
+        userEditedLogo = true
+        val appContext = getApplication<Application>()
+        brandLogoSaveJob?.cancel()
         _uiState.update {
             it.copy(
                 branding = it.branding.copy(
@@ -755,6 +813,9 @@ class ClipViewModel @Inject constructor(
                 ),
                 thumbnailState = ThumbnailState.Idle,
             )
+        }
+        brandLogoSaveJob = viewModelScope.launch {
+            ClipBrandPersistence.clearLogo(appContext)
         }
     }
 

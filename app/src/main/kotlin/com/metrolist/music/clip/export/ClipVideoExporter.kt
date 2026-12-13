@@ -24,6 +24,8 @@ import com.metrolist.music.clip.render.ClipFrameRenderer
 import com.metrolist.music.clip.render.ClipTypefaceCache
 import com.metrolist.music.db.MusicDatabase
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -91,68 +93,146 @@ object ClipVideoExporter {
                 input
             }
 
-            onProgress(0.10f, "Rendering lyric frames…")
+            onProgress(0.10f, "Rendering video frames…")
             currentCoroutineContext().ensureActive()
 
-            val (width, height) = renderInput.aspectRatio.dimensions(quality)
-            val fps = fpsOption.fps
-            val durationMs = (renderInput.clipEndMs - renderInput.clipStartMs).coerceAtLeast(1_000L)
-            val totalFrames = max(1, ((durationMs * fps) / 1000L).toInt())
+            // Overlap AAC audio transcode concurrently with GPU/CPU video rendering
+            val audioJob = coroutineScope {
+                val asyncAudio = async(Dispatchers.Default) {
+                    transcodeTrimmedAudioToAac(
+                        sourceAudioFile = sourceAudioFile,
+                        outputM4aFile = tempAudio,
+                        clipStartMs = input.clipStartMs,
+                        clipEndMs = input.clipEndMs,
+                    )
+                }
 
-            val typefaceCache = ClipTypefaceCache(context)
-            val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(bitmap)
-            var encoder: EglBitmapVideoEncoder? = null
+                val (width, height) = renderInput.aspectRatio.dimensions(quality)
+                val fps = fpsOption.fps
+                val durationMs = (renderInput.clipEndMs - renderInput.clipStartMs).coerceAtLeast(1_000L)
+                val totalFrames = max(1, ((durationMs * fps) / 1000L).toInt())
 
-            try {
+                val typefaceCache = ClipTypefaceCache(context)
+                val slotA = FrameSlot(Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888))
+                val slotB = FrameSlot(Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888))
+                val freeQueue = java.util.concurrent.ArrayBlockingQueue<FrameSlot>(2).apply {
+                    add(slotA)
+                    add(slotB)
+                }
+                val readyQueue = java.util.concurrent.ArrayBlockingQueue<EncodedFrameTask>(2)
+                val aborted = java.util.concurrent.atomic.AtomicBoolean(false)
+                val consumerError = java.util.concurrent.atomic.AtomicReference<Throwable?>(null)
+                val encodedCount = java.util.concurrent.atomic.AtomicInteger(0)
+
                 val targetBitrate = if (renderInput.aspectRatio.isYouTubeFormat) {
                     (quality.bitrateBps * 5) / 4
                 } else {
                     quality.bitrateBps
                 }
-                encoder = EglBitmapVideoEncoder(
-                    width = width,
-                    height = height,
-                    fps = fps,
-                    bitrateBps = targetBitrate,
-                    outputFile = tempVideo,
-                )
 
-                val progressStride = if (totalFrames > 1_500) 8 else 4
-                for (frameIndex in 0 until totalFrames) {
-                    currentCoroutineContext().ensureActive()
-                    val frameTimeMs = renderInput.clipStartMs + (frameIndex * 1000L) / fps
-                    bitmap.eraseColor(Color.BLACK)
-                    ClipFrameRenderer.drawFrame(
-                        canvas = canvas,
-                        width = width,
-                        height = height,
-                        input = renderInput,
-                        timeMs = frameTimeMs,
-                        typefaceCache = typefaceCache,
-                    )
-                    val ptsNs = (frameIndex * 1_000_000_000L) / fps
-                    encoder.encodeFrame(bitmap, ptsNs)
-
-                    if (frameIndex % progressStride == 0 || frameIndex == totalFrames - 1) {
-                        val videoFrac = (frameIndex + 1).toFloat() / totalFrames.toFloat()
-                        onProgress(0.10f + 0.62f * videoFrac, "Rendering video frames (${(videoFrac * 100).toInt()}%)…")
+                val encoderThread = Thread({
+                    var encoder: EglBitmapVideoEncoder? = null
+                    try {
+                        encoder = EglBitmapVideoEncoder(
+                            width = width,
+                            height = height,
+                            fps = fps,
+                            bitrateBps = targetBitrate,
+                            outputFile = tempVideo,
+                        )
+                        while (!aborted.get()) {
+                            val task = readyQueue.poll(40, java.util.concurrent.TimeUnit.MILLISECONDS) ?: continue
+                            val slot = task.slot ?: break // Poison pill -> clean EOS
+                            encoder.encodeFrame(slot.bitmap, task.ptsNs)
+                            encodedCount.incrementAndGet()
+                            while (!aborted.get()) {
+                                if (freeQueue.offer(slot, 40, java.util.concurrent.TimeUnit.MILLISECONDS)) break
+                            }
+                        }
+                        if (!aborted.get()) {
+                            encoder.finish()
+                        }
+                    } catch (t: Throwable) {
+                        consumerError.compareAndSet(null, t)
+                        aborted.set(true)
+                    } finally {
+                        runCatching { encoder?.release() }
                     }
-                }
-                encoder.finish()
-            } finally {
-                encoder?.release()
-                if (!bitmap.isRecycled) bitmap.recycle()
-            }
+                }, "clip-egl-encode")
 
-            currentCoroutineContext().ensureActive()
-            onProgress(0.74f, "Encoding audio segment…")
-            transcodeTrimmedAudioToAac(
-                sourceAudioFile = sourceAudioFile,
-                outputM4aFile = tempAudio,
-                clipStartMs = input.clipStartMs,
-                clipEndMs = input.clipEndMs,
-            )
+                val backgroundAlwaysOpaque =
+                    renderInput.customization.backgroundStyle == com.metrolist.music.clip.model.ClipBackgroundStyle.ALBUM_BLUR ||
+                        (Color.alpha(renderInput.effectiveBgPrimary) == 255 && Color.alpha(renderInput.effectiveBgSecondary) == 255)
+
+                encoderThread.start()
+                val renderCache = com.metrolist.music.clip.render.ClipRenderPrimitives.beginExportFrameCache()
+                try {
+                    val progressStride = if (totalFrames > 1_200) 10 else 4
+                    for (frameIndex in 0 until totalFrames) {
+                        currentCoroutineContext().ensureActive()
+                        consumerError.get()?.let { throw it }
+
+                        var freeSlot: FrameSlot? = null
+                        while (freeSlot == null) {
+                            currentCoroutineContext().ensureActive()
+                            consumerError.get()?.let { throw it }
+                            freeSlot = freeQueue.poll(40, java.util.concurrent.TimeUnit.MILLISECONDS)
+                        }
+
+                        val frameTimeMs = renderInput.clipStartMs + (frameIndex * 1000L) / fps
+                        if (!backgroundAlwaysOpaque) {
+                            freeSlot.bitmap.eraseColor(Color.BLACK)
+                        }
+                        ClipFrameRenderer.drawFrame(
+                            canvas = freeSlot.canvas,
+                            width = width,
+                            height = height,
+                            input = renderInput,
+                            timeMs = frameTimeMs,
+                            typefaceCache = typefaceCache,
+                        )
+                        val ptsNs = (frameIndex * 1_000_000_000L) / fps
+                        val task = EncodedFrameTask(slot = freeSlot, ptsNs = ptsNs)
+                        while (true) {
+                            currentCoroutineContext().ensureActive()
+                            consumerError.get()?.let { throw it }
+                            if (readyQueue.offer(task, 40, java.util.concurrent.TimeUnit.MILLISECONDS)) break
+                        }
+
+                        if (frameIndex % progressStride == 0 || frameIndex == totalFrames - 1) {
+                            val encFrames = max(encodedCount.get(), frameIndex)
+                            val videoFrac = ((encFrames + 1).toFloat() / totalFrames.toFloat()).coerceIn(0f, 1f)
+                            onProgress(0.10f + 0.72f * videoFrac, "Rendering video frames (${(videoFrac * 100).toInt()}%)…")
+                        }
+                    }
+
+                    // Signal clean EOS and wait for encoder thread completion
+                    val eosTask = EncodedFrameTask(slot = null, ptsNs = -1L)
+                    while (true) {
+                        currentCoroutineContext().ensureActive()
+                        consumerError.get()?.let { throw it }
+                        if (readyQueue.offer(eosTask, 40, java.util.concurrent.TimeUnit.MILLISECONDS)) break
+                    }
+                    encoderThread.join()
+                    consumerError.get()?.let { throw it }
+                } catch (t: Throwable) {
+                    aborted.set(true)
+                    readyQueue.clear()
+                    readyQueue.offer(EncodedFrameTask(slot = null, ptsNs = -1L))
+                    runCatching { encoderThread.join(2_000L) }
+                    throw t
+                } finally {
+                    com.metrolist.music.clip.render.ClipRenderPrimitives.endExportFrameCache(renderCache)
+                    if (!slotA.bitmap.isRecycled) slotA.bitmap.recycle()
+                    if (!slotB.bitmap.isRecycled) slotB.bitmap.recycle()
+                }
+
+                currentCoroutineContext().ensureActive()
+                onProgress(0.84f, "Finalizing audio track…")
+                asyncAudio.await()
+            }
+            @Suppress("UNUSED_VARIABLE")
+            val unused = audioJob
 
             currentCoroutineContext().ensureActive()
             onProgress(0.90f, "Muxing MP4 video…")
@@ -180,6 +260,15 @@ object ClipVideoExporter {
             runCatching { workDir.deleteRecursively() }
         }
     }
+
+    private class FrameSlot(val bitmap: Bitmap) {
+        val canvas = Canvas(bitmap)
+    }
+
+    private class EncodedFrameTask(
+        val slot: FrameSlot?,
+        val ptsNs: Long,
+    )
 
     private suspend fun transcodeTrimmedAudioToAac(
         sourceAudioFile: File,

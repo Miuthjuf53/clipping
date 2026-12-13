@@ -55,6 +55,11 @@ internal object ClipAudioReactiveEngine {
         val rawBeat: Float
         val rawOnset: Float
         val rawBands: FloatArray
+        val rawSubBass: Float
+        val rawPresence: Float
+        val rawBrightness: Float
+        val rawSectionEnergy: Float
+        val rawDropIntensity: Float
         val isRealSynced: Boolean
         val bpm: Float
 
@@ -66,6 +71,11 @@ internal object ClipAudioReactiveEngine {
             rawBeat = realSample.beatPulse
             rawOnset = realSample.onsetFlux
             rawBands = realSample.bands
+            rawSubBass = realSample.subBass
+            rawPresence = realSample.presence
+            rawBrightness = realSample.brightness
+            rawSectionEnergy = realSample.sectionEnergy
+            rawDropIntensity = realSample.dropIntensity
             isRealSynced = true
             bpm = timeline.estimatedBpm
         } else {
@@ -77,6 +87,11 @@ internal object ClipAudioReactiveEngine {
             rawBeat = fallback.beat
             rawOnset = fallback.onset
             rawBands = fallback.bands
+            rawSubBass = fallback.subBass
+            rawPresence = fallback.presence
+            rawBrightness = fallback.brightness
+            rawSectionEnergy = fallback.sectionEnergy
+            rawDropIntensity = fallback.dropIntensity
             isRealSynced = false
             bpm = fallback.bpm
         }
@@ -88,11 +103,23 @@ internal object ClipAudioReactiveEngine {
         val energy = shapeValue(rawEnergy * ((profile.bassWeight + profile.midWeight) * 0.5f) * mult, steps)
         val beatPulse = shapeValue(rawBeat * profile.beatPunchScale * mult, steps)
         val onset = shapeValue(rawOnset * mult, steps)
+        val subBass = shapeValue(rawSubBass * profile.bassWeight * mult, steps)
+        val presence = shapeValue(rawPresence * ((profile.midWeight + profile.trebleWeight) * 0.5f) * mult, steps)
+        val brightness = rawBrightness.coerceIn(0f, 1f)
+        val sectionEnergy = shapeValue(rawSectionEnergy * mult, steps)
+        val dropIntensity = shapeValue(rawDropIntensity * profile.beatPunchScale * mult, steps)
 
-        val rawIntensity = (bass * 0.38f + mid * 0.36f + treble * 0.26f)
+        val rawIntensity = (bass * 0.36f + mid * 0.34f + treble * 0.22f + dropIntensity * 0.16f)
         val intensity = shapeValue(rawIntensity, steps)
-        val accentPulse = shapeValue(beatPulse * profile.glowResponsiveness * 0.72f + intensity * 0.28f, steps)
-        val motionOffset = shapeValue((intensity * 0.55f + beatPulse * 0.45f) * profile.motionScale, steps)
+        val accentPulse = shapeValue(
+            beatPulse * profile.glowResponsiveness * 0.68f + intensity * 0.24f + dropIntensity * 0.20f,
+            steps,
+        )
+        val motionOffset = shapeValue((intensity * 0.52f + beatPulse * 0.38f + dropIntensity * 0.22f) * profile.motionScale, steps)
+
+        val safeBpm = bpm.coerceIn(58f, 190f)
+        val beatDurationMs = 60_000.0 / safeBpm
+        val groovePhase = ((timeMs / beatDurationMs) % 1.0).toFloat().coerceIn(0f, 1f)
 
         val bands = FloatArray(8) { i ->
             val bandRaw = if (i < rawBands.size) rawBands[i] else rawEnergy
@@ -118,6 +145,12 @@ internal object ClipAudioReactiveEngine {
             mode = profile.mode,
             isRealAudioSynced = isRealSynced,
             estimatedBpm = bpm,
+            subBass = subBass,
+            presence = presence,
+            brightness = brightness,
+            sectionEnergy = sectionEnergy,
+            dropIntensity = dropIntensity,
+            groovePhase = groovePhase,
         )
     }
 
@@ -136,6 +169,11 @@ internal object ClipAudioReactiveEngine {
         val onset: Float,
         val bands: FloatArray,
         val bpm: Float,
+        val subBass: Float,
+        val presence: Float,
+        val brightness: Float,
+        val sectionEnergy: Float,
+        val dropIntensity: Float,
     )
 
     private fun synthesizeMusicalCadenceFallback(
@@ -147,11 +185,13 @@ internal object ClipAudioReactiveEngine {
         val beatMs = 60_000.0 / bpm
         val phaseOffset = (seed % 97) * 0.017
         val beatFrac = ((timeMs / beatMs + phaseOffset) % 1.0).toFloat()
+        val barFrac = ((timeMs / (beatMs * 4.0) + phaseOffset * 0.25) % 1.0).toFloat()
 
         // Punchy kick attack + natural exponential decay feel
         val beatEnv = (1f - beatFrac).coerceIn(0f, 1f).pow(2.4f)
         val offBeatFrac = ((timeMs / (beatMs * 0.5) + 0.5 + phaseOffset) % 1.0).toFloat()
         val hihatEnv = (1f - offBeatFrac).coerceIn(0f, 1f).pow(3.2f)
+        val downbeatFlare = (1f - barFrac).coerceIn(0f, 1f).pow(2.6f)
 
         // Check active lyric & word timing so vocal phrasing boosts mid-band presence
         var vocalBoost = 0f
@@ -176,17 +216,24 @@ internal object ClipAudioReactiveEngine {
 
         val macroWave = (0.5f + 0.5f * sin(timeMs * 0.00085 + phaseOffset).toFloat())
         val bass = (0.28f + 0.52f * beatEnv + 0.16f * macroWave).coerceIn(0f, 1f)
+        val subBass = (0.26f + 0.56f * beatEnv + 0.14f * downbeatFlare).coerceIn(0f, 1f)
         val mid = (0.22f + vocalBoost * 0.65f + 0.22f * macroWave + wordAttack * 0.4f).coerceIn(0f, 1f)
         val treble = (0.20f + 0.45f * hihatEnv + 0.22f * abs(cos(timeMs * 0.0041 + phaseOffset).toFloat())).coerceIn(0f, 1f)
+        val presence = (0.24f + vocalBoost * 0.48f + 0.28f * hihatEnv + wordAttack * 0.32f).coerceIn(0f, 1f)
         val energy = (bass * 0.38f + mid * 0.38f + treble * 0.24f).coerceIn(0f, 1f)
+        val sectionEnergy = (0.34f + 0.48f * macroWave + vocalBoost * 0.18f).coerceIn(0f, 1f)
+        val dropIntensity = (downbeatFlare * 0.55f * macroWave + maxOf(0f, beatEnv - 0.55f) * 0.45f).coerceIn(0f, 1f)
+        val brightness = (0.32f + 0.35f * treble + 0.20f * presence - 0.10f * subBass).coerceIn(0f, 1f)
         val beat = (beatEnv * 0.78f + wordAttack * 0.35f).coerceIn(0f, 1f)
         val onset = maxOf(beatEnv * 0.65f, wordAttack).coerceIn(0f, 1f)
 
         val bands = FloatArray(8) { idx ->
             val carrier = abs(sin(timeMs * (0.0032 + idx * 0.0011) + idx * 0.75 + phaseOffset)).toFloat()
             val bandAnchor = when {
+                idx == 0 -> subBass
                 idx <= 1 -> bass
                 idx <= 4 -> mid
+                idx <= 6 -> presence
                 else -> treble
             }
             (0.58f * bandAnchor + 0.42f * carrier * energy).coerceIn(0f, 1f)
@@ -201,6 +248,11 @@ internal object ClipAudioReactiveEngine {
             onset = onset,
             bands = bands,
             bpm = bpm,
+            subBass = subBass,
+            presence = presence,
+            brightness = brightness,
+            sectionEnergy = sectionEnergy,
+            dropIntensity = dropIntensity,
         )
     }
 }

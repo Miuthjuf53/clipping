@@ -292,4 +292,113 @@ internal object ClipLayoutTemplates {
             foregroundOverlay = foregroundOverlay,
         )
     }
+
+    /**
+     * Responsive poster composition: dramatic asymmetric split stage on YouTube 16:9 widescreen,
+     * hero top-framed gallery poster with deep spacious lyric stage on Shorts 9:16 & Portrait.
+     */
+    fun wideSplitPosterLayout(
+        inner: RectF,
+        scale: Float,
+        input: ClipRenderInput,
+        headerColor: Int,
+        lyricPresentation: ClipLyricPresentation,
+        coverOnRight: Boolean = false,
+        lyricSurfaceStyle: ClipLyricSurfaceStyle = ClipLyricSurfaceStyle.STANDARD,
+        coverShape: ClipCoverShape = ClipCoverShape.ROUNDED_RECT,
+        coverFilter: ClipCoverFilter = ClipCoverFilter.NONE,
+        coverBorderColor: Int? = null,
+        trackInfoStyle: ClipTrackInfoStyle = ClipTrackInfoStyle.BADGE_PILL,
+        lyricFontScale: Float = 1.04f,
+        coverRotationDeg: Float = 0f,
+        coverTiltYDeg: Float = 4f,
+        lyricTextShadowColor: Int? = null,
+        foregroundOverlay: ((Canvas) -> Unit)? = null,
+    ): ClipContentRegion {
+        val isLand = inner.width() > inner.height() * 1.18f
+        if (input.lyrics.isEmpty() || isLand) {
+            return splitSideColumnLayout(
+                inner = inner,
+                scale = scale,
+                input = input,
+                headerColor = headerColor,
+                lyricPresentation = lyricPresentation,
+                coverOnRight = coverOnRight,
+                lyricSurfaceStyle = lyricSurfaceStyle,
+                coverShape = coverShape,
+                coverFilter = coverFilter,
+                coverBorderColor = coverBorderColor,
+                trackInfoStyle = trackInfoStyle,
+                coverTiltYDeg = coverTiltYDeg,
+                coverRotationDeg = coverRotationDeg,
+                lyricTextShadowColor = lyricTextShadowColor,
+                foregroundOverlay = foregroundOverlay,
+            )
+        }
+
+        // Tall Shorts 9:16 / Portrait 4:5 / Square 1:1 layout with prominent cover & wide open lyric theater
+        val coverSize = min(inner.width() * 0.38f, inner.height() * 0.25f).coerceIn(92f * scale, 220f * scale)
+        val coverX = inner.centerX() - coverSize / 2f
+        val coverY = inner.top + 8f * scale
+        val coverRect = RectF(coverX, coverY, coverX + coverSize, coverY + coverSize)
+        val infoRect = RectF(inner.left + 12f * scale, coverRect.bottom + 10f * scale, inner.right - 12f * scale, coverRect.bottom + 76f * scale)
+        val lyricRect = RectF(inner.left + 10f * scale, infoRect.bottom + 12f * scale, inner.right - 10f * scale, inner.bottom - 10f * scale)
+        return ClipContentRegion(
+            contentBounds = inner,
+            coverRect = coverRect,
+            lyricBounds = lyricRect,
+            titleY = infoRect.top + 26f * scale,
+            artistY = infoRect.top + 56f * scale,
+            headerTextColor = headerColor,
+            lyricSurfaceStyle = lyricSurfaceStyle,
+            coverFilter = coverFilter,
+            coverShape = coverShape,
+            coverBorderColor = coverBorderColor,
+            lyricTextShadowColor = lyricTextShadowColor,
+            lyricPresentation = lyricPresentation,
+            lyricFontScale = lyricFontScale,
+            coverRotationDeg = coverRotationDeg,
+            coverTiltYDeg = coverTiltYDeg,
+            trackInfoRect = infoRect,
+            trackInfoAlign = Paint.Align.CENTER,
+            trackInfoStyle = trackInfoStyle,
+            foregroundOverlay = foregroundOverlay,
+        )
+    }
+
+    /**
+     * Symmetrical museum / stage arch showcase adapting cleanly between 16:9 side-stage and
+     * vertical centered centerpiece + lyrical stage.
+     */
+    fun archGalleryStageLayout(
+        inner: RectF,
+        scale: Float,
+        input: ClipRenderInput,
+        headerColor: Int,
+        lyricPresentation: ClipLyricPresentation,
+        coverShape: ClipCoverShape = ClipCoverShape.ARCH,
+        coverFilter: ClipCoverFilter = ClipCoverFilter.NONE,
+        coverBorderColor: Int? = null,
+        trackInfoStyle: ClipTrackInfoStyle = ClipTrackInfoStyle.MINIMAL_CREDIT,
+        lyricFontScale: Float = 1.05f,
+        lyricTextShadowColor: Int? = null,
+        foregroundOverlay: ((Canvas) -> Unit)? = null,
+    ): ClipContentRegion {
+        return wideSplitPosterLayout(
+            inner = inner,
+            scale = scale,
+            input = input,
+            headerColor = headerColor,
+            lyricPresentation = lyricPresentation,
+            coverOnRight = false,
+            coverShape = coverShape,
+            coverFilter = coverFilter,
+            coverBorderColor = coverBorderColor,
+            trackInfoStyle = trackInfoStyle,
+            lyricFontScale = lyricFontScale,
+            coverTiltYDeg = 0f,
+            lyricTextShadowColor = lyricTextShadowColor,
+            foregroundOverlay = foregroundOverlay,
+        )
+    }
 }

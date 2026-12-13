@@ -43,6 +43,11 @@ data class ClipAudioSample(
     val beatPulse: Float,
     val onsetFlux: Float,
     val bands: FloatArray,
+    val subBass: Float = bass,
+    val presence: Float = treble,
+    val brightness: Float = 0.5f,
+    val sectionEnergy: Float = energy,
+    val dropIntensity: Float = 0f,
 ) {
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
@@ -54,6 +59,11 @@ data class ClipAudioSample(
             energy == other.energy &&
             beatPulse == other.beatPulse &&
             onsetFlux == other.onsetFlux &&
+            subBass == other.subBass &&
+            presence == other.presence &&
+            brightness == other.brightness &&
+            sectionEnergy == other.sectionEnergy &&
+            dropIntensity == other.dropIntensity &&
             bands.contentEquals(other.bands)
     }
 
@@ -65,6 +75,11 @@ data class ClipAudioSample(
         result = 31 * result + energy.hashCode()
         result = 31 * result + beatPulse.hashCode()
         result = 31 * result + onsetFlux.hashCode()
+        result = 31 * result + subBass.hashCode()
+        result = 31 * result + presence.hashCode()
+        result = 31 * result + brightness.hashCode()
+        result = 31 * result + sectionEnergy.hashCode()
+        result = 31 * result + dropIntensity.hashCode()
         result = 31 * result + bands.contentHashCode()
         return result
     }
@@ -103,6 +118,11 @@ data class ClipAudioTimeline(
             beatPulse = lerp(s0.beatPulse, s1.beatPulse, t),
             onsetFlux = lerp(s0.onsetFlux, s1.onsetFlux, t),
             bands = interpBands,
+            subBass = lerp(s0.subBass, s1.subBass, t),
+            presence = lerp(s0.presence, s1.presence, t),
+            brightness = lerp(s0.brightness, s1.brightness, t),
+            sectionEnergy = lerp(s0.sectionEnergy, s1.sectionEnergy, t),
+            dropIntensity = lerp(s0.dropIntensity, s1.dropIntensity, t),
         )
     }
 
@@ -123,6 +143,12 @@ data class ClipReactiveFrame(
     val mode: AudioReactivityMode,
     val isRealAudioSynced: Boolean,
     val estimatedBpm: Float,
+    val subBass: Float = bass,
+    val presence: Float = treble,
+    val brightness: Float = 0.5f,
+    val sectionEnergy: Float = energy,
+    val dropIntensity: Float = 0f,
+    val groovePhase: Float = 0f,
 ) {
     fun band(index: Int): Float = if (bands.isEmpty()) energy else bands[index.mod(bands.size)]
 
@@ -140,6 +166,12 @@ data class ClipReactiveFrame(
             intensity == other.intensity &&
             accentPulse == other.accentPulse &&
             motionOffset == other.motionOffset &&
+            subBass == other.subBass &&
+            presence == other.presence &&
+            brightness == other.brightness &&
+            sectionEnergy == other.sectionEnergy &&
+            dropIntensity == other.dropIntensity &&
+            groovePhase == other.groovePhase &&
             bands.contentEquals(other.bands) &&
             mode == other.mode &&
             isRealAudioSynced == other.isRealAudioSynced &&
@@ -156,6 +188,12 @@ data class ClipReactiveFrame(
         result = 31 * result + intensity.hashCode()
         result = 31 * result + accentPulse.hashCode()
         result = 31 * result + motionOffset.hashCode()
+        result = 31 * result + subBass.hashCode()
+        result = 31 * result + presence.hashCode()
+        result = 31 * result + brightness.hashCode()
+        result = 31 * result + sectionEnergy.hashCode()
+        result = 31 * result + dropIntensity.hashCode()
+        result = 31 * result + groovePhase.hashCode()
         result = 31 * result + bands.contentHashCode()
         result = 31 * result + mode.hashCode()
         result = 31 * result + isRealAudioSynced.hashCode()

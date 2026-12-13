@@ -523,6 +523,11 @@ val AccountEmailKey = stringPreferencesKey("accountEmail")
 val AccountChannelHandleKey = stringPreferencesKey("accountChannelHandle")
 val UseLoginForBrowse = booleanPreferencesKey("useLoginForBrowse")
 
+val ClipBrandChannelNameKey = stringPreferencesKey("clipBrandChannelName")
+val ClipBrandHandleKey = stringPreferencesKey("clipBrandHandle")
+val ClipBrandPlatformKey = stringPreferencesKey("clipBrandPlatform")
+val ClipBrandLogoPathKey = stringPreferencesKey("clipBrandLogoPath")
+
 val LanguageCodeToName =
     mapOf(
         "af" to "Afrikaans",

@@ -481,6 +481,7 @@ private fun StudioTabBody(
                     onSaveThumbnail = viewModel::saveThumbnail,
                     onShareThumbnail = onShareThumbnailUri,
                     onThumbnailStyleChange = viewModel::setThumbnailStyle,
+                    onThumbnailModeLabelChange = viewModel::setThumbnailModeLabel,
                     onResetStatus = viewModel::dismissExportStatus,
                 )
             }

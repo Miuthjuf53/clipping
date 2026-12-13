@@ -63,6 +63,7 @@ import com.metrolist.music.R
 import com.metrolist.music.clip.export.ClipThumbnailGenerator
 import com.metrolist.music.clip.model.AspectRatioOption
 import com.metrolist.music.clip.model.ClipRenderInput
+import com.metrolist.music.clip.model.ClipThumbnailModeLabel
 import com.metrolist.music.clip.model.ClipThumbnailStyle
 import com.metrolist.music.clip.model.ExportState
 import com.metrolist.music.clip.model.ThumbnailState
@@ -88,6 +89,7 @@ fun ClipExportSection(
     onSaveThumbnail: () -> Unit,
     onShareThumbnail: (Uri) -> Unit,
     onThumbnailStyleChange: (ClipThumbnailStyle) -> Unit,
+    onThumbnailModeLabelChange: (ClipThumbnailModeLabel) -> Unit,
     onResetStatus: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -433,6 +435,7 @@ fun ClipExportSection(
             previewTimeMs = previewTimeMs,
             thumbnailState = thumbnailState,
             onThumbnailStyleChange = onThumbnailStyleChange,
+            onThumbnailModeLabelChange = onThumbnailModeLabelChange,
             onSaveThumbnail = onSaveThumbnail,
             onShareThumbnail = onShareThumbnail,
         )
@@ -505,6 +508,7 @@ private fun YouTubeThumbnailCard(
     previewTimeMs: Long,
     thumbnailState: ThumbnailState,
     onThumbnailStyleChange: (ClipThumbnailStyle) -> Unit,
+    onThumbnailModeLabelChange: (ClipThumbnailModeLabel) -> Unit,
     onSaveThumbnail: () -> Unit,
     onShareThumbnail: (Uri) -> Unit,
 ) {
@@ -513,11 +517,17 @@ private fun YouTubeThumbnailCard(
     val typefaceCache = remember(context) { ClipTypefaceCache(context.applicationContext) }
     val channelLabel = renderInput.branding.effectiveChannelLabel.ifBlank { "Metrolist Music" }
     val selectedThumbStyle = renderInput.customization.thumbnailStyle
+    val selectedModeLabel = renderInput.customization.thumbnailModeLabel
     val styleListState = rememberLazyListState()
+    val badgeModeListState = rememberLazyListState()
 
     LaunchedEffect(selectedThumbStyle) {
         val idx = ClipThumbnailStyle.entries.indexOf(selectedThumbStyle).coerceAtLeast(0)
         styleListState.animateScrollToItem(idx)
+    }
+    LaunchedEffect(selectedModeLabel) {
+        val idx = ClipThumbnailModeLabel.entries.indexOf(selectedModeLabel).coerceAtLeast(0)
+        badgeModeListState.animateScrollToItem(idx)
     }
 
     StudioSectionCard(
@@ -606,6 +616,53 @@ private fun YouTubeThumbnailCard(
                         .minimumInteractiveComponentSize()
                         .clipPressScale(interactionSource)
                         .testTag("clip_thumb_style_${styleOption.name.lowercase()}"),
+                )
+            }
+        }
+
+        Text(
+            text = stringResource(R.string.clip_thumbnail_badge_mode_label),
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        LazyRow(
+            state = badgeModeListState,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(vertical = 2.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            itemsIndexed(ClipThumbnailModeLabel.entries, key = { _, modeOption -> modeOption.name }) { _, modeOption ->
+                val isSelected = selectedModeLabel == modeOption
+                val interactionSource = remember { MutableInteractionSource() }
+                FilterChip(
+                    selected = isSelected,
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onThumbnailModeLabelChange(modeOption)
+                    },
+                    label = {
+                        Text(
+                            text = modeOption.optionLabel,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        )
+                    },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    ),
+                    border = FilterChipDefaults.filterChipBorder(
+                        enabled = true,
+                        selected = isSelected,
+                        borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                        selectedBorderColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.7f),
+                    ),
+                    interactionSource = interactionSource,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .clipPressScale(interactionSource)
+                        .testTag("clip_thumb_mode_${modeOption.name.lowercase()}"),
                 )
             }
         }

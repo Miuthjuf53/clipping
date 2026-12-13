@@ -116,6 +116,15 @@ internal object ClipSpecialLyricRenderers {
                 drawFloatingTapeInlay(canvas, region, scale, input, timeMs, typeface, activeLine, prevLine, nextLine)
             ClipLyricPresentation.PERSPECTIVE_HORIZON_SCROLL ->
                 drawPerspectiveHorizonScroll(canvas, region, scale, input, timeMs, typeface, activeLine, prevLine, nextLine)
+            ClipLyricPresentation.CHAR_CASCADE_REVEAL,
+            ClipLyricPresentation.ORBITAL_ARC_STANZA,
+            ClipLyricPresentation.KINETIC_STACKED_POSTER,
+            ClipLyricPresentation.CHROMATIC_ECHO_TRAIL,
+            ClipLyricPresentation.SPOTLIGHT_TICKER_MARQUEE,
+            ClipLyricPresentation.NEON_MARQUEE_SIGN,
+            ClipLyricPresentation.TYPEWRITER_INK_STAMP,
+            ClipLyricPresentation.SPLIT_DUOTONE_SLICE ->
+                ClipKineticLyricRenderers.dispatchKineticPresentation(canvas, region, scale, input, timeMs, typeface, activeLine, prevLine, nextLine)
             ClipLyricPresentation.STANDARD_TRIO -> Unit
         }
     }

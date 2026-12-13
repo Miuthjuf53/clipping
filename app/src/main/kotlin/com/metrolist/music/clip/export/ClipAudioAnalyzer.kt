@@ -390,7 +390,13 @@ object ClipAudioAnalyzer {
             beatPulse[i] = decayEnvelope.coerceIn(0f, 1f)
         }
 
-        // Smooth attack / slower release on bass, mid, treble, energy, bands
+        // First compute smoothed 8-band curves, bass/mid/treble, and track sectionEnergy + drop surges
+        val sBassArr = FloatArray(count)
+        val sMidArr = FloatArray(count)
+        val sTrebleArr = FloatArray(count)
+        val sEnergyArr = FloatArray(count)
+        val frameBandsList = Array(count) { FloatArray(BAND_FREQS_HZ.size) }
+
         var sBass = normBass[0]
         var sMid = normMid[0]
         var sTreble = normTreble[0]
@@ -399,13 +405,16 @@ object ClipAudioAnalyzer {
             softNormalize(raw[0].bands[b], bandRefs[b])
         }
 
-        val samples = ArrayList<ClipAudioSample>(count)
         var energySum = 0.0
         for (i in 0 until count) {
             sBass = followEnvelope(sBass, normBass[i], attack = 0.72f, release = 0.34f)
             sMid = followEnvelope(sMid, normMid[i], attack = 0.68f, release = 0.36f)
             sTreble = followEnvelope(sTreble, normTreble[i], attack = 0.75f, release = 0.42f)
             sEnergy = followEnvelope(sEnergy, normEnergy[i], attack = 0.60f, release = 0.28f)
+            sBassArr[i] = sBass.coerceIn(0f, 1f)
+            sMidArr[i] = sMid.coerceIn(0f, 1f)
+            sTrebleArr[i] = sTreble.coerceIn(0f, 1f)
+            sEnergyArr[i] = sEnergy.coerceIn(0f, 1f)
             energySum += sEnergy
 
             val frameBands = FloatArray(BAND_FREQS_HZ.size) { b ->
@@ -414,17 +423,71 @@ object ClipAudioAnalyzer {
                 sBands[b] = updated
                 updated
             }
+            frameBandsList[i] = frameBands
+        }
+
+        // Prefix sum on smoothed energy for O(1) sectionEnergy (~1.6s window) and dropIntensity detection
+        val prefix = FloatArray(count + 1)
+        for (i in 0 until count) prefix[i + 1] = prefix[i] + sEnergyArr[i]
+
+        val sectionHalfWin = (800 / stepMs).coerceAtLeast(10)
+        val shortDropWin = (240 / stepMs).coerceAtLeast(4)
+        val longBaseWin = (2400 / stepMs).coerceAtLeast(24)
+
+        val samples = ArrayList<ClipAudioSample>(count)
+        var dropEnvelope = 0f
+        for (i in 0 until count) {
+            val bands = frameBandsList[i]
+            val subBass = (bands[0] * 0.68f + sBassArr[i] * 0.32f).coerceIn(0f, 1f)
+            val presence = (bands[5] * 0.56f + bands[6] * 0.44f).coerceIn(0f, 1f)
+
+            var weightedIdxSum = 0f
+            var bandSum = 0f
+            val lastIdx = (bands.size - 1).coerceAtLeast(1)
+            for (b in bands.indices) {
+                weightedIdxSum += b * bands[b]
+                bandSum += bands[b]
+            }
+            val brightness = if (bandSum > 0.02f) {
+                (weightedIdxSum / (lastIdx * bandSum)).coerceIn(0f, 1f)
+            } else {
+                0.25f
+            }
+
+            val secStart = max(0, i - sectionHalfWin)
+            val secEnd = min(count - 1, i + sectionHalfWin)
+            val sectionEnergy = ((prefix[secEnd + 1] - prefix[secStart]) /
+                (secEnd - secStart + 1).coerceAtLeast(1)).coerceIn(0f, 1f)
+
+            val shortStart = max(0, i - shortDropWin)
+            val shortMean = (prefix[i + 1] - prefix[shortStart]) /
+                (i - shortStart + 1).coerceAtLeast(1)
+            val baseEnd = max(0, i - shortDropWin)
+            val baseStart = max(0, baseEnd - longBaseWin)
+            val baseMean = if (baseEnd > baseStart) {
+                (prefix[baseEnd] - prefix[baseStart]) / (baseEnd - baseStart)
+            } else {
+                shortMean
+            }
+            val surge = ((shortMean - baseMean) * 2.4f + max(0f, subBass - baseMean) * 0.45f)
+                .coerceIn(0f, 1f)
+            dropEnvelope = max(dropEnvelope * 0.92f, surge).coerceIn(0f, 1f)
 
             samples.add(
                 ClipAudioSample(
                     timeMs = raw[i].timeMs,
-                    bass = sBass.coerceIn(0f, 1f),
-                    mid = sMid.coerceIn(0f, 1f),
-                    treble = sTreble.coerceIn(0f, 1f),
-                    energy = sEnergy.coerceIn(0f, 1f),
+                    bass = sBassArr[i],
+                    mid = sMidArr[i],
+                    treble = sTrebleArr[i],
+                    energy = sEnergyArr[i],
                     beatPulse = beatPulse[i],
                     onsetFlux = flux[i].coerceIn(0f, 1f),
-                    bands = frameBands,
+                    bands = bands,
+                    subBass = subBass,
+                    presence = presence,
+                    brightness = brightness,
+                    sectionEnergy = sectionEnergy,
+                    dropIntensity = dropEnvelope,
                 ),
             )
         }
