@@ -104,6 +104,7 @@ internal object ClipRomanticRenderers {
             canvas.drawText(signText, sealCx - sealR - 18f * scale, signY + 7f * scale, signPaint)
         }
 
+        val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
         val inner = RectF(innerGold.left + 18f * scale, innerGold.top + 30f * scale, innerGold.right - 18f * scale, sealCy - 36f * scale)
         return ClipLayoutTemplates.topRightFloatingCoverLayout(
             inner = inner,
@@ -120,7 +121,10 @@ internal object ClipRomanticRenderers {
             coverTiltYDeg = -10f,
             foregroundOverlay = { fg ->
                 if (input.customization.backgroundStyle == ClipBackgroundStyle.THEME_DEFAULT) {
-                    ClipAtmosphericEffects.drawBokehHearts(fg, w, h, scale, timeMs, 0xFFD9778A.toInt(), count = 8)
+                    ClipAtmosphericEffects.drawBokehHearts(
+                        fg, w, h, scale, timeMs, 0xFFD9778A.toInt(), count = 8,
+                        audioEnergy = reactive.energy, audioBeat = reactive.beatPulse, audioTreble = reactive.treble,
+                    )
                 }
             },
         )
@@ -135,14 +139,16 @@ internal object ClipRomanticRenderers {
         timeMs: Long,
         typeface: Typeface,
     ): ClipContentRegion {
+        val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
         if (input.customization.backgroundStyle == ClipBackgroundStyle.THEME_DEFAULT) {
-            val sheenR = maxOf(w, h) * 0.65f
+            val sheenR = maxOf(w, h) * (0.65f + 0.07f * reactive.energy)
+            val coreA = (0x64 + (0x2E * reactive.energy).toInt()).coerceIn(0x50, 0xA0)
             canvas.drawCircle(
                 w * 0.5f, h * 0.38f, sheenR,
                 Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     shader = RadialGradient(
                         w * 0.5f, h * 0.38f, sheenR,
-                        intArrayOf(0x66881337, 0x224C0519, 0x00000000),
+                        intArrayOf((coreA shl 24) or 0x00881337, 0x224C0519, 0x00000000),
                         floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP,
                     )
                 },
@@ -152,7 +158,8 @@ internal object ClipRomanticRenderers {
         val m = 34f * scale
         val b = 42f * scale
         val goldP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFFEAB308.toInt(); alpha = 180; style = Paint.Style.STROKE; strokeWidth = 2.2f * scale
+            color = 0xFFEAB308.toInt(); alpha = (170 + 60 * reactive.beatPulse).toInt().coerceIn(150, 240)
+            style = Paint.Style.STROKE; strokeWidth = 2.2f * scale
         }
         canvas.drawLine(m, m, m + b, m, goldP); canvas.drawLine(m, m, m, m + b, goldP)
         canvas.drawLine(w - m, m, w - m - b, m, goldP); canvas.drawLine(w - m, m, w - m, m + b, goldP)
@@ -190,6 +197,7 @@ internal object ClipRomanticRenderers {
                 ClipAtmosphericEffects.drawFallingPetals(
                     fg, w, h, scale, timeMs,
                     petalColor = 0xFFE11D48.toInt(), highlightColor = 0xFFFDA4AF.toInt(), count = 18, speedMultiplier = 0.85f,
+                    audioEnergy = reactive.energy, audioBeat = reactive.beatPulse, audioTreble = reactive.treble,
                 )
                 ClipDepth3dEffects.drawCornerVignette(fg, w, h, strengthAlpha = 75)
             },
@@ -205,10 +213,11 @@ internal object ClipRomanticRenderers {
         timeMs: Long,
         typeface: Typeface,
     ): ClipContentRegion {
-        val flickerL = sin(timeMs * 0.011).toFloat() * 3f * scale
-        val flickerR = cos(timeMs * 0.013).toFloat() * 3f * scale
-        drawPillarCandle(canvas, w * 0.11f, h * 0.90f, 22f * scale, 64f * scale, flickerL, scale)
-        drawPillarCandle(canvas, w * 0.89f, h * 0.90f, 22f * scale, 52f * scale, flickerR, scale)
+        val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
+        val flickerL = sin(timeMs * 0.011).toFloat() * (3f + 2f * reactive.energy) * scale
+        val flickerR = cos(timeMs * 0.013).toFloat() * (3f + 2f * reactive.energy) * scale
+        drawPillarCandle(canvas, w * 0.11f, h * 0.90f, 22f * scale, 64f * scale, flickerL, scale, flameScale = 1f + 0.18f * reactive.energy)
+        drawPillarCandle(canvas, w * 0.89f, h * 0.90f, 22f * scale, 52f * scale, flickerR, scale, flameScale = 1f + 0.18f * reactive.energy)
 
         val footY = h - 34f * scale
         val drewBrand = ClipRenderPrimitives.drawSignatureBranding(
@@ -236,7 +245,10 @@ internal object ClipRomanticRenderers {
             trackInfoStyle = ClipTrackInfoStyle.MINIMAL_CREDIT,
             lyricTextShadowColor = 0xDD1A0B05.toInt(),
             foregroundOverlay = { fg ->
-                ClipAtmosphericEffects.drawCandleGlowAndEmbers(fg, w, h, scale, timeMs, 0xFFFFB74D.toInt(), emberCount = 18)
+                ClipAtmosphericEffects.drawCandleGlowAndEmbers(
+                    fg, w, h, scale, timeMs, 0xFFFFB74D.toInt(), emberCount = 18,
+                    audioEnergy = reactive.energy, audioBeat = reactive.beatPulse, audioTreble = reactive.treble,
+                )
                 ClipDepth3dEffects.drawCornerVignette(fg, w, h, strengthAlpha = 95)
             },
         )
@@ -287,6 +299,7 @@ internal object ClipRomanticRenderers {
             })
         }
 
+        val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
         val inner = RectF(34f * scale, 46f * scale, w - 34f * scale, footY - 28f * scale)
         return ClipLayoutTemplates.topRightFloatingCoverLayout(
             inner = inner,
@@ -304,7 +317,10 @@ internal object ClipRomanticRenderers {
             lyricAlign = Paint.Align.CENTER,
             lyricTextShadowColor = 0xDD07081C.toInt(),
             foregroundOverlay = { fg ->
-                ClipAtmosphericEffects.drawTwinklingStars(fg, w, h * 0.86f, scale, timeMs, 0xFFE0E7FF.toInt(), count = 48, includeShootingStar = true)
+                ClipAtmosphericEffects.drawTwinklingStars(
+                    fg, w, h * 0.86f, scale, timeMs, 0xFFE0E7FF.toInt(), count = 48, includeShootingStar = true,
+                    audioEnergy = reactive.energy, audioBeat = reactive.beatPulse, audioTreble = reactive.treble,
+                )
             },
         )
     }
@@ -338,24 +354,30 @@ internal object ClipRomanticRenderers {
             },
         )
 
+        val darkBg = ClipRenderPrimitives.isBackgroundDark(input)
         val footY = h - pad - 20f * scale
         val drewBrand = ClipRenderPrimitives.drawSignatureBranding(
             canvas, w / 2f, footY, w - pad * 2.4f, scale, input,
-            0xFF501830.toInt(), 0xFFDB2777.toInt(), typeface, textSizeSp = 23f,
-            drawSideRules = true, ruleColor = 0xAAEC4899.toInt(), shadowColor = 0x55FFFFFF,
+            if (darkBg) 0xFFF8FAFC.toInt() else 0xFF501830.toInt(),
+            if (darkBg) 0xFFF472B6.toInt() else 0xFFDB2777.toInt(),
+            typeface, textSizeSp = 23f,
+            drawSideRules = true, ruleColor = 0xAAEC4899.toInt(),
+            shadowColor = if (darkBg) 0xAA000000.toInt() else 0x55FFFFFF,
         )
         if (!drewBrand) {
             canvas.drawText("✿ SAKURA SEASON ✿", w / 2f, footY + 5f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = 0xFF9D174D.toInt(); textSize = 18f * scale; this.typeface = typeface; textAlign = Paint.Align.CENTER
+                color = if (darkBg) 0xFFFBCFE8.toInt() else 0xFF9D174D.toInt()
+                textSize = 18f * scale; this.typeface = typeface; textAlign = Paint.Align.CENTER
             })
         }
 
+        val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
         val inner = RectF(pad + 18f * scale, pad + 34f * scale, w - pad - 18f * scale, footY - 28f * scale)
         return ClipLayoutTemplates.splitSideColumnLayout(
             inner = inner,
             scale = scale,
             input = input,
-            headerColor = 0xFF431328.toInt(),
+            headerColor = if (darkBg) 0xFFF8FAFC.toInt() else 0xFF431328.toInt(),
             lyricPresentation = ClipLyricPresentation.POETIC_DRIFT_STANZA,
             coverOnRight = true,
             lyricSurfaceStyle = ClipLyricSurfaceStyle.ROMANTIC_SERIF_GLOW,
@@ -365,11 +387,12 @@ internal object ClipRomanticRenderers {
             trackInfoStyle = ClipTrackInfoStyle.MINIMAL_CREDIT,
             coverTiltYDeg = 8f,
             coverRotationDeg = 3f,
-            lyricTextShadowColor = 0x44FFFFFF,
+            lyricTextShadowColor = if (darkBg) 0xCC000000.toInt() else 0x44FFFFFF,
             foregroundOverlay = { fg ->
                 ClipAtmosphericEffects.drawFallingPetals(
                     fg, w, h, scale, timeMs,
                     petalColor = 0xFFF9A8D4.toInt(), highlightColor = 0xFFFCE7F3.toInt(), count = 20, speedMultiplier = 0.78f,
+                    audioEnergy = reactive.energy, audioBeat = reactive.beatPulse, audioTreble = reactive.treble,
                 )
             },
         )
@@ -385,7 +408,7 @@ internal object ClipRomanticRenderers {
         canvas.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color })
     }
 
-    private fun drawPillarCandle(canvas: Canvas, cx: Float, bottomY: Float, cw: Float, ch: Float, sway: Float, scale: Float) {
+    private fun drawPillarCandle(canvas: Canvas, cx: Float, bottomY: Float, cw: Float, ch: Float, sway: Float, scale: Float, flameScale: Float = 1f) {
         val body = RectF(cx - cw / 2f, bottomY - ch, cx + cw / 2f, bottomY)
         canvas.drawRoundRect(body, 5f * scale, 5f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = LinearGradient(body.left, body.top, body.right, body.top, 0xFFFFE0B2.toInt(), 0xFFD7A86E.toInt(), Shader.TileMode.CLAMP)
@@ -394,12 +417,12 @@ internal object ClipRomanticRenderers {
         canvas.drawLine(cx, body.top, cx, wickTop, Paint().apply { color = 0xFF3E2723.toInt(); strokeWidth = 2f * scale })
         val flame = Path().apply {
             moveTo(cx, wickTop)
-            cubicTo(cx - 8f * scale, wickTop - 8f * scale, cx - 5f * scale + sway, wickTop - 18f * scale, cx + sway, wickTop - 24f * scale)
-            cubicTo(cx + 5f * scale + sway, wickTop - 18f * scale, cx + 8f * scale, wickTop - 8f * scale, cx, wickTop)
+            cubicTo(cx - 8f * scale * flameScale, wickTop - 8f * scale * flameScale, cx - 5f * scale * flameScale + sway, wickTop - 18f * scale * flameScale, cx + sway, wickTop - 24f * scale * flameScale)
+            cubicTo(cx + 5f * scale * flameScale + sway, wickTop - 18f * scale * flameScale, cx + 8f * scale * flameScale, wickTop - 8f * scale * flameScale, cx, wickTop)
             close()
         }
         canvas.drawPath(flame, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFFFFCA28.toInt(); setShadowLayer(14f * scale, 0f, 0f, 0xFFFF9800.toInt())
+            color = 0xFFFFCA28.toInt(); setShadowLayer(14f * scale * flameScale, 0f, 0f, 0xFFFF9800.toInt())
         })
     }
 

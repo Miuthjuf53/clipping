@@ -74,12 +74,29 @@ object ClipVideoExporter {
                 workDir = workDir,
             )
 
+            onProgress(0.07f, "Analyzing track rhythm & beats…")
+            currentCoroutineContext().ensureActive()
+            val analyzedTimeline = if (input.customization.audioReactivity != com.metrolist.music.clip.model.AudioReactivityLevel.OFF) {
+                ClipAudioAnalyzer.analyzeAudioFile(
+                    sourceAudioFile = sourceAudioFile,
+                    clipStartMs = input.clipStartMs,
+                    clipEndMs = input.clipEndMs,
+                ) ?: input.audioTimeline
+            } else {
+                input.audioTimeline
+            }
+            val renderInput = if (analyzedTimeline != null) {
+                input.copy(audioTimeline = analyzedTimeline)
+            } else {
+                input
+            }
+
             onProgress(0.10f, "Rendering lyric frames…")
             currentCoroutineContext().ensureActive()
 
-            val (width, height) = input.aspectRatio.dimensions(quality)
+            val (width, height) = renderInput.aspectRatio.dimensions(quality)
             val fps = fpsOption.fps
-            val durationMs = (input.clipEndMs - input.clipStartMs).coerceAtLeast(1_000L)
+            val durationMs = (renderInput.clipEndMs - renderInput.clipStartMs).coerceAtLeast(1_000L)
             val totalFrames = max(1, ((durationMs * fps) / 1000L).toInt())
 
             val typefaceCache = ClipTypefaceCache(context)
@@ -88,7 +105,7 @@ object ClipVideoExporter {
             var encoder: EglBitmapVideoEncoder? = null
 
             try {
-                val targetBitrate = if (input.aspectRatio.isYouTubeFormat) {
+                val targetBitrate = if (renderInput.aspectRatio.isYouTubeFormat) {
                     (quality.bitrateBps * 5) / 4
                 } else {
                     quality.bitrateBps
@@ -104,13 +121,13 @@ object ClipVideoExporter {
                 val progressStride = if (totalFrames > 1_500) 8 else 4
                 for (frameIndex in 0 until totalFrames) {
                     currentCoroutineContext().ensureActive()
-                    val frameTimeMs = input.clipStartMs + (frameIndex * 1000L) / fps
+                    val frameTimeMs = renderInput.clipStartMs + (frameIndex * 1000L) / fps
                     bitmap.eraseColor(Color.BLACK)
                     ClipFrameRenderer.drawFrame(
                         canvas = canvas,
                         width = width,
                         height = height,
-                        input = input,
+                        input = renderInput,
                         timeMs = frameTimeMs,
                         typefaceCache = typefaceCache,
                     )

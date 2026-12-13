@@ -50,6 +50,7 @@ internal object ClipSadRenderers {
             })
         }
 
+        val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
         val inner = RectF(pad + 18f * scale, pad + 20f * scale, w - pad - 18f * scale, sillY - 26f * scale)
         return ClipLayoutTemplates.cinemaLowerSubtitlesLayout(
             inner = inner,
@@ -65,6 +66,7 @@ internal object ClipSadRenderers {
             foregroundOverlay = { fg ->
                 ClipAtmosphericEffects.drawRainStreaksAndDroplets(
                     fg, w, h, scale, timeMs, streakColor = 0xFFBAE6FD.toInt(), count = 34, drawGlassBeads = true,
+                    audioEnergy = reactive.energy, audioBeat = reactive.beatPulse, audioTreble = reactive.treble,
                 )
             },
         )
@@ -79,10 +81,11 @@ internal object ClipSadRenderers {
         timeMs: Long,
         typeface: Typeface,
     ): ClipContentRegion {
-        val flicker = if (((timeMs / 170L) % 19L) == 0L) 0.35f else 0.85f + 0.15f * sin(timeMs * 0.006).toFloat()
+        val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
+        val flicker = if (((timeMs / 170L) % 19L) == 0L) 0.40f else (0.76f + 0.14f * sin(timeMs * 0.006).toFloat() + 0.24f * reactive.beatPulse)
         val heartCx = w * 0.5f
         val heartCy = h * 0.52f
-        val hs = min(w, h) * 0.34f
+        val hs = min(w, h) * (0.34f + 0.025f * reactive.bass)
 
         val leftHalf = Path().apply {
             moveTo(heartCx - 6f * scale, heartCy + hs * 0.42f)
@@ -173,6 +176,7 @@ internal object ClipSadRenderers {
             shadowColor = 0xAA000000.toInt(),
         )
 
+        val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
         val inner = RectF(30f * scale, 42f * scale, w - 30f * scale, deskY - 22f * scale)
         return ClipLayoutTemplates.splitSideColumnLayout(
             inner = inner,
@@ -191,7 +195,7 @@ internal object ClipSadRenderers {
             foregroundOverlay = { fg ->
                 ClipDepth3dEffects.drawLightBeamCone(
                     fg, w * 0.14f, h * 0.10f, w * 0.34f, deskY,
-                    w * 0.38f, 0xF59E0B, peakAlpha = 32,
+                    w * 0.38f, 0xF59E0B, peakAlpha = (30 + 28 * reactive.energy + 16 * reactive.beatPulse).toInt().coerceIn(24, 82),
                 )
             },
         )
@@ -227,6 +231,7 @@ internal object ClipSadRenderers {
             })
         }
 
+        val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
         val inner = RectF(pad + 18f * scale, pad + 22f * scale, w - pad - 18f * scale, footY - 28f * scale)
         return ClipLayoutTemplates.cinemaLowerSubtitlesLayout(
             inner = inner,
@@ -241,12 +246,15 @@ internal object ClipSadRenderers {
             lyricSurfaceStyle = ClipLyricSurfaceStyle.SCENIC_SCRIM,
             coverRotationDeg = -4f,
             foregroundOverlay = { fg ->
-                ClipAtmosphericEffects.drawSmokeWisps(fg, w, h, scale, timeMs, 0xFFCBD5E1.toInt())
+                ClipAtmosphericEffects.drawSmokeWisps(
+                    fg, w, h, scale, timeMs, 0xFFCBD5E1.toInt(),
+                    audioEnergy = reactive.energy,
+                )
                 val ashPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFE2E8F0.toInt() }
                 for (i in 0 until 20) {
                     val x = ((i * 0.17f + sin(timeMs * 0.0009 + i).toFloat() * 0.04f + 1f) % 1f) * w
                     val y = ((1f - ((timeMs * 0.00003f + i * 0.13f) % 1f))) * h
-                    ashPaint.alpha = 70 + (i % 5) * 22
+                    ashPaint.alpha = (70 + (i % 5) * 22 + (40 * reactive.energy).toInt()).coerceIn(50, 215)
                     fg.drawCircle(x, y, (1.5f + (i % 3)) * scale, ashPaint)
                 }
                 ClipDepth3dEffects.drawCornerVignette(fg, w, h, strengthAlpha = 95)

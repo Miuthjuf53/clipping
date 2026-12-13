@@ -50,6 +50,7 @@ internal object ClipChillWildRenderers {
             })
         }
 
+        val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
         val inner = RectF(34f * scale, 34f * scale, w - 34f * scale, footY - 28f * scale)
         return ClipLayoutTemplates.bottomBarPlayerLayout(
             inner = inner,
@@ -63,8 +64,14 @@ internal object ClipChillWildRenderers {
             trackInfoStyle = ClipTrackInfoStyle.BADGE_PILL,
             lyricTextShadowColor = 0xCC040914.toInt(),
             foregroundOverlay = { fg ->
-                ClipAtmosphericEffects.drawTwinklingStars(fg, w, h * 0.75f, scale, timeMs, 0xFFE2E8F0.toInt(), count = 32, includeShootingStar = false)
-                ClipAtmosphericEffects.drawAuroraWaves(fg, w, h, scale, timeMs, 0xFF2DD4BF.toInt(), 0xFFA855F7.toInt())
+                ClipAtmosphericEffects.drawTwinklingStars(
+                    fg, w, h * 0.75f, scale, timeMs, 0xFFE2E8F0.toInt(), count = 32, includeShootingStar = false,
+                    audioEnergy = reactive.energy, audioBeat = reactive.beatPulse, audioTreble = reactive.treble,
+                )
+                ClipAtmosphericEffects.drawAuroraWaves(
+                    fg, w, h, scale, timeMs, 0xFF2DD4BF.toInt(), 0xFFA855F7.toInt(),
+                    audioEnergy = reactive.energy, audioBeat = reactive.beatPulse,
+                )
             },
         )
     }
@@ -91,6 +98,7 @@ internal object ClipChillWildRenderers {
             })
         }
 
+        val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
         val inner = RectF(34f * scale, 36f * scale, w - 34f * scale, footY - 28f * scale)
         return ClipLayoutTemplates.topRightFloatingCoverLayout(
             inner = inner,
@@ -107,10 +115,16 @@ internal object ClipChillWildRenderers {
             coverTiltYDeg = -10f,
             lyricTextShadowColor = 0xAA78350F.toInt(),
             foregroundOverlay = { fg ->
-                ClipAtmosphericEffects.drawSunflareAndDust(fg, w, h, scale, timeMs, 0xFFFDE68A.toInt())
-                val flarePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x26FFFFFF }
-                fg.drawCircle(w * 0.62f, h * 0.30f, 34f * scale, flarePaint)
-                fg.drawCircle(w * 0.48f, h * 0.44f, 18f * scale, flarePaint)
+                ClipAtmosphericEffects.drawSunflareAndDust(
+                    fg, w, h, scale, timeMs, 0xFFFDE68A.toInt(),
+                    audioEnergy = reactive.energy, audioBeat = reactive.beatPulse, audioTreble = reactive.treble,
+                )
+                val flarePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = 0xFFFFFFFF.toInt()
+                    alpha = (36 + 44 * reactive.energy).toInt().coerceIn(28, 92)
+                }
+                fg.drawCircle(w * 0.62f, h * 0.30f, (34f + 10f * reactive.bass) * scale, flarePaint)
+                fg.drawCircle(w * 0.48f, h * 0.44f, (18f + 6f * reactive.treble) * scale, flarePaint)
             },
         )
     }
@@ -124,7 +138,8 @@ internal object ClipChillWildRenderers {
         timeMs: Long,
         typeface: Typeface,
     ): ClipContentRegion {
-        val ballR = 34f * scale
+        val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
+        val ballR = (34f + 3f * reactive.beatPulse) * scale
         val ballCx = w * 0.5f
         val ballCy = 46f * scale
         canvas.drawLine(ballCx, 0f, ballCx, ballCy - ballR, Paint().apply { color = 0xFFCBD5E1.toInt(); strokeWidth = 2.5f * scale })
@@ -142,7 +157,7 @@ internal object ClipChillWildRenderers {
                 val fx = ballCx + col * 10f * scale
                 val fy = ballCy + row * 10f * scale
                 if ((fx - ballCx) * (fx - ballCx) + (fy - ballCy) * (fy - ballCy) <= (ballR * 0.82f) * (ballR * 0.82f)) {
-                    tileP.alpha = if ((row + col + facetSpin) % 3 == 0) 245 else 95
+                    tileP.alpha = if ((row + col + facetSpin) % 3 == 0) (210 + 45 * reactive.beatPulse).toInt().coerceAtMost(255) else 95
                     canvas.drawRect(fx - 3f * scale, fy - 3f * scale, fx + 3f * scale, fy + 3f * scale, tileP)
                 }
             }
@@ -175,6 +190,7 @@ internal object ClipChillWildRenderers {
             foregroundOverlay = { fg ->
                 ClipAtmosphericEffects.drawDiscoRaysAndSparkles(
                     fg, w, h, scale, timeMs, primaryColor = 0xFFE879F9.toInt(), accentColor = 0xFF38BDF8.toInt(),
+                    audioEnergy = reactive.energy, audioBeat = reactive.beatPulse, audioTreble = reactive.treble,
                 )
             },
         )
@@ -245,18 +261,21 @@ internal object ClipChillWildRenderers {
         timeMs: Long,
         typeface: Typeface,
     ): ClipContentRegion {
+        val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
         if (input.customization.backgroundStyle == ClipBackgroundStyle.THEME_DEFAULT) {
-            val nebR = maxOf(w, h) * 0.62f
+            val nebR = maxOf(w, h) * (0.62f + 0.08f * reactive.bass)
+            val nebCoreA = (0x52 + (0x38 * reactive.energy).toInt()).coerceIn(0x40, 0x98)
             canvas.drawCircle(
                 w * 0.30f, h * 0.34f, nebR,
                 Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    shader = RadialGradient(w * 0.30f, h * 0.34f, nebR, intArrayOf(0x55C026D3, 0x224F46E5, 0x00000000), null, Shader.TileMode.CLAMP)
+                    shader = RadialGradient(w * 0.30f, h * 0.34f, nebR, intArrayOf((nebCoreA shl 24) or 0x00C026D3, 0x224F46E5, 0x00000000), null, Shader.TileMode.CLAMP)
                 },
             )
+            val cyanA = (0x40 + (0x34 * reactive.treble).toInt()).coerceIn(0x30, 0x82)
             canvas.drawCircle(
                 w * 0.72f, h * 0.66f, nebR * 0.85f,
                 Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    shader = RadialGradient(w * 0.72f, h * 0.66f, nebR * 0.85f, intArrayOf(0x4406B6D4, 0x00000000), null, Shader.TileMode.CLAMP)
+                    shader = RadialGradient(w * 0.72f, h * 0.66f, nebR * 0.85f, intArrayOf((cyanA shl 24) or 0x0006B6D4, 0x00000000), null, Shader.TileMode.CLAMP)
                 },
             )
         }
@@ -266,7 +285,10 @@ internal object ClipChillWildRenderers {
         canvas.drawOval(
             RectF(w * 0.08f, h * 0.34f, w * 0.92f, h * 0.66f),
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = 0x3338BDF8; style = Paint.Style.STROKE; strokeWidth = 2.2f * scale
+                color = 0xFF38BDF8.toInt()
+                alpha = (46 + 48 * reactive.beatPulse).toInt().coerceIn(36, 110)
+                style = Paint.Style.STROKE
+                strokeWidth = 2.2f * scale
             },
         )
         canvas.restoreToCount(save)
@@ -298,7 +320,10 @@ internal object ClipChillWildRenderers {
             lyricAlign = Paint.Align.CENTER,
             lyricTextShadowColor = 0xCC040314.toInt(),
             foregroundOverlay = { fg ->
-                ClipAtmosphericEffects.drawTwinklingStars(fg, w, h, scale, timeMs, Color.WHITE, count = 52, includeShootingStar = true)
+                ClipAtmosphericEffects.drawTwinklingStars(
+                    fg, w, h, scale, timeMs, Color.WHITE, count = 52, includeShootingStar = true,
+                    audioEnergy = reactive.energy, audioBeat = reactive.beatPulse, audioTreble = reactive.treble,
+                )
             },
         )
     }
@@ -354,6 +379,7 @@ internal object ClipChillWildRenderers {
             })
         }
 
+        val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
         val inner = RectF(leftSign.right + 12f * scale, topMarq.bottom + 14f * scale, rightSign.left - 12f * scale, h - 28f * scale)
         return ClipLayoutTemplates.bottomBarPlayerLayout(
             inner = inner,
@@ -367,7 +393,10 @@ internal object ClipChillWildRenderers {
             trackInfoStyle = ClipTrackInfoStyle.BADGE_PILL,
             lyricTextShadowColor = 0xCC04060D.toInt(),
             foregroundOverlay = { fg ->
-                ClipAtmosphericEffects.drawRainStreaksAndDroplets(fg, w, h, scale, timeMs, 0xFF38BDF8.toInt(), count = 24, drawGlassBeads = false)
+                ClipAtmosphericEffects.drawRainStreaksAndDroplets(
+                    fg, w, h, scale, timeMs, 0xFF38BDF8.toInt(), count = 24, drawGlassBeads = false,
+                    audioEnergy = reactive.energy, audioBeat = reactive.beatPulse, audioTreble = reactive.treble,
+                )
             },
         )
     }

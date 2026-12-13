@@ -16,11 +16,15 @@ import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
 import coil3.toBitmap
+import com.metrolist.music.clip.export.ClipAudioAnalyzer
+import com.metrolist.music.clip.export.ClipAudioExtractor
 import com.metrolist.music.clip.export.ClipExportException
 import com.metrolist.music.clip.export.ClipThumbnailGenerator
 import com.metrolist.music.clip.export.ClipVideoExporter
 import com.metrolist.music.clip.export.ExportResult
 import com.metrolist.music.clip.model.AspectRatioOption
+import com.metrolist.music.clip.model.AudioReactivityLevel
+import com.metrolist.music.clip.model.ClipAudioTimeline
 import com.metrolist.music.clip.model.ClipBackgroundStyle
 import com.metrolist.music.clip.model.ClipBranding
 import com.metrolist.music.clip.model.ClipCustomization
@@ -89,6 +93,7 @@ data class ClipStudioUiState(
     val customYouTubeDescription: String? = null,
     val exportState: ExportState = ExportState.Idle,
     val thumbnailState: ThumbnailState = ThumbnailState.Idle,
+    val audioTimeline: ClipAudioTimeline? = null,
 ) {
     val hasSong: Boolean get() = songId.isNotBlank()
     val clipDurationMs: Long get() = (clipEndMs - clipStartMs).coerceAtLeast(1_000L)
@@ -105,7 +110,7 @@ data class ClipStudioUiState(
     fun buildDefaultYouTubeTitle(): String {
         val cleanTitle = title.trim().ifBlank { "Untitled Track" }
         val cleanArtist = artist.trim().ifBlank { "Metrolist" }
-        val formatLabel = if (lyrics.isNotEmpty()) "Lyric Video" else "Official Audio"
+        val formatLabel = if (lyrics.isNotEmpty()) "Lyric Video" else "Audio Visualizer"
         return "$cleanTitle - $cleanArtist | $formatLabel"
     }
 
@@ -177,6 +182,7 @@ data class ClipStudioUiState(
         customization = customization,
         branding = branding,
         aspectRatio = aspectRatio,
+        audioTimeline = audioTimeline,
     )
 }
 
@@ -195,6 +201,7 @@ class ClipViewModel @Inject constructor(
     private var boundSongId: String? = null
     private var lyricsObserverJob: Job? = null
     private var artworkJob: Job? = null
+    private var previewTimelineJob: Job? = null
     private var previewTickerJob: Job? = null
     private var exportJob: Job? = null
     private var thumbnailJob: Job? = null
@@ -259,11 +266,45 @@ class ClipViewModel @Inject constructor(
                 customYouTubeDescription = null,
                 exportState = ExportState.Idle,
                 thumbnailState = ThumbnailState.Idle,
+                audioTimeline = null,
             )
         }
 
         loadArtwork(metadata.thumbnailUrl)
         observeAndFetchLyrics(metadata, safeDurationMs)
+        analyzeCachedAudioForPreview(metadata.id, safeDurationMs)
+    }
+
+    private fun analyzeCachedAudioForPreview(
+        songId: String,
+        songDurationMs: Long,
+    ) {
+        previewTimelineJob?.cancel()
+        val appContext = getApplication<Application>()
+        previewTimelineJob = viewModelScope.launch(Dispatchers.Default) {
+            val tempDir = java.io.File(appContext.cacheDir, "clip_preview_audio")
+            val cachedFile = ClipAudioExtractor.copyCachedAudioIfAvailable(
+                songId = songId,
+                downloadCache = downloadCache,
+                playerCache = playerCache,
+                workDir = tempDir,
+            ) ?: return@launch
+
+            val timeline = try {
+                ClipAudioAnalyzer.analyzeAudioFile(
+                    sourceAudioFile = cachedFile,
+                    clipStartMs = 0L,
+                    clipEndMs = songDurationMs.coerceAtLeast(15_000L),
+                )
+            } finally {
+                runCatching { cachedFile.delete() }
+            }
+            if (timeline != null) {
+                _uiState.update { state ->
+                    if (state.songId == songId) state.copy(audioTimeline = timeline) else state
+                }
+            }
+        }
     }
 
     private fun loadArtwork(thumbnailUrl: String?) {
@@ -614,6 +655,7 @@ class ClipViewModel @Inject constructor(
     fun setCustomLayout(layout: ClipLayoutStyle?) = updateCustomization { it.copy(customLayout = layout) }
     fun setWordByWordOverride(enabled: Boolean?) = updateCustomization { it.copy(wordByWordOverride = enabled) }
     fun setThumbnailStyle(style: ClipThumbnailStyle) = updateCustomization { it.copy(thumbnailStyle = style) }
+    fun setAudioReactivity(level: AudioReactivityLevel) = updateCustomization { it.copy(audioReactivity = level) }
 
     fun updateTrackTitle(newTitle: String) {
         _uiState.update {
@@ -920,6 +962,7 @@ class ClipViewModel @Inject constructor(
 
     override fun onCleared() {
         previewTickerJob?.cancel()
+        previewTimelineJob?.cancel()
         lyricsObserverJob?.cancel()
         artworkJob?.cancel()
         exportJob?.cancel()

@@ -439,6 +439,7 @@ private fun StudioTabBody(
                     onAnimationChange = viewModel::setCustomAnimation,
                     onLayoutChange = viewModel::setCustomLayout,
                     onWordByWordChange = viewModel::setWordByWordOverride,
+                    onAudioReactivityChange = viewModel::setAudioReactivity,
                     onReset = viewModel::resetCustomization,
                 )
 

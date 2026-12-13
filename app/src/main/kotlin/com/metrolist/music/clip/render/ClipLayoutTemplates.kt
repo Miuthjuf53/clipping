@@ -193,18 +193,18 @@ internal object ClipLayoutTemplates {
         }
 
         val isYouTube = input.aspectRatio.isYouTubeFormat
-        val sideW = min(inner.width() * (if (isYouTube) 0.39f else 0.36f), inner.height() * (if (isYouTube) 0.50f else 0.44f)).coerceAtLeast(110f * scale)
+        val sideW = min(inner.width() * (if (isYouTube) 0.36f else 0.34f), inner.height() * (if (isYouTube) 0.48f else 0.42f)).coerceAtLeast(106f * scale)
         val sideLeft = if (coverOnRight) inner.right - sideW else inner.left
         val sideRight = sideLeft + sideW
-        val coverSize = (sideW - 18f * scale).coerceAtMost(inner.height() * (if (isYouTube) 0.62f else 0.56f))
+        val coverSize = (sideW - 14f * scale).coerceAtMost(inner.height() * (if (isYouTube) 0.62f else 0.56f))
         val coverX = sideLeft + (sideW - coverSize) / 2f
         val coverY = inner.top + (inner.height() - coverSize - 92f * scale).coerceAtLeast(12f * scale) * 0.35f
         val coverRect = RectF(coverX, coverY, coverX + coverSize, coverY + coverSize)
         val infoRect = RectF(sideLeft + 4f * scale, coverRect.bottom + 12f * scale, sideRight - 4f * scale, (coverRect.bottom + 98f * scale).coerceAtMost(inner.bottom - 8f * scale))
         val lyricRect = if (coverOnRight) {
-            RectF(inner.left + 8f * scale, inner.top + 10f * scale, sideLeft - 14f * scale, inner.bottom - 10f * scale)
+            RectF(inner.left + 8f * scale, inner.top + 10f * scale, sideLeft - 12f * scale, inner.bottom - 10f * scale)
         } else {
-            RectF(sideRight + 14f * scale, inner.top + 10f * scale, inner.right - 8f * scale, inner.bottom - 10f * scale)
+            RectF(sideRight + 12f * scale, inner.top + 10f * scale, inner.right - 8f * scale, inner.bottom - 10f * scale)
         }
 
         return ClipContentRegion(
@@ -265,7 +265,7 @@ internal object ClipLayoutTemplates {
         val coverRect = RectF(coverX, coverY, coverX + coverSize, coverY + coverSize)
         val infoTop = if (suppressCoverCard) inner.top + 10f * scale else coverRect.bottom + 10f * scale
         val infoRect = RectF(inner.left + 16f * scale, infoTop, inner.right - 16f * scale, infoTop + 66f * scale)
-        val lyricRect = RectF(inner.left + 14f * scale, maxOf(infoRect.bottom + 14f * scale, inner.bottom - inner.height() * 0.44f), inner.right - 14f * scale, inner.bottom - 10f * scale)
+        val lyricRect = RectF(inner.left + 14f * scale, maxOf(infoRect.bottom + 12f * scale, inner.bottom - inner.height() * 0.50f), inner.right - 14f * scale, inner.bottom - 10f * scale)
 
         return ClipContentRegion(
             contentBounds = inner,

@@ -211,6 +211,15 @@ enum class ClipFrameStyle {
     UKIYO_WOODBLOCK,
     FM_BROADCAST_DECK,
     FROSTED_GLASS_PRISM,
+    // Luminous Lighting, Refraction & Reflection Themes (8 -> 82 total)
+    PRISM_CAUSTIC_GLASS,
+    VELVET_STAGE_SPOTLIGHT,
+    LANTERN_RIVER_NIGHT,
+    MOONLIT_TIDEPOOL,
+    NEON_RAIN_PUDDLE,
+    OPAL_AURORA_PEARL,
+    SOLAR_HALO_CORONA,
+    AMBER_LASER_GRID,
 }
 
 enum class ClipThumbnailStyle(val label: String) {
@@ -222,6 +231,8 @@ enum class ClipThumbnailStyle(val label: String) {
     SWISS_GRID_POSTER("Swiss Grid"),
     ART_DECO_MARQUEE("Art Deco Gold"),
     GLASS_AURORA_CARD("Spatial Glass"),
+    CINEMA_WIDESCREEN_STAGE("Cinema Stage"),
+    NEON_SPLIT_POSTER("Split Poster"),
 }
 
 data class ClipWordTiming(
@@ -251,6 +262,7 @@ data class ClipCustomization(
     val customLayout: ClipLayoutStyle? = null,
     val wordByWordOverride: Boolean? = null,
     val thumbnailStyle: ClipThumbnailStyle = ClipThumbnailStyle.AUTO,
+    val audioReactivity: AudioReactivityLevel = AudioReactivityLevel.AUTO,
 ) {
     val isCustomized: Boolean
         get() = backgroundStyle != ClipBackgroundStyle.THEME_DEFAULT ||
@@ -262,7 +274,8 @@ data class ClipCustomization(
             customAccentColor != null ||
             customAnimation != null ||
             customLayout != null ||
-            wordByWordOverride != null
+            wordByWordOverride != null ||
+            audioReactivity != AudioReactivityLevel.AUTO
 }
 
 data class ClipBranding(
@@ -296,6 +309,7 @@ data class ClipRenderInput(
     val customization: ClipCustomization,
     val branding: ClipBranding,
     val aspectRatio: AspectRatioOption,
+    val audioTimeline: ClipAudioTimeline? = null,
 ) {
     val effectiveFont: ClipFontOption
         get() = customization.customFont ?: theme.font

@@ -8,6 +8,7 @@ import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
+import com.metrolist.music.clip.model.AudioReactivityMode
 import com.metrolist.music.clip.model.ClipRenderInput
 import kotlin.math.PI
 import kotlin.math.abs
@@ -18,19 +19,12 @@ import kotlin.math.pow
 import kotlin.math.sin
 
 /**
- * Rich, theme-coherent music-only visual engine rendered when a song has no synced lyrics.
- * Combines a rhythmic beat envelope, cover-art orbital halo, ambient musical particles,
- * dual-layer spectrum + harmonic wave ribbon, and a sleek playback scrubber.
+ * Theme-coherent audio-reactive visualizer engine.
+ * Drives cover-art auras/halos (for both lyric and instrumental modes) and the rich
+ * multi-band frequency spectrum, harmonic wave ribbon, and particle stage in music-only mode
+ * using real decoded frequency bands + beat/onset envelopes via [ClipAudioReactiveEngine].
  */
 internal object ClipMusicOnlyVisualizer {
-
-    fun beatEnvelope(timeMs: Long, seed: Int): Float {
-        val phaseOffset = (abs(seed % 97) * 0.031)
-        val beatPhase = (timeMs * 0.00196 + phaseOffset) % 1.0 // ~118 BPM feel
-        val pulse = sin(beatPhase * PI).toFloat().coerceIn(0f, 1f).pow(3.2f)
-        val groove = (0.5f + 0.5f * sin(timeMs * 0.0014 + phaseOffset * 2.0).toFloat())
-        return (0.72f * pulse + 0.28f * groove).coerceIn(0f, 1f)
-    }
 
     fun drawCoverAura(
         canvas: Canvas,
@@ -39,26 +33,33 @@ internal object ClipMusicOnlyVisualizer {
         input: ClipRenderInput,
         region: ClipContentRegion,
         timeMs: Long,
+        isLyricsActive: Boolean = false,
     ) {
         if (region.suppressDefaultCoverCard) return
         if (coverRect.width() <= 0f || coverRect.height() <= 0f) return
 
+        val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
+        if (!reactive.hasMotion()) return
+
         val cx = coverRect.centerX()
         val cy = coverRect.centerY()
         val baseR = max(coverRect.width(), coverRect.height()) * 0.5f
-        val beat = beatEnvelope(timeMs, input.songId.hashCode())
+        val beat = reactive.beatPulse
+        val intensity = reactive.intensity
         val accent = region.trackAccentColor ?: input.effectiveAccentColor
         val highlight = input.effectiveHighlightTextColor
-        val isPixel = region.lyricSurfaceStyle == ClipLyricSurfaceStyle.MONOCHROME_PIXEL
+        val isPixel = reactive.mode == AudioReactivityMode.PIXEL_STEPPED ||
+            region.lyricSurfaceStyle == ClipLyricSurfaceStyle.MONOCHROME_PIXEL
+        val isEditorial = reactive.mode == AudioReactivityMode.EDITORIAL_TACTILE
 
         if (isPixel) {
             // Crisp stepped pixel brackets pulsing outward around the cover
-            val pad = (10f + 7f * beat) * scale
+            val pad = ((if (isLyricsActive) 6f else 10f) + 8f * beat) * scale
             val arm = 14f * scale
             val box = RectF(coverRect.left - pad, coverRect.top - pad, coverRect.right + pad, coverRect.bottom + pad)
             val pxPaint = Paint().apply {
                 color = accent
-                alpha = (150 + (85 * beat).toInt()).coerceIn(0, 255)
+                alpha = ((if (isLyricsActive) 115 else 155) + (95 * beat).toInt()).coerceIn(0, 255)
                 style = Paint.Style.STROKE
                 strokeWidth = 3f * scale
             }
@@ -73,9 +74,28 @@ internal object ClipMusicOnlyVisualizer {
             return
         }
 
-        // 1. Soft radial bloom behind cover art
-        val glowR = baseR * (1.36f + 0.14f * beat)
-        val glowAlpha = (72 + (58 * beat).toInt()).coerceIn(0, 160)
+        if (isEditorial && isLyricsActive) {
+            // Editorial themes keep crisp subtle corner registration tick resonance without blur
+            val pad = (6f + 5f * beat) * scale
+            val tickPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = accent
+                alpha = (85 + (115 * beat).toInt()).coerceIn(50, 210)
+                style = Paint.Style.STROKE
+                strokeWidth = 2f * scale
+            }
+            canvas.drawRoundRect(
+                RectF(coverRect.left - pad, coverRect.top - pad, coverRect.right + pad, coverRect.bottom + pad),
+                18f * scale,
+                18f * scale,
+                tickPaint,
+            )
+            return
+        }
+
+        // 1. Soft radial bloom behind cover art (calibrated to lyric vs instrumental visibility)
+        val bloomStrength = if (isLyricsActive) 0.58f else 1.0f
+        val glowR = baseR * (1.26f + 0.18f * reactive.accentPulse)
+        val glowAlpha = ((54 + (76 * reactive.accentPulse).toInt()) * bloomStrength).toInt().coerceIn(0, 175)
         canvas.drawCircle(
             cx,
             cy,
@@ -92,18 +112,19 @@ internal object ClipMusicOnlyVisualizer {
             },
         )
 
-        // 2. Two expanding harmonic sonar rings
+        // 2. Expanding harmonic sonar rings (2 in instrumental, 1 subtle ring when lyrics are shown)
         val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
         }
-        for (ringIdx in 0 until 2) {
-            val cycle = ((timeMs / 2400f) + ringIdx * 0.5f) % 1f
-            val ringR = baseR * (1.03f + cycle * 0.34f)
-            val alpha = ((1f - cycle) * (95f + 50f * beat)).toInt().coerceIn(0, 180)
+        val ringCount = if (isLyricsActive) 1 else 2
+        for (ringIdx in 0 until ringCount) {
+            val cycle = ((timeMs / 2200f) + ringIdx * 0.5f) % 1f
+            val ringR = baseR * (1.03f + cycle * (0.28f + 0.14f * intensity))
+            val alpha = ((1f - cycle) * ((if (isLyricsActive) 65f else 95f) + 65f * beat)).toInt().coerceIn(0, 185)
             ringPaint.color = if (ringIdx == 0) accent else highlight
             ringPaint.alpha = alpha
             ringPaint.strokeWidth = (2.2f - cycle * 1.1f) * scale
-            if (region.coverShape == ClipCoverShape.ROUNDED_RECT) {
+            if (region.coverShape == ClipCoverShape.ROUNDED_RECT || region.coverShape == ClipCoverShape.STAMP) {
                 val expand = ringR - baseR
                 val rr = RectF(
                     coverRect.left - expand,
@@ -117,25 +138,29 @@ internal object ClipMusicOnlyVisualizer {
             }
         }
 
-        // 3. Orbital radial audio tick halo (especially striking on circular vinyl/CD/YouTube covers)
-        val tickCount = if (input.aspectRatio.isYouTubeFormat) 32 else 24
-        val innerOrbitR = baseR * 1.07f
-        val spinOffset = timeMs * 0.00045
-        val tickPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            strokeCap = Paint.Cap.ROUND
-            strokeWidth = (if (input.aspectRatio.isYouTubeFormat) 3.2f else 2.6f) * scale
-        }
-        for (i in 0 until tickCount) {
-            val angle = spinOffset + i * (2.0 * PI / tickCount)
-            val energy = (0.35f + 0.65f * abs(sin(timeMs * 0.0048 + i * 0.72)).toFloat()) * (0.65f + 0.35f * beat)
-            val len = (5f + 13f * energy) * scale
-            val x0 = cx + cos(angle).toFloat() * innerOrbitR
-            val y0 = cy + sin(angle).toFloat() * innerOrbitR
-            val x1 = cx + cos(angle).toFloat() * (innerOrbitR + len)
-            val y1 = cy + sin(angle).toFloat() * (innerOrbitR + len)
-            tickPaint.color = if (i % 3 == 0) highlight else accent
-            tickPaint.alpha = (110 + (125 * energy).toInt()).coerceIn(0, 235)
-            canvas.drawLine(x0, y0, x1, y1, tickPaint)
+        // 3. Orbital radial spectrum ticks around cover driven by real frequency bands
+        if (!isLyricsActive || region.coverShape == ClipCoverShape.CIRCLE) {
+            val tickCount = if (input.aspectRatio.isYouTubeFormat) 32 else 24
+            val innerOrbitR = baseR * 1.06f
+            val spinOffset = timeMs * (0.00042 + 0.00022 * reactive.motionOffset)
+            val tickPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                strokeCap = Paint.Cap.ROUND
+                strokeWidth = (if (input.aspectRatio.isYouTubeFormat) 3.0f else 2.5f) * scale
+            }
+            for (i in 0 until tickCount) {
+                val angle = spinOffset + i * (2.0 * PI / tickCount)
+                val bandVal = sampleInterpolatedBand(reactive.bands, i.toFloat() / tickCount)
+                val energy = (0.22f + 0.78f * bandVal) * (0.72f + 0.28f * beat)
+                val maxLen = if (isLyricsActive) 9f else 15f
+                val len = (4f + maxLen * energy) * scale
+                val x0 = cx + cos(angle).toFloat() * innerOrbitR
+                val y0 = cy + sin(angle).toFloat() * innerOrbitR
+                val x1 = cx + cos(angle).toFloat() * (innerOrbitR + len)
+                val y1 = cy + sin(angle).toFloat() * (innerOrbitR + len)
+                tickPaint.color = if (i % 3 == 0) highlight else accent
+                tickPaint.alpha = ((if (isLyricsActive) 85 else 115) + (120 * energy).toInt()).coerceIn(0, 235)
+                canvas.drawLine(x0, y0, x1, y1, tickPaint)
+            }
         }
     }
 
@@ -150,23 +175,27 @@ internal object ClipMusicOnlyVisualizer {
         val bounds = region.lyricBounds
         if (bounds.width() < 40f || bounds.height() < 40f) return
 
+        val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
         val accent = region.trackAccentColor ?: input.effectiveAccentColor
         val highlight = input.effectiveHighlightTextColor
         val primary = region.headerTextColor
         val seed = input.songId.hashCode()
-        val beat = beatEnvelope(timeMs, seed)
+        val beat = reactive.beatPulse
         val isYouTube = input.aspectRatio.isYouTubeFormat
-        val isPixel = region.lyricSurfaceStyle == ClipLyricSurfaceStyle.MONOCHROME_PIXEL
-        val isRomantic = region.lyricSurfaceStyle == ClipLyricSurfaceStyle.ROMANTIC_SERIF_GLOW ||
+        val isPixel = reactive.mode == AudioReactivityMode.PIXEL_STEPPED ||
+            region.lyricSurfaceStyle == ClipLyricSurfaceStyle.MONOCHROME_PIXEL
+        val isRomantic = reactive.mode == AudioReactivityMode.WARM_BREATHE ||
+            region.lyricSurfaceStyle == ClipLyricSurfaceStyle.ROMANTIC_SERIF_GLOW ||
             region.lyricSurfaceStyle == ClipLyricSurfaceStyle.CHALK_HANDWRITTEN
-        val isGlowStyle = region.lyricSurfaceStyle == ClipLyricSurfaceStyle.CRT_GLOW ||
+        val isGlowStyle = reactive.mode == AudioReactivityMode.LUMINOUS_PULSE ||
+            region.lyricSurfaceStyle == ClipLyricSurfaceStyle.CRT_GLOW ||
             region.lyricSurfaceStyle == ClipLyricSurfaceStyle.MATRIX_PHOSPHOR ||
             region.lyricSurfaceStyle == ClipLyricSurfaceStyle.VHS_CHROMATIC
 
         val clipDur = (input.clipEndMs - input.clipStartMs).coerceAtLeast(1L)
         val progress = ((timeMs - input.clipStartMs).toFloat() / clipDur).coerceIn(0f, 1f)
 
-        // 1. Ambient drifting musical notes & harmonic motes
+        // 1. Ambient drifting musical notes & harmonic motes modulated by treble & beat
         drawAmbientMusicParticles(
             canvas = canvas,
             bounds = bounds,
@@ -178,6 +207,8 @@ internal object ClipMusicOnlyVisualizer {
             typeface = typeface,
             isPixel = isPixel,
             isRomantic = isRomantic,
+            treble = reactive.treble,
+            beat = beat,
         )
 
         val sidePad = if (isYouTube) 10f * scale else 14f * scale
@@ -185,7 +216,7 @@ internal object ClipMusicOnlyVisualizer {
         val maxVizW = if (isYouTube) min(vizWidth, 860f * scale) else min(vizWidth, 680f * scale)
         val startX = bounds.centerX() - maxVizW / 2f
 
-        // 2. Top status badge ("NOW PLAYING" + mini animated 4-bar equalizer)
+        // 2. Top status badge + live 4-band EQ bars driven by real audio bands
         var cursorTop = bounds.top + 4f * scale
         val showStatusPill = bounds.height() >= 140f * scale
         if (showStatusPill) {
@@ -216,7 +247,7 @@ internal object ClipMusicOnlyVisualizer {
                 pillRect,
                 pillH / 2f,
                 pillH / 2f,
-                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = withAlpha(accent, 38) },
+                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = withAlpha(accent, 34 + (22 * beat).toInt()) },
             )
             canvas.drawRoundRect(
                 pillRect,
@@ -224,19 +255,21 @@ internal object ClipMusicOnlyVisualizer {
                 pillH / 2f,
                 Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = accent
-                    alpha = 145
+                    alpha = (135 + (65 * beat).toInt()).coerceIn(100, 220)
                     style = Paint.Style.STROKE
                     strokeWidth = 1.4f * scale
                 },
             )
 
-            // 4 tiny live equalizer bars inside badge
+            // 4 live equalizer bars driven by Bass, Low-Mid, High-Mid, and Treble bands
             val eqStartX = pillRect.left + pillPadX
             val eqBaseY = pillRect.centerY() + 6f * scale
             val eqPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = highlight }
+            val miniIndices = intArrayOf(0, 2, 4, 6)
             for (b in 0 until 4) {
-                val f = (0.3f + 0.7f * abs(sin(timeMs * 0.008 + b * 1.15)).toFloat())
-                val bh = (4f + 10f * f) * scale
+                val bandEnergy = reactive.bands.getOrElse(miniIndices[b]) { reactive.energy }
+                val f = (0.18f + 0.82f * bandEnergy).coerceIn(0.15f, 1f)
+                val bh = (3.5f + 11.5f * f) * scale
                 val bx = eqStartX + b * 5.5f * scale
                 canvas.drawRoundRect(
                     RectF(bx, eqBaseY - bh, bx + 3.2f * scale, eqBaseY),
@@ -259,16 +292,19 @@ internal object ClipMusicOnlyVisualizer {
         val centerAxisY = cursorTop + vizHeight * 0.52f
         val maxHalfAmp = (vizHeight * 0.44f).coerceIn(18f * scale, if (isYouTube) 86f * scale else 72f * scale)
 
-        // 3. Flowing cubic-bezier harmonic wave ribbon behind spectrum bars
+        // 3. Flowing cubic-bezier harmonic wave ribbon modulated by bass/mid/treble
         if (!isPixel) {
             drawHarmonicWaveRibbon(
                 canvas = canvas,
                 startX = startX,
                 width = maxVizW,
                 centerY = centerAxisY,
-                maxAmp = maxHalfAmp * 0.74f,
+                maxAmp = maxHalfAmp * 0.76f,
                 scale = scale,
                 timeMs = timeMs,
+                bass = reactive.bass,
+                mid = reactive.mid,
+                treble = reactive.treble,
                 beat = beat,
                 seed = seed,
                 accent = accent,
@@ -277,14 +313,13 @@ internal object ClipMusicOnlyVisualizer {
             )
         }
 
-        // 4. Mirrored multi-band frequency spectrum + peak-hold caps
+        // 4. Mirrored multi-band frequency spectrum driven by 8-band frequency curve
         val barCount = if (isYouTube) 42 else 30
         val slotW = maxVizW / barCount
         val barW = (slotW * 0.54f).coerceAtLeast(2.4f * scale)
         val barPaint = Paint(Paint.ANTI_ALIAS_FLAG)
         val peakPaint = Paint(Paint.ANTI_ALIAS_FLAG)
 
-        // Subtle center horizon line
         canvas.drawLine(
             startX,
             centerAxisY,
@@ -299,10 +334,11 @@ internal object ClipMusicOnlyVisualizer {
 
         for (i in 0 until barCount) {
             val norm = i.toFloat() / (barCount - 1).coerceAtLeast(1)
-            val envelope = sin(norm * PI).toFloat().pow(0.55f) // taper edges gracefully
-            val rawWave = (0.45f + 0.55f * abs(sin(timeMs * 0.0052 + i * 0.43 + (seed % 11))).toFloat()) *
-                (0.55f + 0.45f * abs(cos(timeMs * 0.0029 + i * 0.87)).toFloat())
-            val amplitude = (6f * scale + (maxHalfAmp - 6f * scale) * rawWave * (0.55f + 0.45f * envelope) * (0.78f + 0.28f * beat))
+            val bandEnergy = sampleInterpolatedBand(reactive.bands, norm)
+            val microRipple = 0.85f + 0.15f * abs(sin(timeMs * 0.004 + i * 0.65)).toFloat()
+            val edgeTaper = (0.38f + 0.62f * sin(norm * PI).toFloat().pow(0.45f))
+            val energyMix = (bandEnergy * 0.82f + beat * 0.18f) * microRipple * edgeTaper
+            val amplitude = (5f * scale + (maxHalfAmp - 5f * scale) * energyMix).coerceIn(5f * scale, maxHalfAmp)
 
             val bx = startX + i * slotW + (slotW - barW) * 0.5f
             val isPlayed = norm <= progress
@@ -310,7 +346,6 @@ internal object ClipMusicOnlyVisualizer {
             val barAlpha = if (isPlayed) 245 else 135
 
             if (isPixel) {
-                // Segmented chunky LCD LED blocks
                 val blockH = 5f * scale
                 val gap = 2.5f * scale
                 val steps = (amplitude / (blockH + gap)).toInt().coerceAtLeast(1)
@@ -323,7 +358,7 @@ internal object ClipMusicOnlyVisualizer {
                 }
             } else {
                 if (isGlowStyle && isPlayed) {
-                    barPaint.setShadowLayer(10f * scale, 0f, 0f, accent)
+                    barPaint.setShadowLayer((8f + 6f * reactive.accentPulse) * scale, 0f, 0f, accent)
                 } else {
                     barPaint.clearShadowLayer()
                 }
@@ -343,8 +378,7 @@ internal object ClipMusicOnlyVisualizer {
                 val topRect = RectF(bx, centerAxisY - amplitude, bx + barW, centerAxisY + amplitude)
                 canvas.drawRoundRect(topRect, barW / 2f, barW / 2f, barPaint)
 
-                // Floating peak hold dot above top bars
-                val peakGap = (4f + 5f * beat) * scale
+                val peakGap = (4f + 6f * beat) * scale
                 val peakY = (centerAxisY - amplitude - peakGap).coerceAtLeast(cursorTop + 2f * scale)
                 peakPaint.color = highlight
                 peakPaint.alpha = if (isPlayed) 235 else 110
@@ -354,7 +388,7 @@ internal object ClipMusicOnlyVisualizer {
         barPaint.shader = null
         barPaint.clearShadowLayer()
 
-        // 5. Sleek glowing progress bar + pulsing playhead orb + clean timestamps
+        // 5. Sleek glowing progress bar + beat-synced playhead orb + clean timestamps
         val trackTop = (vizBottom + 10f * scale).coerceAtMost(bounds.bottom - 36f * scale)
         val trackH = (if (isYouTube) 7f else 5.5f) * scale
         val trackRect = RectF(startX, trackTop, startX + maxVizW, trackTop + trackH)
@@ -390,29 +424,27 @@ internal object ClipMusicOnlyVisualizer {
             )
         }
 
-        // Playhead orb with soft outer pulse ring
         val orbCy = trackTop + trackH / 2f
         val orbR = (if (isYouTube) 7.5f else 6.2f) * scale
         canvas.drawCircle(
             fillRight,
             orbCy,
-            orbR * (1.55f + 0.35f * beat),
+            orbR * (1.45f + 0.55f * beat),
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = accent
-                alpha = 78
+                alpha = (68 + (65 * beat).toInt()).coerceIn(45, 160)
             },
         )
         canvas.drawCircle(
             fillRight,
             orbCy,
-            orbR,
+            orbR * (1f + 0.14f * beat),
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = highlight
-                if (!isPixel) setShadowLayer(8f * scale, 0f, 0f, accent)
+                if (!isPixel) setShadowLayer((8f + 6f * beat) * scale, 0f, 0f, accent)
             },
         )
 
-        // Elapsed & End timestamps
         val timePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = primary
             alpha = 205
@@ -428,6 +460,15 @@ internal object ClipMusicOnlyVisualizer {
         canvas.drawText(formatMmSs(input.clipEndMs), startX + maxVizW, labelY, timePaint)
     }
 
+    private fun sampleInterpolatedBand(bands: FloatArray, position01: Float): Float {
+        if (bands.isEmpty()) return 0.25f
+        val pos = position01.coerceIn(0f, 1f) * (bands.size - 1)
+        val idx0 = pos.toInt().coerceIn(0, bands.lastIndex)
+        val idx1 = (idx0 + 1).coerceAtMost(bands.lastIndex)
+        val frac = pos - idx0
+        return bands[idx0] * (1f - frac) + bands[idx1] * frac
+    }
+
     private fun drawHarmonicWaveRibbon(
         canvas: Canvas,
         startX: Float,
@@ -436,6 +477,9 @@ internal object ClipMusicOnlyVisualizer {
         maxAmp: Float,
         scale: Float,
         timeMs: Long,
+        bass: Float,
+        mid: Float,
+        treble: Float,
         beat: Float,
         seed: Int,
         accent: Int,
@@ -451,9 +495,11 @@ internal object ClipMusicOnlyVisualizer {
             val t = i.toFloat() / steps
             val x = startX + i * stepX
             val edgeEnv = sin(t * PI).toFloat().pow(0.7f)
-            val yWave = sin(timeMs * 0.0036 + t * 8.2 + (seed % 7)).toFloat() * 0.62f +
-                cos(timeMs * 0.0021 - t * 13.5).toFloat() * 0.38f
-            val amp = yWave * maxAmp * edgeEnv * (0.72f + 0.35f * beat)
+            val lowHarm = sin(timeMs * 0.0032 + t * 5.5 + (seed % 7)).toFloat() * (0.35f + 0.65f * bass)
+            val midHarm = cos(timeMs * 0.0024 - t * 11.2).toFloat() * (0.35f + 0.65f * mid)
+            val highHarm = sin(timeMs * 0.0052 + t * 19.0).toFloat() * (0.25f + 0.55f * treble)
+            val yWave = lowHarm * 0.48f + midHarm * 0.34f + highHarm * 0.18f
+            val amp = yWave * maxAmp * edgeEnv * (0.58f + 0.48f * maxOf(beat, mid))
             val yTop = centerY - abs(amp)
             val yBot = centerY + abs(amp) * 0.72f
             if (i == 0) {
@@ -480,7 +526,7 @@ internal object ClipMusicOnlyVisualizer {
                     centerY - maxAmp,
                     startX,
                     centerY,
-                    withAlpha(highlight, if (isRomantic) 78 else 52),
+                    withAlpha(highlight, if (isRomantic) 84 else 58),
                     withAlpha(accent, 10),
                     Shader.TileMode.CLAMP,
                 )
@@ -490,16 +536,16 @@ internal object ClipMusicOnlyVisualizer {
             topPath,
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = highlight
-                alpha = if (isRomantic) 165 else 115
+                alpha = ((if (isRomantic) 155 else 110) + (55 * beat).toInt()).coerceIn(80, 235)
                 style = Paint.Style.STROKE
-                strokeWidth = 2.2f * scale
+                strokeWidth = (2.1f + 0.8f * beat) * scale
             },
         )
         canvas.drawPath(
             mirrorPath,
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = accent
-                alpha = 90
+                alpha = (85 + (45 * mid).toInt()).coerceIn(60, 170)
                 style = Paint.Style.STROKE
                 strokeWidth = 1.6f * scale
             },
@@ -517,6 +563,8 @@ internal object ClipMusicOnlyVisualizer {
         typeface: Typeface,
         isPixel: Boolean,
         isRomantic: Boolean,
+        treble: Float,
+        beat: Float,
     ) {
         val count = 10
         val notePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -526,21 +574,21 @@ internal object ClipMusicOnlyVisualizer {
         val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG)
         for (i in 0 until count) {
             val hSeed = abs((seed * 31 + i * 73) % 1000) / 1000f
-            val cycle = ((timeMs * (0.00018f + (i % 3) * 0.00007f)) + hSeed) % 1f
+            val cycle = ((timeMs * (0.00018f + (i % 3) * 0.00007f + treble * 0.00005f)) + hSeed) % 1f
             val px = bounds.left + ((hSeed + 0.07f * sin(cycle * 2.0 * PI + i).toFloat()).coerceIn(0.05f, 0.95f)) * bounds.width()
             val py = bounds.bottom - cycle * bounds.height() * 0.92f
-            val alpha = (sin(cycle * PI).toFloat() * (if (i % 3 == 0) 130f else 82f)).toInt().coerceIn(0, 160)
+            val alpha = (sin(cycle * PI).toFloat() * ((if (i % 3 == 0) 125f else 80f) + 50f * beat)).toInt().coerceIn(0, 195)
 
             if (i % 3 == 0 && !isPixel) {
                 val glyph = if (i % 2 == 0) "♪" else "♫"
                 notePaint.color = if (isRomantic) highlight else accent
                 notePaint.alpha = alpha
-                notePaint.textSize = (16f + (i % 3) * 4f) * scale
+                notePaint.textSize = (16f + (i % 3) * 4f) * (1f + 0.14f * beat) * scale
                 canvas.drawText(glyph, px, py, notePaint)
             } else {
                 dotPaint.color = if (i % 2 == 0) accent else highlight
                 dotPaint.alpha = alpha
-                val r = (2.5f + (i % 3) * 1.4f) * scale
+                val r = (2.5f + (i % 3) * 1.4f) * (1f + 0.25f * treble) * scale
                 if (isPixel) {
                     canvas.drawRect(px - r, py - r, px + r, py + r, dotPaint)
                 } else {

@@ -103,231 +103,226 @@ fun ClipTimelineSection(
 ) {
     val haptics = LocalHapticFeedback.current
 
-    Column(
+    val lyricViewState = when {
+        isLoadingLyrics -> 0
+        lyrics.isEmpty() -> 1
+        else -> 2
+    }
+
+    LazyColumn(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = 16.dp, vertical = 4.dp),
+            .testTag("clip_timeline_scroll_list"),
+        contentPadding = PaddingValues(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         // Unified Timeline Control Deck Card
-        StudioSectionCard {
-            // Time range readout + From Start + Length pill
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = "${formatSecondsTenths(clipStartMs)}  →  ${formatSecondsTenths(clipEndMs)}",
-                        style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(6.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.tertiary),
-                        )
-                        Text(
-                            text = "Playhead ${formatSecondsTenths(previewPositionMs.coerceIn(clipStartMs, clipEndMs))}",
-                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                            color = MaterialTheme.colorScheme.tertiary,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
-                }
-
+        item(key = "timeline_controls") {
+            StudioSectionCard {
+                // Time range readout + From Start + Length pill
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    val replayInteraction = remember { MutableInteractionSource() }
-                    Surface(
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .height(36.dp)
-                            .clipPressScale(replayInteraction)
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable(interactionSource = replayInteraction) {
-                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onReplayFromStart()
-                            }
-                            .testTag("clip_timeline_replay_button"),
-                    ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "${formatSecondsTenths(clipStartMs)}  →  ${formatSecondsTenths(clipEndMs)}",
+                            style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            modifier = Modifier.padding(horizontal = 10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
                         ) {
-                            Icon(
-                                painter = painterResource(R.drawable.replay),
-                                contentDescription = stringResource(R.string.clip_replay_start),
-                                modifier = Modifier.size(15.dp),
+                            Box(
+                                modifier = Modifier
+                                    .size(6.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.tertiary),
                             )
                             Text(
-                                text = "From Start",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
+                                text = "Playhead ${formatSecondsTenths(previewPositionMs.coerceIn(clipStartMs, clipEndMs))}",
+                                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                color = MaterialTheme.colorScheme.tertiary,
+                                fontWeight = FontWeight.SemiBold,
                             )
                         }
                     }
 
-                    Surface(
-                        color = MaterialTheme.colorScheme.secondaryContainer,
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier
-                            .height(36.dp)
-                            .animateContentSize(),
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier.padding(horizontal = 10.dp),
+                        val replayInteraction = remember { MutableInteractionSource() }
+                        Surface(
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .height(36.dp)
+                                .clipPressScale(replayInteraction)
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable(interactionSource = replayInteraction) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onReplayFromStart()
+                                }
+                                .testTag("clip_timeline_replay_button"),
                         ) {
-                            val clipLenMs = (clipEndMs - clipStartMs).coerceAtLeast(1_000L)
-                            val lengthBadgeText = when {
-                                isFullMusic -> "Full • ${formatSecondsCompact(clipLenMs)}"
-                                clipLenMs >= 60_000L -> formatSecondsCompact(clipLenMs)
-                                else -> "%.1fs".format(clipLenMs / 1000f)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                modifier = Modifier.padding(horizontal = 10.dp),
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.replay),
+                                    contentDescription = stringResource(R.string.clip_replay_start),
+                                    modifier = Modifier.size(15.dp),
+                                )
+                                Text(
+                                    text = "From Start",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                )
                             }
-                            Text(
-                                text = lengthBadgeText,
-                                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            )
+                        }
+
+                        Surface(
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .height(36.dp)
+                                .animateContentSize(),
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.padding(horizontal = 10.dp),
+                            ) {
+                                val clipLenMs = (clipEndMs - clipStartMs).coerceAtLeast(1_000L)
+                                val lengthBadgeText = when {
+                                    isFullMusic -> "Full • ${formatSecondsCompact(clipLenMs)}"
+                                    clipLenMs >= 60_000L -> formatSecondsCompact(clipLenMs)
+                                    else -> "%.1fs".format(clipLenMs / 1000f)
+                                }
+                                Text(
+                                    text = lengthBadgeText,
+                                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                )
+                            }
                         }
                     }
                 }
-            }
 
-            // Dual-handle timeline with draggable & tappable playhead
-            DualHandleClipTimeline(
-                seed = songId,
-                songDurationMs = songDurationMs,
-                clipStartMs = clipStartMs,
-                clipEndMs = clipEndMs,
-                previewPositionMs = previewPositionMs,
-                onRangeChange = onRangeChange,
-                onRangeCommit = onRangeCommit,
-                onPlayheadScrub = onPlayheadScrub,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(78.dp)
-                    .testTag("clip_dual_handle_timeline"),
-            )
-
-            // Fine-tune +/- 0.5s precision nudge row
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                TrimNudgePair(
-                    label = stringResource(R.string.clip_trim_start_label),
-                    onMinus = {
-                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        val nextStart = (clipStartMs - 500L).coerceAtLeast(0L)
-                        onRangeChange(nextStart, clipEndMs, false)
-                    },
-                    onPlus = {
-                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        val nextStart = (clipStartMs + 500L).coerceAtMost(clipEndMs - 3_000L)
-                        onRangeChange(nextStart, clipEndMs, false)
-                    },
-                    tagPrefix = "start",
+                // Dual-handle timeline with draggable & tappable playhead
+                DualHandleClipTimeline(
+                    seed = songId,
+                    songDurationMs = songDurationMs,
+                    clipStartMs = clipStartMs,
+                    clipEndMs = clipEndMs,
+                    previewPositionMs = previewPositionMs,
+                    onRangeChange = onRangeChange,
+                    onRangeCommit = onRangeCommit,
+                    onPlayheadScrub = onPlayheadScrub,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(78.dp)
+                        .testTag("clip_dual_handle_timeline"),
                 )
-                TrimNudgePair(
-                    label = stringResource(R.string.clip_trim_end_label),
-                    onMinus = {
-                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        val nextEnd = (clipEndMs - 500L).coerceAtLeast(clipStartMs + 3_000L)
-                        onRangeChange(clipStartMs, nextEnd, false)
-                    },
-                    onPlus = {
-                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        val nextEnd = (clipEndMs + 500L).coerceAtMost(songDurationMs)
-                        onRangeChange(clipStartMs, nextEnd, false)
-                    },
-                    tagPrefix = "end",
-                )
-            }
 
-            Text(
-                text = stringResource(R.string.clip_timeline_gesture_hint),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+                // Fine-tune +/- 0.5s precision nudge row
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TrimNudgePair(
+                        label = stringResource(R.string.clip_trim_start_label),
+                        onMinus = {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            val nextStart = (clipStartMs - 500L).coerceAtLeast(0L)
+                            onRangeChange(nextStart, clipEndMs, false)
+                        },
+                        onPlus = {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            val nextStart = (clipStartMs + 500L).coerceAtMost(clipEndMs - 3_000L)
+                            onRangeChange(nextStart, clipEndMs, false)
+                        },
+                        tagPrefix = "start",
+                    )
+                    TrimNudgePair(
+                        label = stringResource(R.string.clip_trim_end_label),
+                        onMinus = {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            val nextEnd = (clipEndMs - 500L).coerceAtLeast(clipStartMs + 3_000L)
+                            onRangeChange(clipStartMs, nextEnd, false)
+                        },
+                        onPlus = {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            val nextEnd = (clipEndMs + 500L).coerceAtMost(songDurationMs)
+                            onRangeChange(clipStartMs, nextEnd, false)
+                        },
+                        tagPrefix = "end",
+                    )
+                }
 
-            // Adjustable max duration row
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
                 Text(
-                    text = stringResource(R.string.clip_max_duration_label),
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
+                    text = stringResource(R.string.clip_timeline_gesture_hint),
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Spacer(Modifier.width(10.dp))
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+
+                // Adjustable max duration row
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
-                    item(key = "full_music") {
-                        StudioSelectablePill(
-                            label = stringResource(R.string.clip_duration_full_music),
-                            selected = isFullMusic,
-                            leadingIconRes = R.drawable.music_note,
-                            onClick = {
-                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onSelectFullMusic()
-                            },
-                            modifier = Modifier.testTag("clip_duration_full_music"),
-                        )
-                    }
-                    items(MAX_DURATION_PRESETS_MS, key = { it.second }) { (presetMs, label) ->
-                        val selected = !isFullMusic && abs(maxClipDurationMs - presetMs) < 1000L
-                        StudioSelectablePill(
-                            label = label,
-                            selected = selected,
-                            onClick = {
-                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onMaxDurationChange(presetMs)
-                            },
-                            modifier = Modifier.testTag("clip_maxlen_$label"),
-                        )
+                    Text(
+                        text = stringResource(R.string.clip_max_duration_label),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        item(key = "full_music") {
+                            StudioSelectablePill(
+                                label = stringResource(R.string.clip_duration_full_music),
+                                selected = isFullMusic,
+                                leadingIconRes = R.drawable.music_note,
+                                onClick = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onSelectFullMusic()
+                                },
+                                modifier = Modifier.testTag("clip_duration_full_music"),
+                            )
+                        }
+                        items(MAX_DURATION_PRESETS_MS, key = { it.second }) { (presetMs, label) ->
+                            val selected = !isFullMusic && abs(maxClipDurationMs - presetMs) < 1000L
+                            StudioSelectablePill(
+                                label = label,
+                                selected = selected,
+                                onClick = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onMaxDurationChange(presetMs)
+                                },
+                                modifier = Modifier.testTag("clip_maxlen_$label"),
+                            )
+                        }
                     }
                 }
             }
         }
 
-        // Lyrics line selector or fallback notice with smooth state transitions
-        val lyricViewState = when {
-            isLoadingLyrics -> 0
-            lyrics.isEmpty() -> 1
-            else -> 2
-        }
-        AnimatedContent(
-            targetState = lyricViewState,
-            transitionSpec = {
-                fadeIn(tween(200)) togetherWith fadeOut(tween(150))
-            },
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f, fill = false),
-            label = "timeline_lyrics_state",
-        ) { stateKey ->
-            when (stateKey) {
-                0 -> {
+        // Lyrics line selector or fallback notice rendered directly inside the unified scrollable LazyColumn
+        when (lyricViewState) {
+            0 -> {
+                item(key = "lyrics_loading") {
                     StudioSectionCard {
                         Row(
                             modifier = Modifier
@@ -346,8 +341,10 @@ fun ClipTimelineSection(
                         }
                     }
                 }
+            }
 
-                1 -> {
+            1 -> {
+                item(key = "lyrics_empty") {
                     StudioSectionCard(
                         iconRes = R.drawable.music_note,
                         title = stringResource(R.string.clip_duration_full_music),
@@ -359,101 +356,95 @@ fun ClipTimelineSection(
                         )
                     }
                 }
+            }
 
-                else -> {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            text = stringResource(R.string.clip_tap_lyric_hint),
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 4.dp),
-                        )
+            else -> {
+                item(key = "lyrics_hint") {
+                    Text(
+                        text = stringResource(R.string.clip_tap_lyric_hint),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                    )
+                }
 
-                        LazyColumn(
-                            modifier = Modifier.fillMaxWidth(),
-                            contentPadding = PaddingValues(bottom = 16.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            items(lyrics, key = { it.index }) { line ->
-                                val inClip = line.endMs > clipStartMs && line.startMs < clipEndMs
-                                val isActive = previewPositionMs in line.startMs..line.endMs
+                items(lyrics, key = { it.index }) { line ->
+                    val inClip = line.endMs > clipStartMs && line.startMs < clipEndMs
+                    val isActive = previewPositionMs in line.startMs..line.endMs
 
-                                val rowBg by animateColorAsState(
-                                    targetValue = when {
-                                        isActive -> MaterialTheme.colorScheme.primaryContainer
-                                        inClip -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.52f)
-                                        else -> MaterialTheme.colorScheme.surfaceContainerLow
-                                    },
-                                    animationSpec = tween(180),
-                                    label = "lyric_row_bg",
-                                )
-                                val rowBorder by animateColorAsState(
-                                    targetValue = if (isActive) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.30f)
-                                    },
-                                    animationSpec = tween(180),
-                                    label = "lyric_row_border",
-                                )
+                    val rowBg by animateColorAsState(
+                        targetValue = when {
+                            isActive -> MaterialTheme.colorScheme.primaryContainer
+                            inClip -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.52f)
+                            else -> MaterialTheme.colorScheme.surfaceContainerLow
+                        },
+                        animationSpec = tween(180),
+                        label = "lyric_row_bg",
+                    )
+                    val rowBorder by animateColorAsState(
+                        targetValue = if (isActive) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.30f)
+                        },
+                        animationSpec = tween(180),
+                        label = "lyric_row_border",
+                    )
 
-                                Surface(
-                                    color = rowBg,
-                                    shape = RoundedCornerShape(14.dp),
-                                    border = BorderStroke(if (isActive) 1.5.dp else 1.dp, rowBorder),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .clickable {
-                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                            onSelectLyricLine(line)
-                                        }
-                                        .testTag("clip_lyric_line_${line.index}"),
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 12.dp, vertical = 11.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                    ) {
-                                        Surface(
-                                            color = if (isActive) {
-                                                MaterialTheme.colorScheme.primary
-                                            } else if (inClip) {
-                                                MaterialTheme.colorScheme.primaryContainer
-                                            } else {
-                                                MaterialTheme.colorScheme.surfaceContainerHigh
-                                            },
-                                            contentColor = if (isActive) {
-                                                MaterialTheme.colorScheme.onPrimary
-                                            } else if (inClip) {
-                                                MaterialTheme.colorScheme.onPrimaryContainer
-                                            } else {
-                                                MaterialTheme.colorScheme.onSurfaceVariant
-                                            },
-                                            shape = RoundedCornerShape(7.dp),
-                                        ) {
-                                            Text(
-                                                text = formatSecondsCompact(line.startMs),
-                                                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                                                fontWeight = FontWeight.Bold,
-                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
-                                            )
-                                        }
-                                        Text(
-                                            text = line.text,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = if (isActive || inClip) FontWeight.SemiBold else FontWeight.Normal,
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f),
-                                        )
-                                    }
-                                }
+                    Surface(
+                        color = rowBg,
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(if (isActive) 1.5.dp else 1.dp, rowBorder),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onSelectLyricLine(line)
                             }
+                            .testTag("clip_lyric_line_${line.index}"),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 11.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Surface(
+                                color = if (isActive) {
+                                    MaterialTheme.colorScheme.primary
+                                } else if (inClip) {
+                                    MaterialTheme.colorScheme.primaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerHigh
+                                },
+                                contentColor = if (isActive) {
+                                    MaterialTheme.colorScheme.onPrimary
+                                } else if (inClip) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                shape = RoundedCornerShape(7.dp),
+                            ) {
+                                Text(
+                                    text = formatSecondsCompact(line.startMs),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                                )
+                            }
+                            Text(
+                                text = line.text,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = if (isActive || inClip) FontWeight.SemiBold else FontWeight.Normal,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
                         }
                     }
                 }

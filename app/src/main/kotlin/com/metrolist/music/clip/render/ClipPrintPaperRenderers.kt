@@ -262,16 +262,20 @@ internal object ClipPrintPaperRenderers {
         val margin = 44f * scale
         val topRuleY = margin + 40f * scale
         val botRuleY = h - margin - 42f * scale
-        val ink = 0xFF0F172A.toInt()
-        val rulePaint = Paint().apply { color = 0x2A0F172A; strokeWidth = 1.6f * scale }
+        val darkBg = ClipRenderPrimitives.isBackgroundDark(input)
+        val ink = if (darkBg) 0xFFF8FAFC.toInt() else 0xFF0F172A.toInt()
+        val rulePaint = Paint().apply { color = if (darkBg) 0x44FFFFFF else 0x2A0F172A; strokeWidth = 1.6f * scale }
 
         canvas.drawLine(margin, topRuleY, w - margin, topRuleY, rulePaint)
         canvas.drawLine(margin, botRuleY, w - margin, botRuleY, rulePaint)
         canvas.drawText("NO. 01", margin, margin + 24f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = input.effectiveAccentColor; textSize = 19f * scale; this.typeface = Typeface.create(typeface, Typeface.BOLD) })
-        canvas.drawText("SWISS EDITION", w - margin, margin + 24f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF64748B.toInt(); textSize = 15f * scale; this.typeface = typeface; textAlign = Paint.Align.RIGHT; letterSpacing = 0.14f })
+        canvas.drawText("SWISS EDITION", w - margin, margin + 24f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (darkBg) 0xFFCBD5E1.toInt() else 0xFF64748B.toInt(); textSize = 15f * scale; this.typeface = typeface; textAlign = Paint.Align.RIGHT; letterSpacing = 0.14f })
 
         val footY = (botRuleY + h - margin * 0.45f) * 0.5f
-        ClipRenderPrimitives.drawInlineBranding(canvas, w * 0.5f, footY, w - margin * 2f, scale, input, ink, input.effectiveAccentColor, typeface, textSizeSp = 23f)
+        ClipRenderPrimitives.drawInlineBranding(
+            canvas, w * 0.5f, footY, w - margin * 2f, scale, input, ink, input.effectiveAccentColor, typeface,
+            textSizeSp = 23f, shadowColor = if (darkBg) 0x88000000.toInt() else null,
+        )
 
         val inner = RectF(margin, topRuleY + 20f * scale, w - margin, botRuleY - 20f * scale)
         return ClipLayoutTemplates.bottomBarPlayerLayout(
@@ -283,6 +287,7 @@ internal object ClipPrintPaperRenderers {
             coverShape = ClipCoverShape.ARCH,
             coverBorderColor = input.effectiveAccentColor,
             trackInfoStyle = ClipTrackInfoStyle.MINIMAL_CREDIT,
+            lyricTextShadowColor = if (darkBg) 0xAA000000.toInt() else null,
         )
     }
 
@@ -346,14 +351,17 @@ internal object ClipPrintPaperRenderers {
         } else {
             RectF(w * 0.08f, frameRect.bottom + 14f * scale, w * 0.92f, h * 0.94f)
         }
+        val darkBg = ClipRenderPrimitives.isBackgroundDark(input)
+        val headerInk = if (darkBg) 0xFFF8FAFC.toInt() else 0xFF1C1917.toInt()
         return ClipRenderPrimitives.computeAdaptiveLayout(
             inner = inner,
             scale = scale,
             input = input,
-            headerColor = 0xFF1C1917.toInt(),
+            headerColor = headerInk,
             suppressDefaultCoverCard = true,
             lyricPresentation = ClipLyricPresentation.HANDWRITTEN_STAGGER_NOTES,
             trackInfoStyle = ClipTrackInfoStyle.MINIMAL_CREDIT,
+            lyricTextShadowColor = if (darkBg) 0xAA000000.toInt() else null,
         ).copy(forceCenterHeaderText = true)
     }
 

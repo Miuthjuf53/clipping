@@ -44,6 +44,29 @@ object ClipAudioExtractor {
             .build()
     }
 
+    suspend fun copyCachedAudioIfAvailable(
+        songId: String,
+        downloadCache: Cache,
+        playerCache: Cache,
+        workDir: File,
+    ): File? = withContext(Dispatchers.IO) {
+        if (songId.isBlank()) return@withContext null
+        workDir.mkdirs()
+        val outputFile = File(workDir, "clip_audio_src_$songId.bin")
+        if (outputFile.exists() && isValidAudioFile(outputFile)) {
+            return@withContext outputFile
+        }
+        outputFile.delete()
+
+        if (tryCopyFullyCached(downloadCache, songId, outputFile)) {
+            return@withContext outputFile
+        }
+        if (tryCopyFullyCached(playerCache, songId, outputFile)) {
+            return@withContext outputFile
+        }
+        null
+    }
+
     suspend fun extractAudioToTempFile(
         context: Context,
         songId: String,

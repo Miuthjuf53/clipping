@@ -25,10 +25,15 @@ internal object ClipNeonWorldRenderers {
         timeMs: Long,
         typeface: Typeface,
     ): ClipContentRegion {
+        val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
         val horizonY = h * 0.62f
         if (input.customization.backgroundStyle == ClipBackgroundStyle.THEME_DEFAULT) {
-            ClipAtmosphericEffects.drawTwinklingStars(canvas, w, horizonY * 0.85f, scale, timeMs, 0xFFE2E8F0.toInt(), count = 28, includeShootingStar = false)
-            val sunR = min(w, h) * 0.24f
+            ClipAtmosphericEffects.drawTwinklingStars(
+                canvas, w, horizonY * 0.85f, scale, timeMs, 0xFFE2E8F0.toInt(),
+                count = 28, includeShootingStar = false,
+                audioEnergy = reactive.energy, audioBeat = reactive.beatPulse, audioTreble = reactive.treble,
+            )
+            val sunR = min(w, h) * 0.24f * (1f + 0.08f * reactive.bass + 0.04f * reactive.beatPulse)
             val sunPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 shader = LinearGradient(
                     w / 2f, horizonY - sunR, w / 2f, horizonY + sunR * 0.2f,
@@ -58,11 +63,12 @@ internal object ClipNeonWorldRenderers {
             }
             canvas.drawPath(mtnPath, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xCC0D0522.toInt() })
             canvas.drawPath(mtnPath, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = 0xFF00F5FF.toInt(); style = Paint.Style.STROKE; strokeWidth = 2f * scale
+                color = 0xFF00F5FF.toInt(); style = Paint.Style.STROKE; strokeWidth = (2f + 1.2f * reactive.treble) * scale
             })
 
+            val gridAlpha = (0xA4 + (0x50 * reactive.energy).toInt()).coerceIn(0x88, 0xFF)
             val gridPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = 0xAAFF2A9D.toInt(); strokeWidth = 2.4f * scale
+                color = (gridAlpha shl 24) or 0x00FF2A9D; strokeWidth = (2.4f + 1.1f * reactive.bass) * scale
             }
             canvas.drawLine(0f, horizonY, w, horizonY, gridPaint)
             val scroll = ((timeMs % 1200L) / 1200f)
@@ -78,8 +84,8 @@ internal object ClipNeonWorldRenderers {
 
         val pad = 34f * scale
         val neonPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFF00F5FF.toInt(); strokeWidth = 2.5f * scale
-            setShadowLayer(12f * scale, 0f, 0f, 0xFF00F5FF.toInt())
+            color = 0xFF00F5FF.toInt(); strokeWidth = (2.5f + 1.2f * reactive.beatPulse) * scale
+            setShadowLayer((12f + 10f * reactive.beatPulse) * scale, 0f, 0f, 0xFF00F5FF.toInt())
         }
         canvas.drawLine(pad, pad, w - pad, pad, neonPaint)
 
@@ -115,7 +121,8 @@ internal object ClipNeonWorldRenderers {
                 val laserSweep = (sin(timeMs * 0.0018) * 0.5 + 0.5).toFloat()
                 ClipDepth3dEffects.drawLightBeamCone(
                     fg, w * 0.5f, horizonY, w * (0.25f + laserSweep * 0.5f), 0f,
-                    w * 0.24f, 0x00F5FF, peakAlpha = 26,
+                    w * (0.24f + 0.08f * reactive.bass), 0x00F5FF,
+                    peakAlpha = (24 + 44 * reactive.beatPulse + 24 * reactive.energy).toInt().coerceIn(20, 96),
                 )
                 ClipDepth3dEffects.drawCornerVignette(fg, w, h, strengthAlpha = 75)
             },
@@ -131,9 +138,11 @@ internal object ClipNeonWorldRenderers {
         timeMs: Long,
         typeface: Typeface,
     ): ClipContentRegion {
+        val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
         if (input.customization.backgroundStyle == ClipBackgroundStyle.THEME_DEFAULT) {
             val horizonY = h * 0.68f
-            val gridPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x88FFFFFF.toInt(); strokeWidth = 2.4f * scale }
+            val gridA = (0x78 + (0x54 * reactive.energy).toInt()).coerceIn(0x60, 0xD8)
+            val gridPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = (gridA shl 24) or 0x00FFFFFF; strokeWidth = (2.2f + 0.8f * reactive.bass) * scale }
             canvas.drawRect(0f, horizonY, w, h, Paint().apply { color = 0x66190934 })
             val scroll = ((timeMs % 1600L) / 1600f)
             for (i in 0..7) {
@@ -144,8 +153,8 @@ internal object ClipNeonWorldRenderers {
             for (i in -6..6) {
                 canvas.drawLine(w / 2f + i * w * 0.05f, horizonY, w / 2f + i * w * 0.25f, h, gridPaint)
             }
-            val orbR = 54f * scale
-            val orbY = h * 0.14f + sin(timeMs * 0.002).toFloat() * 10f * scale
+            val orbR = 54f * scale * (1f + 0.14f * reactive.bass + 0.06f * reactive.beatPulse)
+            val orbY = h * 0.14f + sin(timeMs * 0.002).toFloat() * 10f * scale - reactive.energy * 6f * scale
             canvas.drawCircle(w * 0.84f, orbY, orbR, Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 shader = LinearGradient(w * 0.8f, orbY - orbR, w * 0.9f, orbY + orbR, 0xFF00F5D4.toInt(), 0xFFFF6EC7.toInt(), Shader.TileMode.CLAMP)
             })
@@ -230,15 +239,17 @@ internal object ClipNeonWorldRenderers {
         canvas.drawLine(sign.left + 80f * scale, 0f, sign.left + 80f * scale, sign.top, chainP)
         canvas.drawLine(sign.right - 80f * scale, 0f, sign.right - 80f * scale, sign.top, chainP)
 
-        val pulse = 0.85f + 0.15f * sin(timeMs * 0.005).toFloat()
+        val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
+        val pulse = (0.80f + 0.08f * sin(timeMs * 0.005).toFloat() + 0.22f * reactive.beatPulse + 0.10f * reactive.energy).coerceIn(0.65f, 1.15f)
         canvas.drawRoundRect(sign, 30f * scale, 30f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFFFF2E93.toInt(); alpha = (230 * pulse).toInt(); style = Paint.Style.STROKE; strokeWidth = 5f * scale
-            setShadowLayer(18f * scale, 0f, 0f, 0xFFFF2E93.toInt())
+            color = 0xFFFF2E93.toInt(); alpha = (210 * pulse).toInt().coerceIn(135, 255); style = Paint.Style.STROKE; strokeWidth = (5f + 1.6f * reactive.beatPulse) * scale
+            setShadowLayer((18f + 12f * reactive.energy) * scale, 0f, 0f, 0xFFFF2E93.toInt())
         })
         val innerTube = RectF(sign.left + 12f * scale, sign.top + 12f * scale, sign.right - 12f * scale, sign.bottom - 12f * scale)
         canvas.drawRoundRect(innerTube, 22f * scale, 22f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFF38BDF8.toInt(); style = Paint.Style.STROKE; strokeWidth = 2.5f * scale
-            setShadowLayer(10f * scale, 0f, 0f, 0xFF38BDF8.toInt())
+            color = 0xFF38BDF8.toInt(); alpha = (180 + 75 * reactive.treble).toInt().coerceIn(150, 255)
+            style = Paint.Style.STROKE; strokeWidth = (2.5f + reactive.treble) * scale
+            setShadowLayer((10f + 8f * reactive.treble) * scale, 0f, 0f, 0xFF38BDF8.toInt())
         })
 
         val marqY = innerTube.top + 34f * scale
@@ -269,7 +280,7 @@ internal object ClipNeonWorldRenderers {
             foregroundOverlay = { fg ->
                 ClipDepth3dEffects.drawLightBeamCone(
                     fg, innerTube.centerX(), innerTube.top, innerTube.centerX(), innerTube.bottom,
-                    innerTube.width() * 0.45f, 0xFF2E93, peakAlpha = (24 * pulse).toInt(),
+                    innerTube.width() * 0.45f, 0xFF2E93, peakAlpha = (24 * pulse + 34 * reactive.beatPulse).toInt().coerceIn(18, 86),
                 )
                 ClipDepth3dEffects.drawCornerVignette(fg, w, h, strengthAlpha = 85)
             },
@@ -306,13 +317,16 @@ internal object ClipNeonWorldRenderers {
             color = 0xFF00F5FF.toInt(); textSize = 18f * scale; this.typeface = typeface; textAlign = Paint.Align.RIGHT
         })
 
+        val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
         // Animated mini equalizer floor strip just above bottom dock
         val eqY = stage.bottom - 134f * scale
-        val eqP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x4400F5FF }
+        val eqP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x5500F5FF }
         val cols = 20
         val slot = stage.width() / cols
         for (i in 0 until cols) {
-            val bh = (12f + 26f * absSin(timeMs * 0.008 + i * 0.6)) * scale
+            val band = reactive.band(i)
+            val bh = (10f + 40f * band + 14f * reactive.beatPulse) * scale
+            eqP.alpha = (60 + 135 * band).toInt().coerceIn(50, 210)
             canvas.drawRect(stage.left + i * slot + 3f * scale, eqY - bh, stage.left + (i + 1) * slot - 3f * scale, eqY, eqP)
         }
 
@@ -331,11 +345,11 @@ internal object ClipNeonWorldRenderers {
             foregroundOverlay = { fg ->
                 ClipDepth3dEffects.drawLightBeamCone(
                     fg, w * 0.18f, 0f, w * (0.42f + sweep * 0.22f), h,
-                    w * 0.22f, 0xFF2A9D, peakAlpha = 38,
+                    w * 0.22f, 0xFF2A9D, peakAlpha = (36 + 44 * reactive.beatPulse + 22 * reactive.energy).toInt().coerceIn(28, 108),
                 )
                 ClipDepth3dEffects.drawLightBeamCone(
                     fg, w * 0.82f, 0f, w * (0.58f - sweep * 0.22f), h,
-                    w * 0.22f, 0x00F5FF, peakAlpha = 36,
+                    w * 0.22f, 0x00F5FF, peakAlpha = (34 + 40 * reactive.treble + 20 * reactive.beatPulse).toInt().coerceIn(26, 100),
                 )
             },
         )
@@ -356,17 +370,27 @@ internal object ClipNeonWorldRenderers {
             color = 0xFF38BDF8.toInt(); style = Paint.Style.STROKE; strokeWidth = 2.5f * scale
         })
 
-        val radR = min(hud.width(), hud.height()) * 0.28f
-        val ringP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x2638BDF8; style = Paint.Style.STROKE; strokeWidth = 1.8f * scale }
+        val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
+        val radR = min(hud.width(), hud.height()) * (0.28f + 0.04f * reactive.bass)
+        val ringP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFF38BDF8.toInt()
+            alpha = (38 + 48 * reactive.energy).toInt().coerceIn(28, 110)
+            style = Paint.Style.STROKE
+            strokeWidth = (1.8f + 1.0f * reactive.beatPulse) * scale
+        }
         canvas.drawCircle(hud.centerX(), hud.centerY(), radR, ringP)
         canvas.drawCircle(hud.centerX(), hud.centerY(), radR * 0.65f, ringP)
         val sweepRad = Math.toRadians(((timeMs / 16f) % 360f).toDouble())
+        val tipX = hud.centerX() + cos(sweepRad).toFloat() * radR
+        val tipY = hud.centerY() + sin(sweepRad).toFloat() * radR
         canvas.drawLine(
             hud.centerX(), hud.centerY(),
-            hud.centerX() + cos(sweepRad).toFloat() * radR,
-            hud.centerY() + sin(sweepRad).toFloat() * radR,
-            Paint().apply { color = 0x5538BDF8; strokeWidth = 2.5f * scale }
+            tipX, tipY,
+            Paint().apply { color = 0xFF38BDF8.toInt(); alpha = (85 + 90 * reactive.beatPulse).toInt().coerceIn(70, 210); strokeWidth = 2.5f * scale }
         )
+        canvas.drawCircle(tipX, tipY, (4f + 4f * reactive.beatPulse) * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFF22C55E.toInt(); alpha = (130 + 110 * reactive.energy).toInt().coerceIn(100, 245)
+        })
 
         val topBar = RectF(hud.left + 16f * scale, hud.top + 14f * scale, hud.right - 16f * scale, hud.top + 58f * scale)
         val drewBrand = ClipRenderPrimitives.drawInlineBranding(

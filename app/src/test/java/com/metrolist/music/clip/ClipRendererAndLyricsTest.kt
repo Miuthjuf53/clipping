@@ -55,10 +55,10 @@ class ClipRendererAndLyricsTest {
     }
 
     @Test
-    fun `all 74 themes and mood categories are unique and well-populated`() {
-        assertEquals(74, ClipThemes.all.size)
-        assertEquals(74, ClipThemes.all.map { it.id }.toSet().size)
-        assertEquals(74, ClipThemes.all.map { it.frameStyle }.toSet().size)
+    fun `all 82 themes and mood categories are unique and well-populated`() {
+        assertEquals(82, ClipThemes.all.size)
+        assertEquals(82, ClipThemes.all.map { it.id }.toSet().size)
+        assertEquals(82, ClipThemes.all.map { it.frameStyle }.toSet().size)
 
         ClipThemeMood.entries
             .filter { it != ClipThemeMood.ALL }
@@ -81,7 +81,7 @@ class ClipRendererAndLyricsTest {
     }
 
     @Test
-    fun `all 74 themes render cleanly across all aspect ratios and lyric modes`() {
+    fun `all 82 themes render cleanly across all aspect ratios and lyric modes`() {
         val appContext = ApplicationProvider.getApplicationContext<android.app.Application>()
         val typefaceCache = ClipTypefaceCache(appContext)
 
@@ -167,7 +167,7 @@ class ClipRendererAndLyricsTest {
     }
 
     @Test
-    fun `all 74 redesigned themes exhibit diverse lyric presentations and foreground depth overlays`() {
+    fun `all 82 redesigned themes exhibit diverse lyric presentations and foreground depth overlays`() {
         val appContext = ApplicationProvider.getApplicationContext<android.app.Application>()
         val typefaceCache = ClipTypefaceCache(appContext)
         val lyrics = ClipLyricsProcessor.processRawLyrics(
@@ -285,7 +285,7 @@ class ClipRendererAndLyricsTest {
     }
 
     @Test
-    fun `promotional thumbnail generator creates 1280x720 images across all 74 themes and 7 poster styles`() {
+    fun `promotional thumbnail generator creates 1280x720 images across all 82 themes and 9 poster styles`() {
         val appContext = ApplicationProvider.getApplicationContext<android.app.Application>()
         val typefaceCache = ClipTypefaceCache(appContext)
 
@@ -392,6 +392,98 @@ class ClipRendererAndLyricsTest {
         val customized = state.copy(customYouTubeVideoTitle = "Custom Title Override")
         assertEquals("Custom Title Override", customized.effectiveYouTubeVideoTitle)
         assertTrue(customized.buildCopyAllSummary().contains("Custom Title Override"))
+
+        val instrumentalState = state.copy(lyrics = emptyList())
+        assertEquals("Neon Echoes - Luna Ray | Audio Visualizer", instrumentalState.effectiveYouTubeVideoTitle)
+        assertTrue(!instrumentalState.effectiveYouTubeVideoTitle.contains("Official", ignoreCase = true))
+        assertTrue(!instrumentalState.effectiveYouTubeDescription.contains("Official", ignoreCase = true))
+    }
+
+    @Test
+    fun `borderless light themes under album blur and luminous themes resolve dark lyric stage contrast`() {
+        val appContext = ApplicationProvider.getApplicationContext<android.app.Application>()
+        val typefaceCache = ClipTypefaceCache(appContext)
+        val lyrics = ClipLyricsProcessor.processRawLyrics(
+            "[00:05.00]Glowing contrast line\n[00:09.00]Crystal clear typography",
+            songDurationMs = 30_000L,
+        )
+        val cover = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply {
+            eraseColor(Color.DKGRAY)
+        }
+
+        val borderlessLightIds = listOf(
+            "minimal_clean",
+            "polaroid_wall",
+            "swiss_brutalist",
+            "botanical_herbarium",
+            "risograph_duotone",
+            "ukiyo_woodblock",
+            "watercolor_wash",
+            "cherry_blossom_spring",
+        )
+        borderlessLightIds.forEach { id ->
+            val theme = ClipThemes.byId(id)
+            val input = ClipRenderInput(
+                songId = "blur_$id",
+                title = "Album Blur Check",
+                artist = "Artist",
+                albumTitle = null,
+                coverArt = cover,
+                blurredCoverArt = cover,
+                lyrics = lyrics,
+                clipStartMs = 0L,
+                clipEndMs = 15_000L,
+                songDurationMs = 30_000L,
+                theme = theme,
+                customization = ClipCustomization(
+                    backgroundStyle = com.metrolist.music.clip.model.ClipBackgroundStyle.ALBUM_BLUR,
+                ),
+                branding = ClipBranding(handle = "@fanpage"),
+                aspectRatio = AspectRatioOption.LANDSCAPE_16_9,
+            )
+            assertTrue(
+                "Borderless theme $id with ALBUM_BLUR should use dark lyric stage",
+                com.metrolist.music.clip.render.ClipRenderPrimitives.isLyricStageDark(input),
+            )
+            val bmp = Bitmap.createBitmap(320, 180, Bitmap.Config.ARGB_8888)
+            ClipFrameRenderer.drawFrame(Canvas(bmp), 320, 180, input, 6_000L, typefaceCache)
+            bmp.recycle()
+        }
+
+        val luminousIds = listOf(
+            "prism_caustic_glass",
+            "velvet_stage_spotlight",
+            "lantern_river_night",
+            "moonlit_tidepool",
+            "neon_rain_puddle",
+            "opal_aurora_pearl",
+            "solar_halo_corona",
+            "amber_laser_grid",
+        )
+        luminousIds.forEach { id ->
+            val theme = ClipThemes.byId(id)
+            val input = ClipRenderInput(
+                songId = "lum_$id",
+                title = "Luminous Stage",
+                artist = "Artist",
+                albumTitle = null,
+                coverArt = cover,
+                blurredCoverArt = cover,
+                lyrics = lyrics,
+                clipStartMs = 0L,
+                clipEndMs = 15_000L,
+                songDurationMs = 30_000L,
+                theme = theme,
+                customization = ClipCustomization(),
+                branding = ClipBranding(handle = "@lum"),
+                aspectRatio = AspectRatioOption.SQUARE,
+            )
+            assertTrue(
+                "Luminous theme $id should resolve dark lyric stage",
+                com.metrolist.music.clip.render.ClipRenderPrimitives.isLyricStageDark(input),
+            )
+        }
+        cover.recycle()
     }
 
     @Test

@@ -76,6 +76,14 @@ object ClipThemes {
         UkiyoWoodblockTheme,
         FmBroadcastDeckTheme,
         FrostedGlassPrismTheme,
+        PrismCausticGlassTheme,
+        VelvetStageSpotlightTheme,
+        LanternRiverNightTheme,
+        MoonlitTidepoolTheme,
+        NeonRainPuddleTheme,
+        OpalAuroraPearlTheme,
+        SolarHaloCoronaTheme,
+        AmberLaserGridTheme,
     )
 
     fun byId(id: String): ClipThemeConfig =

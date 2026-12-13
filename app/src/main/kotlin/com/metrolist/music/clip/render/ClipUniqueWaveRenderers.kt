@@ -31,7 +31,8 @@ internal object ClipUniqueWaveRenderers {
         val margin = 28f * scale
         val headerH = 82f * scale
         val redBandW = (w - margin * 2f) * 0.34f
-        val ink = 0xFF141414.toInt()
+        val darkBg = ClipRenderPrimitives.isBackgroundDark(input)
+        val ink = if (darkBg) 0xFFF8FAFC.toInt() else 0xFF141414.toInt()
         val vermilion = input.effectiveAccentColor
 
         // Bold Swiss asymmetric color block top-left
@@ -61,13 +62,14 @@ internal object ClipUniqueWaveRenderers {
         )
 
         // Rotating Bauhaus geometric emblem top-right
+        val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
         val geoCx = w - margin - 42f * scale
         val geoCy = margin + headerH * 0.5f
-        val pulse = 1f + 0.08f * sin(timeMs * 0.0028).toFloat()
+        val pulse = 1f + 0.08f * sin(timeMs * 0.0028).toFloat() + 0.16f * reactive.beatPulse + 0.08f * reactive.bass
         canvas.drawCircle(geoCx, geoCy, 18f * scale * pulse, Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = ink
         })
-        canvas.drawCircle(geoCx - 10f * scale, geoCy, 8f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        canvas.drawCircle(geoCx - 10f * scale, geoCy, 8f * scale * (1f + 0.14f * reactive.energy), Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = vermilion
         })
 
@@ -86,7 +88,7 @@ internal object ClipUniqueWaveRenderers {
             textSizeSp = 20f,
             align = Paint.Align.LEFT,
             circularLogo = false,
-            shadowColor = null,
+            shadowColor = if (darkBg) 0x88000000.toInt() else null,
         )
         if (!drewBrand) {
             canvas.drawText(
@@ -110,7 +112,7 @@ internal object ClipUniqueWaveRenderers {
             footTop + 27f * scale,
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = ink
-                alpha = 180
+                alpha = 200
                 textSize = 15f * scale
                 this.typeface = typeface
             },
@@ -129,7 +131,7 @@ internal object ClipUniqueWaveRenderers {
             coverBorderColor = ink,
             trackInfoStyle = ClipTrackInfoStyle.NEWS_BYLINE,
             coverTiltYDeg = 0f,
-            lyricTextShadowColor = null,
+            lyricTextShadowColor = if (darkBg) 0xAA000000.toInt() else null,
         )
     }
 
@@ -143,8 +145,9 @@ internal object ClipUniqueWaveRenderers {
         typeface: Typeface,
     ): ClipContentRegion {
         val margin = 30f * scale
-        val olive = 0xFF3E563C.toInt()
-        val ink = 0xFF213321.toInt()
+        val darkBg = ClipRenderPrimitives.isBackgroundDark(input)
+        val olive = if (darkBg) 0xFFA7F3D0.toInt() else 0xFF3E563C.toInt()
+        val ink = if (darkBg) 0xFFF8FAFC.toInt() else 0xFF213321.toInt()
 
         // Double archival botanical border
         canvas.drawRect(margin, margin, w - margin, h - margin, Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -159,10 +162,11 @@ internal object ClipUniqueWaveRenderers {
             strokeWidth = 1.2f * scale
         })
 
+        val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
         // Gently swaying pressed botanical stems at bottom corners
-        val sway = sin(timeMs * 0.0014).toFloat() * 6f * scale
-        drawPressedFernStem(canvas, margin + 22f * scale, h - margin - 18f * scale, -32f, 150f * scale + sway * 0.3f, scale, olive, 85)
-        drawPressedFernStem(canvas, w - margin - 22f * scale, margin + 26f * scale, 148f, 130f * scale - sway * 0.3f, scale, olive, 75)
+        val sway = sin(timeMs * 0.0014).toFloat() * (6f + 5f * reactive.energy) * scale
+        drawPressedFernStem(canvas, margin + 22f * scale, h - margin - 18f * scale, -32f, 150f * scale + sway * 0.3f, scale, olive, (82 + 40 * reactive.energy).toInt())
+        drawPressedFernStem(canvas, w - margin - 22f * scale, margin + 26f * scale, 148f, 130f * scale - sway * 0.3f, scale, olive, (74 + 36 * reactive.energy).toInt())
 
         // Museum specimen header plaque
         val hdrY = margin + 32f * scale
@@ -199,7 +203,7 @@ internal object ClipUniqueWaveRenderers {
             textSizeSp = 21f,
             drawSideRules = true,
             ruleColor = olive,
-            shadowColor = null,
+            shadowColor = if (darkBg) 0x88000000.toInt() else null,
         )
         if (!drewBrand) {
             canvas.drawText(
@@ -235,7 +239,7 @@ internal object ClipUniqueWaveRenderers {
                 for (i in 0 until 7) {
                     val px = ((i * 197 + (timeMs * 0.018).toInt()) % w.toInt()).toFloat()
                     val py = ((i * 139 + (timeMs * 0.012).toInt()) % h.toInt()).toFloat()
-                    p.alpha = 55
+                    p.alpha = (55 + 65 * reactive.treble).toInt().coerceIn(45, 160)
                     fg.drawOval(RectF(px, py, px + 8f * scale, py + 4f * scale), p)
                 }
             },
@@ -251,9 +255,10 @@ internal object ClipUniqueWaveRenderers {
         timeMs: Long,
         typeface: Typeface,
     ): ClipContentRegion {
-        val cobalt = 0xFF1D4ED8.toInt()
+        val darkBg = ClipRenderPrimitives.isBackgroundDark(input)
+        val cobalt = if (darkBg) 0xFF60A5FA.toInt() else 0xFF1D4ED8.toInt()
         val magenta = input.effectiveAccentColor
-        val paperInk = 0xFF1E293B.toInt()
+        val paperInk = if (darkBg) 0xFFF8FAFC.toInt() else 0xFF1E293B.toInt()
 
         // Coarse Risograph halftone dot band across top & bottom
         val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = cobalt; alpha = 26 }
@@ -271,14 +276,15 @@ internal object ClipUniqueWaveRenderers {
         }
 
         // Deliberate misregistered Risograph offset ink plates
-        val shift = (sin(timeMs * 0.0022).toFloat() * 4f + 6f) * scale
+        val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
+        val shift = (sin(timeMs * 0.0022).toFloat() * 4f + 5f + 6f * reactive.beatPulse) * scale
         val frameRectA = RectF(34f * scale - shift, 34f * scale - shift * 0.5f, w - 34f * scale - shift, h - 34f * scale - shift * 0.5f)
         val frameRectB = RectF(34f * scale + shift, 34f * scale + shift * 0.5f, w - 34f * scale + shift, h - 34f * scale + shift * 0.5f)
         canvas.drawRoundRect(frameRectA, 14f * scale, 14f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = cobalt; alpha = 165; style = Paint.Style.STROKE; strokeWidth = 3f * scale
+            color = cobalt; alpha = (165 + 65 * reactive.energy).toInt().coerceIn(145, 240); style = Paint.Style.STROKE; strokeWidth = 3f * scale
         })
         canvas.drawRoundRect(frameRectB, 14f * scale, 14f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = magenta; alpha = 175; style = Paint.Style.STROKE; strokeWidth = 3f * scale
+            color = magenta; alpha = (175 + 65 * reactive.beatPulse).toInt().coerceIn(150, 245); style = Paint.Style.STROKE; strokeWidth = 3f * scale
         })
 
         // Registration ink bars top-right
@@ -340,7 +346,7 @@ internal object ClipUniqueWaveRenderers {
             coverTiltYDeg = 6f,
             lyricAlign = Paint.Align.CENTER,
             lyricRotationDeg = -2.2f,
-            lyricTextShadowColor = null,
+            lyricTextShadowColor = if (darkBg) 0xAA000000.toInt() else null,
         )
     }
 
@@ -358,16 +364,18 @@ internal object ClipUniqueWaveRenderers {
         val m = 26f * scale
 
         // Radiating Art Deco sunburst rays from top center
+        val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
         val originX = w * 0.5f
         val originY = h * 0.14f
         val rayPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = gold
-            strokeWidth = 1.6f * scale
+            strokeWidth = (1.6f + 1.0f * reactive.treble) * scale
         }
         val rayLen = maxOf(w, h) * 1.1f
         for (i in -8..8) {
+            val band = reactive.band(abs(i))
             val angle = (PI / 2.0) + i * 0.11 + sin(timeMs * 0.0005) * 0.02
-            rayPaint.alpha = (28 - abs(i) * 2).coerceAtLeast(10)
+            rayPaint.alpha = ((28 - abs(i) * 2).coerceAtLeast(10) + (55 * band + 25 * reactive.beatPulse).toInt()).coerceIn(10, 125)
             canvas.drawLine(
                 originX,
                 originY,
@@ -446,7 +454,10 @@ internal object ClipUniqueWaveRenderers {
             trackInfoStyle = ClipTrackInfoStyle.MINIMAL_CREDIT,
             lyricTextShadowColor = 0xCC000000.toInt(),
             foregroundOverlay = { fg ->
-                ClipAtmosphericEffects.drawCandleGlowAndEmbers(fg, w, h, scale, timeMs, brightGold, emberCount = 14)
+                ClipAtmosphericEffects.drawCandleGlowAndEmbers(
+                    fg, w, h, scale, timeMs, brightGold, emberCount = 14,
+                    audioEnergy = reactive.energy, audioBeat = reactive.beatPulse, audioTreble = reactive.treble,
+                )
             },
         )
     }
@@ -465,16 +476,17 @@ internal object ClipUniqueWaveRenderers {
         val splitY = h * 0.24f
 
         // Upper stark bright architectural header block
+        val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
         canvas.drawRect(0f, 0f, w, splitY, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = bone })
-        // Pulsing acid-lime seam bar
-        val pulseW = (w * (0.28f + 0.10f * sin(timeMs * 0.004).toFloat())).coerceIn(w * 0.15f, w * 0.5f)
+        // Audio-reactive acid-lime seam bar
+        val pulseW = (w * (0.20f + 0.56f * reactive.intensity + 0.18f * reactive.beatPulse)).coerceIn(w * 0.14f, w * 0.94f)
         canvas.drawRect(0f, splitY - 5f * scale, w, splitY + 3f * scale, Paint().apply { color = 0x33A3E635 })
         canvas.drawRect(0f, splitY - 5f * scale, pulseW, splitY + 3f * scale, Paint().apply { color = lime })
 
         // Studio crop marks across corners
         val reticlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = lime
-            strokeWidth = 2f * scale
+            strokeWidth = (2f + 1.2f * reactive.beatPulse) * scale
         }
         val rx = 28f * scale
         val ry = splitY + 26f * scale
@@ -548,23 +560,26 @@ internal object ClipUniqueWaveRenderers {
         timeMs: Long,
         typeface: Typeface,
     ): ClipContentRegion {
+        val darkBg = ClipRenderPrimitives.isBackgroundDark(input)
         val indigo = 0xFF172554.toInt()
+        val frameInk = if (darkBg) 0xFF93C5FD.toInt() else indigo
         val midBlue = 0xFF1D4ED8.toInt()
         val vermilion = 0xFFC81E1E.toInt()
 
         // Rising vermilion sun
+        val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
         val sunCx = w * 0.78f
         val sunCy = h * 0.24f
-        val sunR = min(w, h) * 0.11f
+        val sunR = min(w, h) * 0.11f * (1f + 0.10f * reactive.bass)
         canvas.drawCircle(sunCx, sunCy, sunR, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = vermilion; alpha = 190
+            color = vermilion; alpha = (185 + 45 * reactive.energy).toInt().coerceIn(170, 240)
         })
 
         // Layered stylized woodblock waves gliding smoothly across bottom
         val wavePhase = (timeMs * 0.0012).toFloat()
         for (layer in 0..2) {
             val baseH = h * (0.80f + layer * 0.06f)
-            val amp = (18f - layer * 3f) * scale
+            val amp = (16f - layer * 2.5f + 12f * reactive.energy) * scale
             val p = Path().apply {
                 moveTo(0f, h)
                 lineTo(0f, baseH)
@@ -586,7 +601,7 @@ internal object ClipUniqueWaveRenderers {
         // Authentic woodblock framing rule + cinnabar red Hanko seal stamp bottom-right
         val m = 28f * scale
         canvas.drawRect(m, m, w - m, h - m, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = indigo; style = Paint.Style.STROKE; strokeWidth = 2.4f * scale
+            color = frameInk; style = Paint.Style.STROKE; strokeWidth = 2.4f * scale
         })
         val sealSize = 38f * scale
         val sealRect = RectF(w - m - sealSize - 14f * scale, h - m - sealSize - 14f * scale, w - m - 14f * scale, h - m - 14f * scale)
@@ -626,10 +641,10 @@ internal object ClipUniqueWaveRenderers {
             inner = inner,
             scale = scale,
             input = input,
-            headerColor = indigo,
+            headerColor = if (darkBg) 0xFFF8FAFC.toInt() else indigo,
             coverShape = ClipCoverShape.STAMP,
             coverFilter = ClipCoverFilter.SEPIA_WARM,
-            coverBorderColor = indigo,
+            coverBorderColor = frameInk,
             trackInfoStyle = ClipTrackInfoStyle.MINIMAL_CREDIT,
             lyricPresentation = ClipLyricPresentation.POETIC_DRIFT_STANZA,
             lyricSurfaceStyle = ClipLyricSurfaceStyle.SCENIC_SCRIM,
@@ -674,7 +689,8 @@ internal object ClipUniqueWaveRenderers {
             canvas.drawLine(fx, dialRect.bottom - 14f * scale, fx, dialRect.bottom - 4f * scale, tickPaint)
             canvas.drawText(lbl, fx, dialRect.bottom - 20f * scale, tickPaint)
         }
-        val needleFrac = 0.5f + 0.34f * sin(timeMs * 0.0009).toFloat()
+        val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
+        val needleFrac = (0.32f + 0.50f * reactive.mid + 0.10f * sin(timeMs * 0.0009).toFloat()).coerceIn(0.06f, 0.94f)
         val needleX = dialRect.left + 26f * scale + (dialRect.width() - 52f * scale) * needleFrac
         canvas.drawLine(needleX, dialRect.top + 6f * scale, needleX, dialRect.bottom - 6f * scale, Paint().apply {
             color = 0xFFEF4444.toInt(); strokeWidth = 3f * scale
@@ -682,7 +698,9 @@ internal object ClipUniqueWaveRenderers {
 
         // Glowing ON AIR lamp top-left inside dial
         val onAirRect = RectF(dialRect.left + 12f * scale, dialRect.top + 10f * scale, dialRect.left + 106f * scale, dialRect.top + 34f * scale)
-        canvas.drawRoundRect(onAirRect, 6f * scale, 6f * scale, Paint().apply { color = 0xFFDC2626.toInt() })
+        canvas.drawRoundRect(onAirRect, 6f * scale, 6f * scale, Paint().apply {
+            color = if (reactive.beatPulse > 0.35f) 0xFFEF4444.toInt() else 0xFFDC2626.toInt()
+        })
         canvas.drawText("ON AIR", onAirRect.centerX(), onAirRect.centerY() + 5f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE; textSize = 13f * scale; textAlign = Paint.Align.CENTER; this.typeface = Typeface.create(typeface, Typeface.BOLD)
         })
@@ -692,12 +710,13 @@ internal object ClipUniqueWaveRenderers {
         val vuRect = RectF(m + 20f * scale, footY - 28f * scale, m + 128f * scale, footY + 20f * scale)
         canvas.drawRoundRect(vuRect, 8f * scale, 8f * scale, Paint().apply { color = 0xFF3E290F.toInt() })
         canvas.drawRoundRect(vuRect, 8f * scale, 8f * scale, Paint().apply { color = amber; style = Paint.Style.STROKE; strokeWidth = 1.5f * scale })
-        val vuAngle = (-50f + 42f * abs(sin(timeMs * 0.0055).toFloat())) * (PI / 180.0)
+        val vuLevel = (reactive.intensity * 0.72f + reactive.beatPulse * 0.28f).coerceIn(0f, 1f)
+        val vuAngle = (-52f + 98f * vuLevel) * (PI / 180.0)
         val vuCx = vuRect.centerX()
         val vuBy = vuRect.bottom - 4f * scale
         val vuLen = 34f * scale
         canvas.drawLine(vuCx, vuBy, vuCx + (sin(vuAngle) * vuLen).toFloat(), vuBy - (cos(vuAngle) * vuLen).toFloat(), Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFFFB7185.toInt(); strokeWidth = 2.4f * scale
+            color = if (vuLevel > 0.78f) 0xFFEF4444.toInt() else 0xFFFB7185.toInt(); strokeWidth = 2.4f * scale
         })
 
         // Station faceplate branding right of VU meter
@@ -744,18 +763,21 @@ internal object ClipUniqueWaveRenderers {
         typeface: Typeface,
     ): ClipContentRegion {
         // Drifting spatial aurora orbs behind frosted card
+        val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
         val t = timeMs * 0.001f
         val orbs = listOf(
-            Triple(w * (0.24f + 0.06f * sin(t)), h * (0.28f + 0.05f * cos(t * 0.8f)), 0xFF38BDF8.toInt()),
-            Triple(w * (0.78f + 0.05f * cos(t * 0.7f)), h * (0.36f + 0.06f * sin(t * 0.9f)), 0xFFA855F7.toInt()),
-            Triple(w * (0.50f + 0.07f * sin(t * 0.6f)), h * (0.78f + 0.04f * cos(t)), 0xFFFB7185.toInt()),
+            Triple(w * (0.24f + 0.06f * sin(t)), h * (0.28f + 0.05f * cos(t * 0.8f)), 0xFF38BDF8.toInt() to reactive.treble),
+            Triple(w * (0.78f + 0.05f * cos(t * 0.7f)), h * (0.36f + 0.06f * sin(t * 0.9f)), 0xFFA855F7.toInt() to reactive.mid),
+            Triple(w * (0.50f + 0.07f * sin(t * 0.6f)), h * (0.78f + 0.04f * cos(t)), 0xFFFB7185.toInt() to reactive.bass),
         )
-        orbs.forEach { (ox, oy, col) ->
-            val r = min(w, h) * 0.42f
+        orbs.forEach { (ox, oy, pair) ->
+            val (col, band) = pair
+            val r = min(w, h) * (0.42f + 0.10f * band + 0.05f * reactive.beatPulse)
+            val orbA = (0x6E + (0x38 * band).toInt()).coerceIn(0x5A, 0xB8)
             canvas.drawCircle(ox, oy, r, Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 shader = RadialGradient(
                     ox, oy, r,
-                    intArrayOf((col and 0x00FFFFFF) or 0x72000000, 0x00000000),
+                    intArrayOf((col and 0x00FFFFFF) or (orbA shl 24), 0x00000000),
                     floatArrayOf(0.1f, 1f),
                     Shader.TileMode.CLAMP,
                 )

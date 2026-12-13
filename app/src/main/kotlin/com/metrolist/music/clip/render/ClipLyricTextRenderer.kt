@@ -16,7 +16,66 @@ import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
 
+internal data class ResolvedLyricPalette(
+    val primary: Int,
+    val highlight: Int,
+    val accent: Int,
+    val shadowColor: Int?,
+    val stageIsDark: Boolean,
+)
+
 internal object ClipLyricTextRenderer {
+
+    private fun colorLuma(color: Int): Float =
+        (0.299f * Color.red(color) + 0.587f * Color.green(color) + 0.114f * Color.blue(color)) / 255f
+
+    private fun opaqueRgb(color: Int): Int = (0xFF shl 24) or (color and 0x00FFFFFF)
+
+    fun resolveLyricPalette(
+        input: ClipRenderInput,
+        region: ClipContentRegion,
+    ): ResolvedLyricPalette {
+        val stageIsDark = ClipRenderPrimitives.isLyricStageDark(input)
+        val surface = region.lyricSurfaceStyle
+        val rawHigh = opaqueRgb(input.effectiveHighlightTextColor)
+        val rawPrim = opaqueRgb(input.effectivePrimaryTextColor)
+
+        val highlight = when {
+            input.customization.customHighlightTextColor != null -> rawHigh
+            stageIsDark && colorLuma(rawHigh) < 0.36f &&
+                surface != ClipLyricSurfaceStyle.RANSOM_CUTOUT -> 0xFFF8FAFC.toInt()
+            !stageIsDark && colorLuma(rawHigh) > 0.72f &&
+                surface != ClipLyricSurfaceStyle.COMIC_OUTLINE &&
+                surface != ClipLyricSurfaceStyle.RANSOM_CUTOUT &&
+                surface != ClipLyricSurfaceStyle.CHAT_BUBBLE &&
+                surface != ClipLyricSurfaceStyle.SPLIT_FLAP_TILES -> 0xFF111827.toInt()
+            else -> rawHigh
+        }
+
+        val primary = when {
+            input.customization.customPrimaryTextColor != null -> rawPrim
+            stageIsDark && colorLuma(rawPrim) < 0.38f -> 0xFFCBD5E1.toInt()
+            !stageIsDark && colorLuma(rawPrim) > 0.62f -> 0xFF334155.toInt()
+            else -> rawPrim
+        }
+
+        val shadowColor = when {
+            surface == ClipLyricSurfaceStyle.MONOCHROME_PIXEL -> null
+            stageIsDark -> {
+                val custom = region.lyricTextShadowColor
+                if (custom != null && colorLuma(custom) < 0.40f) custom else 0xC2000000.toInt()
+            }
+            else -> null
+        }
+
+        return ResolvedLyricPalette(
+            primary = primary,
+            highlight = highlight,
+            accent = opaqueRgb(input.effectiveAccentColor),
+            shadowColor = shadowColor,
+            stageIsDark = stageIsDark,
+        )
+    }
 
     fun drawContent(
         canvas: Canvas,
@@ -78,10 +137,17 @@ internal object ClipLyricTextRenderer {
         val isCenteredHeader = region.forceCenterHeaderText
             ?: (isNoLyrics || input.effectiveLayout == ClipLayoutStyle.SPLIT_COVER_TOP)
 
+        val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
         if (!region.suppressDefaultCoverCard) {
-            if (isNoLyrics) {
-                ClipMusicOnlyVisualizer.drawCoverAura(canvas, coverRect, scale, input, region, timeMs)
-            }
+            ClipMusicOnlyVisualizer.drawCoverAura(
+                canvas = canvas,
+                coverRect = coverRect,
+                scale = scale,
+                input = input,
+                region = region,
+                timeMs = timeMs,
+                isLyricsActive = !isNoLyrics,
+            )
 
             val cornerRadius = when (input.theme.frameStyle) {
                 ClipFrameStyle.NOKIA_LCD, ClipFrameStyle.GAME_BOY, ClipFrameStyle.RETRO_ARCADE, ClipFrameStyle.COMIC_POP, ClipFrameStyle.NEWSPAPER -> 5f * scale
@@ -97,8 +163,11 @@ internal object ClipLyricTextRenderer {
                 region.coverBorderWidthDp * scale
             }
 
-            val beatScale = if (isNoLyrics && region.lyricSurfaceStyle != ClipLyricSurfaceStyle.MONOCHROME_PIXEL) {
-                1f + 0.020f * ClipMusicOnlyVisualizer.beatEnvelope(timeMs, input.songId.hashCode())
+            val beatScale = if (reactive.hasMotion() &&
+                region.lyricSurfaceStyle != ClipLyricSurfaceStyle.MONOCHROME_PIXEL
+            ) {
+                val amp = if (isNoLyrics) 0.024f else 0.014f
+                1f + amp * reactive.beatPulse * (0.7f + 0.3f * reactive.bass)
             } else {
                 1f
             }
@@ -154,7 +223,7 @@ internal object ClipLyricTextRenderer {
         val accent = region.trackAccentColor ?: input.effectiveAccentColor
         val box = region.trackInfoRect
         if (box != null) {
-            drawStyledTrackInfoBox(canvas, box, region, scale, input, typeface, accent)
+            drawStyledTrackInfoBox(canvas, box, region, scale, input, typeface, accent, reactive)
             return
         }
 
@@ -237,6 +306,7 @@ internal object ClipLyricTextRenderer {
         input: ClipRenderInput,
         typeface: Typeface,
         accent: Int,
+        reactive: com.metrolist.music.clip.model.ClipReactiveFrame,
     ) {
         val align = region.trackInfoAlign ?: Paint.Align.LEFT
         val pad = 12f * scale
@@ -249,22 +319,45 @@ internal object ClipLyricTextRenderer {
 
         when (region.trackInfoStyle) {
             ClipTrackInfoStyle.BADGE_PILL -> {
+                val fillAlpha = 0x30 + (0x20 * reactive.accentPulse).toInt()
                 canvas.drawRoundRect(box, 14f * scale, 14f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = (accent and 0x00FFFFFF) or 0x33000000
+                    color = (accent and 0x00FFFFFF) or (fillAlpha.coerceIn(0x28, 0x64) shl 24)
                 })
                 canvas.drawRoundRect(box, 14f * scale, 14f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = accent; style = Paint.Style.STROKE; strokeWidth = 1.6f * scale
+                    color = accent
+                    alpha = (165 + (80 * reactive.beatPulse).toInt()).coerceIn(150, 255)
+                    style = Paint.Style.STROKE
+                    strokeWidth = (1.6f + 0.8f * reactive.beatPulse) * scale
                 })
             }
             ClipTrackInfoStyle.HUD_READOUT_BOX -> {
                 canvas.drawRect(box, Paint().apply { color = 0x88060B14.toInt() })
                 canvas.drawRect(box, Paint().apply { color = accent; style = Paint.Style.STROKE; strokeWidth = 1.8f * scale })
+                if (reactive.hasMotion()) {
+                    val meterW = (box.width() - 8f * scale) * reactive.energy
+                    canvas.drawRect(
+                        box.left + 4f * scale,
+                        box.bottom - 3.5f * scale,
+                        box.left + 4f * scale + meterW,
+                        box.bottom - 1.5f * scale,
+                        Paint().apply { color = accent; alpha = 190 },
+                    )
+                }
             }
             ClipTrackInfoStyle.STAMP_TAG -> {
                 canvas.drawRect(box, Paint().apply { color = accent; alpha = 220 })
             }
             ClipTrackInfoStyle.VINYL_SPINE_STRIP -> {
-                canvas.drawLine(box.left, box.top, box.left, box.bottom, Paint().apply { color = accent; strokeWidth = 3f * scale })
+                canvas.drawLine(
+                    box.left,
+                    box.top,
+                    box.left,
+                    box.bottom,
+                    Paint().apply {
+                        color = accent
+                        strokeWidth = (3f + 1.5f * reactive.beatPulse) * scale
+                    },
+                )
             }
             else -> Unit
         }
@@ -308,18 +401,21 @@ internal object ClipLyricTextRenderer {
         val anim = input.effectiveAnimation
         val wordByWord = input.effectiveWordByWord
         val surfaceStyle = region.lyricSurfaceStyle
+        val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
 
-        val balancedBaseSp = input.theme.baseTextSizePx.coerceIn(54f, 62f)
+        val palette = resolveLyricPalette(input, region)
+
+        val balancedBaseSp = input.theme.baseTextSizePx.coerceIn(56f, 64f)
         var fontSize = (balancedBaseSp * region.lyricFontScale * scale)
-            .coerceIn(28f * scale, 52f * scale)
+            .coerceIn(30f * scale, 56f * scale)
         val activePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             textSize = fontSize
             this.typeface = Typeface.create(typeface, Typeface.BOLD)
         }
         var wrappedRows = wrapWordsIntoRows(activeLine.words, activePaint, maxLineW)
         var rowHeight = fontSize * 1.28f
-        while (wrappedRows.size * rowHeight > bounds.height() * 0.72f && fontSize > 20f * scale) {
-            fontSize *= 0.88f
+        while (wrappedRows.size * rowHeight > bounds.height() * 0.74f && fontSize > 25f * scale) {
+            fontSize *= 0.89f
             activePaint.textSize = fontSize
             wrappedRows = wrapWordsIntoRows(activeLine.words, activePaint, maxLineW)
             rowHeight = fontSize * 1.28f
@@ -354,11 +450,12 @@ internal object ClipLyricTextRenderer {
 
         if (prevLine != null && activeStartY - rowHeight * 1.25f > bounds.top + 8f * scale) {
             val ctxPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = input.effectivePrimaryTextColor
-                alpha = if (surfaceStyle == ClipLyricSurfaceStyle.CHAT_BUBBLE) 155 else 118
-                textSize = (fontSize * 0.68f).coerceAtLeast(15f * scale)
+                color = palette.primary
+                alpha = if (surfaceStyle == ClipLyricSurfaceStyle.CHAT_BUBBLE) 185 else 168
+                textSize = (fontSize * 0.70f).coerceAtLeast(18f * scale)
                 this.typeface = typeface
                 textAlign = align
+                palette.shadowColor?.let { setShadowLayer(6f * scale, 0f, 2f * scale, it) }
             }
             val px = when (align) {
                 Paint.Align.LEFT -> bounds.left + horizPad * 0.4f
@@ -464,14 +561,21 @@ internal object ClipLyricTextRenderer {
                 }
 
                 val bounceScale = if (wordByWord && isWordActive && anim == LyricAnimationStyle.BOUNCE_POP) {
-                    1f + 0.14f * sin(wordProgress * PI).toFloat()
+                    val reactiveLift = 0.13f + 0.08f * reactive.beatPulse
+                    1f + reactiveLift * sin(wordProgress * PI).toFloat()
+                } else if (wordByWord && isWordActive && reactive.beatPulse > 0.55f &&
+                    surfaceStyle != ClipLyricSurfaceStyle.MONOCHROME_PIXEL &&
+                    anim != LyricAnimationStyle.STATIC_CLEAN
+                ) {
+                    1f + 0.035f * reactive.beatPulse
                 } else {
                     1f
                 }
 
+                val isAudioTransient = anim == LyricAnimationStyle.GLITCH_PULSE && (reactive.beatPulse > 0.62f || reactive.onset > 0.58f)
                 val isChromaticTick = surfaceStyle == ClipLyricSurfaceStyle.VHS_CHROMATIC ||
-                    (anim == LyricAnimationStyle.GLITCH_PULSE && (isWordActive || !wordByWord) && ((timeMs / 90L) % 7L) == 0L)
-                val glitchOffset = if (isChromaticTick) 3.2f * scale else 0f
+                    (anim == LyricAnimationStyle.GLITCH_PULSE && (isWordActive || !wordByWord) && (isAudioTransient || ((timeMs / 90L) % 7L) == 0L))
+                val glitchOffset = if (isChromaticTick) (2.6f + 2.2f * reactive.treble) * scale else 0f
 
                 canvas.save()
                 if (bounceScale != 1f) {
@@ -491,8 +595,8 @@ internal object ClipLyricTextRenderer {
                     canvas.drawText(word.text, cursorX, baselineY, outlinePaint)
                 }
 
-                val activeColor = if (surfaceStyle == ClipLyricSurfaceStyle.CHAT_BUBBLE) Color.WHITE else input.effectiveHighlightTextColor
-                val inactiveColor = if (surfaceStyle == ClipLyricSurfaceStyle.CHAT_BUBBLE) 0xCCFFFFFF.toInt() else input.effectivePrimaryTextColor
+                val activeColor = if (surfaceStyle == ClipLyricSurfaceStyle.CHAT_BUBBLE) Color.WHITE else palette.highlight
+                val inactiveColor = if (surfaceStyle == ClipLyricSurfaceStyle.CHAT_BUBBLE) 0xE6FFFFFF.toInt() else palette.primary
 
                 if (!wordByWord) {
                     if (anim == LyricAnimationStyle.KARAOKE_FILL) {
@@ -500,11 +604,12 @@ internal object ClipLyricTextRenderer {
                             canvas, word.text, cursorX, baselineY, activePaint,
                             baseColor = inactiveColor, fillColor = activeColor,
                             fillFraction = lineProgress, fontSize = fontSize,
+                            shadowColor = palette.shadowColor, scale = scale,
                         )
                     } else {
                         activePaint.color = activeColor
                         activePaint.alpha = (255 * activeAlphaScale).toInt()
-                        applyGlowIfAppropriate(activePaint, scale, input, anim, surfaceStyle, true, region.lyricTextShadowColor)
+                        applyGlowIfAppropriate(activePaint, scale, input, anim, surfaceStyle, true, palette.shadowColor, reactive.accentPulse)
                         canvas.drawText(word.text, cursorX, baselineY, activePaint)
                     }
                 } else {
@@ -514,20 +619,21 @@ internal object ClipLyricTextRenderer {
                                 canvas, word.text, cursorX, baselineY, activePaint,
                                 baseColor = inactiveColor, fillColor = activeColor,
                                 fillFraction = wordProgress, fontSize = fontSize,
+                                shadowColor = palette.shadowColor, scale = scale,
                             )
                         }
                         isWordReached -> {
                             activePaint.color = activeColor
-                            activePaint.alpha = if (isWordActive) (255 * activeAlphaScale).toInt() else (235 * activeAlphaScale).toInt()
-                            applyGlowIfAppropriate(activePaint, scale, input, anim, surfaceStyle, isWordActive, region.lyricTextShadowColor)
+                            activePaint.alpha = if (isWordActive) (255 * activeAlphaScale).toInt() else (242 * activeAlphaScale).toInt()
+                            applyGlowIfAppropriate(activePaint, scale, input, anim, surfaceStyle, isWordActive, palette.shadowColor, reactive.accentPulse)
                             canvas.drawText(word.text, cursorX, baselineY, activePaint)
                         }
                         else -> {
-                            region.lyricTextShadowColor?.let {
-                                activePaint.setShadowLayer(6f * scale, 0f, 2f * scale, it)
+                            palette.shadowColor?.let {
+                                activePaint.setShadowLayer(7f * scale, 0f, 2f * scale, it)
                             } ?: activePaint.clearShadowLayer()
                             activePaint.color = inactiveColor
-                            activePaint.alpha = 155
+                            activePaint.alpha = 198
                             canvas.drawText(word.text, cursorX, baselineY, activePaint)
                         }
                     }
@@ -541,11 +647,12 @@ internal object ClipLyricTextRenderer {
         val afterActiveY = activeStartY + activeBlockH + fontSize * 0.35f
         if (nextLine != null && afterActiveY < bounds.bottom - 8f * scale) {
             val ctxPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = input.effectivePrimaryTextColor
-                alpha = if (surfaceStyle == ClipLyricSurfaceStyle.CHAT_BUBBLE) 150 else 118
-                textSize = (fontSize * 0.68f).coerceAtLeast(15f * scale)
+                color = palette.primary
+                alpha = if (surfaceStyle == ClipLyricSurfaceStyle.CHAT_BUBBLE) 185 else 168
+                textSize = (fontSize * 0.70f).coerceAtLeast(18f * scale)
                 this.typeface = typeface
                 textAlign = align
+                palette.shadowColor?.let { setShadowLayer(6f * scale, 0f, 2f * scale, it) }
             }
             val nx = when (align) {
                 Paint.Align.LEFT -> bounds.left + horizPad * 0.4f
@@ -569,6 +676,7 @@ internal object ClipLyricTextRenderer {
         surfaceStyle: ClipLyricSurfaceStyle,
         isActiveWord: Boolean,
         customShadowColor: Int? = null,
+        audioAccentPulse: Float = 0f,
     ) {
         if (surfaceStyle == ClipLyricSurfaceStyle.MONOCHROME_PIXEL) {
             paint.clearShadowLayer()
@@ -577,9 +685,10 @@ internal object ClipLyricTextRenderer {
         if (isActiveWord && (anim == LyricAnimationStyle.FADE_GLOW ||
                 surfaceStyle == ClipLyricSurfaceStyle.CRT_GLOW ||
                 surfaceStyle == ClipLyricSurfaceStyle.MATRIX_PHOSPHOR ||
-                surfaceStyle == ClipLyricSurfaceStyle.ROMANTIC_SERIF_GLOW)
+                surfaceStyle == ClipLyricSurfaceStyle.ROMANTIC_SERIF_GLOW ||
+                audioAccentPulse > 0.45f)
         ) {
-            paint.setShadowLayer(14f * scale, 0f, 0f, input.effectiveAccentColor)
+            paint.setShadowLayer((12f + 10f * audioAccentPulse) * scale, 0f, 0f, input.effectiveAccentColor)
         } else if (customShadowColor != null || surfaceStyle == ClipLyricSurfaceStyle.SCENIC_SCRIM) {
             paint.setShadowLayer(10f * scale, 0f, 3f * scale, customShadowColor ?: 0xAA000000.toInt())
         } else {
@@ -597,10 +706,16 @@ internal object ClipLyricTextRenderer {
         fillColor: Int,
         fillFraction: Float,
         fontSize: Float,
+        shadowColor: Int? = null,
+        scale: Float = 1f,
     ) {
-        paint.clearShadowLayer()
+        if (shadowColor != null) {
+            paint.setShadowLayer(8f * scale, 0f, 2f * scale, shadowColor)
+        } else {
+            paint.clearShadowLayer()
+        }
         paint.color = baseColor
-        paint.alpha = 170
+        paint.alpha = 198
         canvas.drawText(text, x, baselineY, paint)
 
         val w = paint.measureText(text)

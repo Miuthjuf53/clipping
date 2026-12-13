@@ -21,8 +21,14 @@ internal object ClipFilmStageRenderers {
         timeMs: Long,
         typeface: Typeface,
     ): ClipContentRegion {
+        val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
         if (input.customization.backgroundStyle == ClipBackgroundStyle.THEME_DEFAULT) {
-            canvas.drawCircle(w * 0.5f, h * 0.52f, kotlin.math.min(w, h) * 0.28f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x55FFD166.toInt() })
+            val moonA = (0x50 + (0x38 * reactive.energy).toInt()).coerceIn(0x40, 0x92)
+            canvas.drawCircle(
+                w * 0.5f, h * 0.52f,
+                kotlin.math.min(w, h) * (0.28f + 0.04f * reactive.bass),
+                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = (moonA shl 24) or 0x00FFD166 },
+            )
             val bldgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF09050E.toInt() }
             val winPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xAAFFD166.toInt() }
             val beaconPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFF3B30.toInt() }
@@ -34,7 +40,7 @@ internal object ClipFilmStageRenderers {
                 val top = baseLine - h * hf
                 canvas.drawRect(left, top, left + bw + 2f, h, bldgPaint)
                 if (idx == 3 || idx == 5) {
-                    val blinkOn = ((timeMs / 550L + idx) % 2L) == 0L
+                    val blinkOn = ((timeMs / 550L + idx) % 2L) == 0L || reactive.beatPulse > 0.5f
                     canvas.drawLine(left + bw * 0.5f, top - 18f * scale, left + bw * 0.5f, top, bldgPaint)
                     if (blinkOn) {
                         canvas.drawCircle(left + bw * 0.5f, top - 18f * scale, 3.5f * scale, beaconPaint)
@@ -72,11 +78,14 @@ internal object ClipFilmStageRenderers {
             lyricSurfaceStyle = ClipLyricSurfaceStyle.DUAL_STROKE_CINEMA,
             coverTiltXDeg = 6f,
             foregroundOverlay = { fg ->
-                val bokehPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x30FFD166 }
+                val bokehPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = 0xFFFFD166.toInt()
+                    alpha = (46 + 44 * reactive.energy).toInt().coerceIn(36, 108)
+                }
                 for (i in 0..8) {
                     val bx = ((i * 173 + (timeMs / 40L).toInt()) % 1000) / 1000f * w
                     val by = h * (0.18f + (i % 5) * 0.16f) + sin(timeMs * 0.002 + i).toFloat() * 14f * scale
-                    fg.drawCircle(bx, by, (10f + (i % 3) * 8f) * scale, bokehPaint)
+                    fg.drawCircle(bx, by, (10f + (i % 3) * 8f + 4f * reactive.beatPulse) * scale, bokehPaint)
                 }
                 ClipDepth3dEffects.drawCornerVignette(fg, w, h, strengthAlpha = 85)
             },
@@ -241,6 +250,7 @@ internal object ClipFilmStageRenderers {
             })
         }
 
+        val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
         val inner = RectF(innerF.left + 20f * scale, innerF.top + 20f * scale, innerF.right - 20f * scale, creditY - 24f * scale)
         return ClipLayoutTemplates.splitSideColumnLayout(
             inner = inner,
@@ -269,7 +279,7 @@ internal object ClipFilmStageRenderers {
                         fg.drawPath(slat, lightPaint)
                         i += step
                     }
-                    ClipAtmosphericEffects.drawSmokeWisps(fg, w, h, scale, timeMs, 0xFFD4D4D8.toInt())
+                    ClipAtmosphericEffects.drawSmokeWisps(fg, w, h, scale, timeMs, 0xFFD4D4D8.toInt(), audioEnergy = reactive.energy)
                 }
                 ClipDepth3dEffects.drawCornerVignette(fg, w, h, strengthAlpha = 115)
             },

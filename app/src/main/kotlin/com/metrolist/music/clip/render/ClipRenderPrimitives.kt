@@ -190,6 +190,75 @@ internal object ClipRenderPrimitives {
         }
     }
 
+    fun isColorLight(color: Int): Boolean {
+        val r = Color.red(color) / 255f
+        val g = Color.green(color) / 255f
+        val b = Color.blue(color) / 255f
+        return (0.299f * r + 0.587f * g + 0.114f * b) > 0.54f
+    }
+
+    fun isBackgroundDark(input: ClipRenderInput): Boolean {
+        if (input.customization.backgroundStyle == ClipBackgroundStyle.ALBUM_BLUR) return true
+        val c1 = input.effectiveBgPrimary
+        val c2 = input.effectiveBgSecondary
+        val avg = if (input.customization.backgroundStyle == ClipBackgroundStyle.SOLID_CUSTOM) {
+            c1
+        } else {
+            Color.rgb(
+                (Color.red(c1) + Color.red(c2)) / 2,
+                (Color.green(c1) + Color.green(c2)) / 2,
+                (Color.blue(c1) + Color.blue(c2)) / 2,
+            )
+        }
+        return !isColorLight(avg)
+    }
+
+    fun isLyricStageDark(input: ClipRenderInput): Boolean = when (input.theme.frameStyle) {
+        // Themes rendering lyrics inside an opaque light sheet / paper / handheld LCD
+        com.metrolist.music.clip.model.ClipFrameStyle.NOKIA_LCD,
+        com.metrolist.music.clip.model.ClipFrameStyle.GAME_BOY,
+        com.metrolist.music.clip.model.ClipFrameStyle.MP3_CLICK_WHEEL,
+        com.metrolist.music.clip.model.ClipFrameStyle.WINDOWS_XP,
+        com.metrolist.music.clip.model.ClipFrameStyle.CASSETTE_TAPE,
+        com.metrolist.music.clip.model.ClipFrameStyle.TYPEWRITER_PAPER,
+        com.metrolist.music.clip.model.ClipFrameStyle.NOTEBOOK_DOODLES,
+        com.metrolist.music.clip.model.ClipFrameStyle.NEWSPAPER,
+        com.metrolist.music.clip.model.ClipFrameStyle.COMIC_POP,
+        com.metrolist.music.clip.model.ClipFrameStyle.CHAT_APP,
+        com.metrolist.music.clip.model.ClipFrameStyle.PUNK_ZINE_RANSOM,
+        com.metrolist.music.clip.model.ClipFrameStyle.MANGA_SPEED_PANEL,
+        com.metrolist.music.clip.model.ClipFrameStyle.RECEIPT_THERMAL,
+        com.metrolist.music.clip.model.ClipFrameStyle.ETCH_A_SKETCH,
+        com.metrolist.music.clip.model.ClipFrameStyle.ORIGAMI_FOLDED,
+        com.metrolist.music.clip.model.ClipFrameStyle.LOVE_LETTER_WAX -> false
+
+        // Themes rendering lyrics inside an opaque dark bezel / chassis / studio deck
+        com.metrolist.music.clip.model.ClipFrameStyle.CRT_CABINET,
+        com.metrolist.music.clip.model.ClipFrameStyle.TERMINAL_HACKER,
+        com.metrolist.music.clip.model.ClipFrameStyle.SPLIT_FLAP,
+        com.metrolist.music.clip.model.ClipFrameStyle.VINYL_TURNTABLE,
+        com.metrolist.music.clip.model.ClipFrameStyle.RETRO_RADIO,
+        com.metrolist.music.clip.model.ClipFrameStyle.HOLOGRAPHIC_CD,
+        com.metrolist.music.clip.model.ClipFrameStyle.RETRO_ARCADE,
+        com.metrolist.music.clip.model.ClipFrameStyle.BLUEPRINT,
+        com.metrolist.music.clip.model.ClipFrameStyle.MISSION_CONTROL,
+        com.metrolist.music.clip.model.ClipFrameStyle.CINEMATIC_CITY,
+        com.metrolist.music.clip.model.ClipFrameStyle.VINTAGE_FILM,
+        com.metrolist.music.clip.model.ClipFrameStyle.FILM_NOIR,
+        com.metrolist.music.clip.model.ClipFrameStyle.KARAOKE_BAR,
+        com.metrolist.music.clip.model.ClipFrameStyle.MOVIE_SUBTITLE,
+        com.metrolist.music.clip.model.ClipFrameStyle.FM_BROADCAST_DECK,
+        com.metrolist.music.clip.model.ClipFrameStyle.KINETIC_MONO_BLOCK,
+        com.metrolist.music.clip.model.ClipFrameStyle.ART_DECO_GOLD,
+        com.metrolist.music.clip.model.ClipFrameStyle.CAR_DASHBOARD_NIGHT,
+        com.metrolist.music.clip.model.ClipFrameStyle.CYBER_HEX_SWARM,
+        com.metrolist.music.clip.model.ClipFrameStyle.ANIME_MECHA_HUD,
+        com.metrolist.music.clip.model.ClipFrameStyle.MATRIX_MAINFRAME -> true
+
+        // Borderless themes render directly over the chosen background
+        else -> isBackgroundDark(input)
+    }
+
     fun drawBitmapCenterCrop(
         canvas: Canvas,
         bitmap: Bitmap,

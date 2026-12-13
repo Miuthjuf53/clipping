@@ -70,6 +70,8 @@ internal object ClipThumbnailLayouts {
             ClipThumbnailStyle.SWISS_GRID_POSTER -> drawSwissGridPoster(canvas, w, h, scale, input, spec, typeface)
             ClipThumbnailStyle.ART_DECO_MARQUEE -> drawArtDecoMarquee(canvas, w, h, scale, input, spec, typeface)
             ClipThumbnailStyle.GLASS_AURORA_CARD -> drawGlassAuroraCard(canvas, w, h, scale, input, spec, typeface)
+            ClipThumbnailStyle.CINEMA_WIDESCREEN_STAGE -> drawCinemaWidescreenStage(canvas, w, h, scale, input, spec, typeface)
+            ClipThumbnailStyle.NEON_SPLIT_POSTER -> drawNeonSplitPoster(canvas, w, h, scale, input, spec, typeface)
         }
     }
 
@@ -107,13 +109,15 @@ internal object ClipThumbnailLayouts {
         val coverShape = when (frameStyle) {
             ClipFrameStyle.VINYL_TURNTABLE, ClipFrameStyle.HOLOGRAPHIC_CD,
             ClipFrameStyle.AURORA_BOREALIS, ClipFrameStyle.SOLAR_ECLIPSE,
-            ClipFrameStyle.DISCO_MIRROR_BALL -> ClipCoverShape.CIRCLE
+            ClipFrameStyle.DISCO_MIRROR_BALL, ClipFrameStyle.MOONLIT_TIDEPOOL,
+            ClipFrameStyle.SOLAR_HALO_CORONA -> ClipCoverShape.CIRCLE
             ClipFrameStyle.LOVE_LETTER_WAX, ClipFrameStyle.ROSE_PETAL_VELVET,
             ClipFrameStyle.BROKEN_NEON_HEART -> ClipCoverShape.HEART
             ClipFrameStyle.BOTANICAL_HERBARIUM, ClipFrameStyle.STAINED_GLASS,
-            ClipFrameStyle.GOLDEN_HOUR_DREAM -> ClipCoverShape.ARCH
+            ClipFrameStyle.GOLDEN_HOUR_DREAM, ClipFrameStyle.LANTERN_RIVER_NIGHT -> ClipCoverShape.ARCH
             ClipFrameStyle.ART_DECO_GOLD, ClipFrameStyle.RISOGRAPH_DUOTONE,
-            ClipFrameStyle.KALEIDOSCOPE_PRISM -> ClipCoverShape.DIAMOND
+            ClipFrameStyle.KALEIDOSCOPE_PRISM, ClipFrameStyle.PRISM_CAUSTIC_GLASS -> ClipCoverShape.DIAMOND
+            ClipFrameStyle.AMBER_LASER_GRID, ClipFrameStyle.CYBER_HEX_SWARM -> ClipCoverShape.HEXAGON
             ClipFrameStyle.POLAROID_WALL, ClipFrameStyle.UKIYO_WOODBLOCK,
             ClipFrameStyle.PUNK_ZINE_RANSOM -> ClipCoverShape.STAMP
             else -> ClipCoverShape.ROUNDED_RECT
@@ -134,14 +138,18 @@ internal object ClipThumbnailLayouts {
             ClipFrameStyle.SWISS_BRUTALIST, ClipFrameStyle.KINETIC_MONO_BLOCK,
             ClipFrameStyle.BLUEPRINT, ClipFrameStyle.ANIME_MECHA_HUD -> ThumbnailBackdropMotif.SWISS_GRID
             ClipFrameStyle.ART_DECO_GOLD, ClipFrameStyle.GOLDEN_HOUR_DREAM,
-            ClipFrameStyle.SOLAR_ECLIPSE, ClipFrameStyle.CANDLELIGHT_DINNER -> ThumbnailBackdropMotif.SUNBURST_RAYS
+            ClipFrameStyle.SOLAR_ECLIPSE, ClipFrameStyle.CANDLELIGHT_DINNER,
+            ClipFrameStyle.SOLAR_HALO_CORONA, ClipFrameStyle.VELVET_STAGE_SPOTLIGHT -> ThumbnailBackdropMotif.SUNBURST_RAYS
             ClipFrameStyle.RISOGRAPH_DUOTONE, ClipFrameStyle.COMIC_POP,
             ClipFrameStyle.MANGA_SPEED_PANEL, ClipFrameStyle.PUNK_ZINE_RANSOM -> ThumbnailBackdropMotif.HALFTONE_DOTS
             ClipFrameStyle.NEON_SYNTHWAVE, ClipFrameStyle.CYBER_BILLBOARD_TOKYO,
             ClipFrameStyle.VAPORWAVE, ClipFrameStyle.DISCO_MIRROR_BALL,
-            ClipFrameStyle.CAR_DASHBOARD_NIGHT -> ThumbnailBackdropMotif.NEON_HORIZON
+            ClipFrameStyle.CAR_DASHBOARD_NIGHT, ClipFrameStyle.NEON_RAIN_PUDDLE,
+            ClipFrameStyle.AMBER_LASER_GRID -> ThumbnailBackdropMotif.NEON_HORIZON
             ClipFrameStyle.GALAXY_NEBULA, ClipFrameStyle.AURORA_BOREALIS,
-            ClipFrameStyle.STARLIGHT_SERENADE, ClipFrameStyle.BIOLUMINESCENT_ABYSS -> ThumbnailBackdropMotif.STARLIGHT_AURORA
+            ClipFrameStyle.STARLIGHT_SERENADE, ClipFrameStyle.BIOLUMINESCENT_ABYSS,
+            ClipFrameStyle.LANTERN_RIVER_NIGHT, ClipFrameStyle.MOONLIT_TIDEPOOL,
+            ClipFrameStyle.OPAL_AURORA_PEARL, ClipFrameStyle.PRISM_CAUSTIC_GLASS -> ThumbnailBackdropMotif.STARLIGHT_AURORA
             ClipFrameStyle.BOTANICAL_HERBARIUM, ClipFrameStyle.UKIYO_WOODBLOCK,
             ClipFrameStyle.TYPEWRITER_PAPER, ClipFrameStyle.NEWSPAPER,
             ClipFrameStyle.WATERCOLOR_WASH -> ThumbnailBackdropMotif.BOTANICAL_PAPER
@@ -189,18 +197,32 @@ internal object ClipThumbnailLayouts {
 
         ClipFrameStyle.FROSTED_GLASS_PRISM, ClipFrameStyle.CHAT_APP,
         ClipFrameStyle.MINIMAL_CLEAN, ClipFrameStyle.AURORA_BOREALIS,
-        ClipFrameStyle.CHERRY_BLOSSOM_SPRING, ClipFrameStyle.WATERCOLOR_WASH -> ClipThumbnailStyle.GLASS_AURORA_CARD
+        ClipFrameStyle.CHERRY_BLOSSOM_SPRING, ClipFrameStyle.WATERCOLOR_WASH,
+        ClipFrameStyle.OPAL_AURORA_PEARL, ClipFrameStyle.PRISM_CAUSTIC_GLASS -> ClipThumbnailStyle.GLASS_AURORA_CARD
 
         ClipFrameStyle.RISOGRAPH_DUOTONE, ClipFrameStyle.COMIC_POP,
         ClipFrameStyle.PUNK_ZINE_RANSOM, ClipFrameStyle.GLITCH_DATAMOSH,
         ClipFrameStyle.NEON_BAR_SIGN, ClipFrameStyle.KARAOKE_BAR,
         ClipFrameStyle.RETRO_ARCADE -> ClipThumbnailStyle.POSTER_TYPOGRAPHY_HERO
 
+        ClipFrameStyle.CINEMATIC_CITY, ClipFrameStyle.MOVIE_SUBTITLE,
+        ClipFrameStyle.CAR_DASHBOARD_NIGHT, ClipFrameStyle.SOLAR_ECLIPSE,
+        ClipFrameStyle.GALAXY_NEBULA, ClipFrameStyle.FIREWATCH_TOPO,
+        ClipFrameStyle.VELVET_STAGE_SPOTLIGHT, ClipFrameStyle.LANTERN_RIVER_NIGHT,
+        ClipFrameStyle.MOONLIT_TIDEPOOL -> ClipThumbnailStyle.CINEMA_WIDESCREEN_STAGE
+
+        ClipFrameStyle.NEON_SYNTHWAVE, ClipFrameStyle.VAPORWAVE,
+        ClipFrameStyle.THERMAL_INFRARED, ClipFrameStyle.BROKEN_NEON_HEART,
+        ClipFrameStyle.CYBER_HEX_SWARM, ClipFrameStyle.DISCO_MIRROR_BALL,
+        ClipFrameStyle.NEON_RAIN_PUDDLE, ClipFrameStyle.AMBER_LASER_GRID -> ClipThumbnailStyle.NEON_SPLIT_POSTER
+
+        ClipFrameStyle.SOLAR_HALO_CORONA -> ClipThumbnailStyle.SPOTLIGHT_HALO_CENTER
+
         else -> when (mood) {
             ClipThemeMood.ROMANTIC -> ClipThumbnailStyle.ART_DECO_MARQUEE
-            ClipThemeMood.SAD -> ClipThumbnailStyle.SPOTLIGHT_HALO_CENTER
+            ClipThemeMood.SAD -> ClipThumbnailStyle.CINEMA_WIDESCREEN_STAGE
             ClipThemeMood.CHILL -> ClipThumbnailStyle.GLASS_AURORA_CARD
-            ClipThemeMood.HYPE -> ClipThumbnailStyle.POSTER_TYPOGRAPHY_HERO
+            ClipThemeMood.HYPE -> ClipThumbnailStyle.NEON_SPLIT_POSTER
             ClipThemeMood.RETRO -> ClipThumbnailStyle.VINYL_DISC_SHOWCASE
             ClipThemeMood.WILD, ClipThemeMood.ALL -> ClipThumbnailStyle.SPOTLIGHT_HALO_CENTER
         }
@@ -267,23 +289,52 @@ internal object ClipThumbnailLayouts {
             }
         }
 
-        // Theme-coherent radial hero spotlight + subtle motif
-        val spotColor = (spec.accent and 0x00FFFFFF) or (if (spec.isLightCanvas) 0x22000000 else 0x42000000)
+        // Dual-tone studio atmospheric lighting: primary hero glow + secondary counter-rim glow
+        val spotColor = (spec.accent and 0x00FFFFFF) or (if (spec.isLightCanvas) 0x26000000 else 0x52000000)
         canvas.drawCircle(
             w * 0.25f,
             h * 0.45f,
-            w * 0.48f,
+            w * 0.50f,
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 shader = RadialGradient(
                     w * 0.25f,
                     h * 0.45f,
-                    w * 0.48f,
+                    w * 0.50f,
                     intArrayOf(spotColor, 0x00000000),
+                    floatArrayOf(0.04f, 1f),
+                    Shader.TileMode.CLAMP,
+                )
+            },
+        )
+        val secondaryGlow = (spec.inkPrimary and 0x00FFFFFF) or (if (spec.isLightCanvas) 0x10000000 else 0x1E000000)
+        canvas.drawCircle(
+            w * 0.88f,
+            h * 0.16f,
+            w * 0.42f,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = RadialGradient(
+                    w * 0.88f,
+                    h * 0.16f,
+                    w * 0.42f,
+                    intArrayOf(secondaryGlow, 0x00000000),
                     floatArrayOf(0.05f, 1f),
                     Shader.TileMode.CLAMP,
                 )
             },
         )
+        if (!spec.isLightCanvas) {
+            ClipDepth3dEffects.drawLightBeamCone(
+                canvas = canvas,
+                originX = w * 0.18f,
+                originY = -h * 0.12f,
+                targetX = w * 0.48f,
+                targetY = h * 1.05f,
+                halfSpreadPx = w * 0.32f,
+                colorRgb = spec.accent,
+                peakAlpha = 34,
+            )
+            ClipDepth3dEffects.drawCornerVignette(canvas, w, h, strengthAlpha = 95)
+        }
 
         when (spec.motif) {
             ThumbnailBackdropMotif.SWISS_GRID -> {
@@ -298,7 +349,7 @@ internal object ClipThumbnailLayouts {
                 }
             }
             ThumbnailBackdropMotif.SUNBURST_RAYS -> {
-                val rp = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = spec.accent; alpha = 26; strokeWidth = 2f * scale }
+                val rp = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = spec.accent; alpha = 28; strokeWidth = 2.2f * scale }
                 val cx = w * 0.28f
                 val cy = h * 0.50f
                 val r = w * 0.9f
@@ -308,7 +359,7 @@ internal object ClipThumbnailLayouts {
                 }
             }
             ThumbnailBackdropMotif.HALFTONE_DOTS -> {
-                val dp = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = spec.accent; alpha = 30 }
+                val dp = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = spec.accent; alpha = 32 }
                 val step = 36f * scale
                 var y = step
                 while (y < h) {
@@ -321,7 +372,7 @@ internal object ClipThumbnailLayouts {
                 }
             }
             ThumbnailBackdropMotif.NEON_HORIZON -> {
-                val gp = Paint().apply { color = spec.accent; alpha = 42; strokeWidth = 1.8f * scale }
+                val gp = Paint().apply { color = spec.accent; alpha = 44; strokeWidth = 1.8f * scale }
                 val hy = h * 0.66f
                 canvas.drawLine(0f, hy, w, hy, gp)
                 for (i in 1..4) {
@@ -358,7 +409,29 @@ internal object ClipThumbnailLayouts {
                     x += 44f * scale
                 }
             }
-            ThumbnailBackdropMotif.NONE -> Unit
+            ThumbnailBackdropMotif.NONE -> {
+                // Tasteful diagonal architectural lines & subtle bottom audio spectrum motif
+                val lineP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = spec.accent
+                    alpha = if (spec.isLightCanvas) 24 else 34
+                    strokeWidth = 1.8f * scale
+                }
+                canvas.drawLine(w * 0.62f, 0f, w * 0.94f, h, lineP)
+                canvas.drawLine(w * 0.66f, 0f, w * 0.98f, h, lineP)
+                val barP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = spec.accent
+                    alpha = if (spec.isLightCanvas) 28 else 42
+                }
+                val barCount = 14
+                val barW = 6f * scale
+                val gap = 7f * scale
+                val startX = w - 42f * scale - barCount * (barW + gap)
+                for (b in 0 until barCount) {
+                    val bh = (12f + ((b * 17 + 9) % 28)) * scale
+                    val bx = startX + b * (barW + gap)
+                    canvas.drawRoundRect(RectF(bx, h - 26f * scale - bh, bx + barW, h - 26f * scale), 3f * scale, 3f * scale, barP)
+                }
+            }
         }
     }
 
@@ -386,28 +459,27 @@ internal object ClipThumbnailLayouts {
         val discR = sleeveSize * 0.46f
         drawVinylDiscGraphic(canvas, discCx, discCy, discR, scale, spec.accent)
 
-        // Foreground square sleeve cover
-        ClipDepth3dEffects.drawLayeredDropShadow(canvas, sleeveRect, 18f * scale, 10f * scale, 14f * scale, 0x99000000.toInt())
-        ClipRenderPrimitives.drawCoverBitmapStyled(
+        // Foreground square sleeve cover with ambient rim halo & glass sheen
+        drawThumbnailCoverWithHalo(
             canvas = canvas,
-            bitmap = input.coverArt,
-            dst = sleeveRect,
+            coverRect = sleeveRect,
             cornerRadius = 18f * scale,
-            filter = spec.coverFilter,
-            fallbackColor = (spec.accent and 0x00FFFFFF) or 0x66000000,
             borderColor = spec.accent,
             borderWidth = 3.2f * scale,
             shape = ClipCoverShape.ROUNDED_RECT,
+            scale = scale,
+            input = input,
+            spec = spec,
         )
 
         // Right column: Channel pill -> Massive Title -> Artist + Album -> Format & Duration pills
         val textLeft = discCx + discR + 40f * scale
         val textRight = w - marginX
         val textW = (textRight - textLeft).coerceAtLeast(220f * scale)
-        var cursorY = 76f * scale
+        var cursorY = 72f * scale
 
-        cursorY = drawChannelSignatureHeader(canvas, textLeft, cursorY, textW, scale, input, spec, typeface) + 26f * scale
-        cursorY = drawHeadlineTitleBlock(canvas, textLeft, cursorY, textW, scale, input, spec, typeface, maxLines = 2, startSizeSp = 68f) + 18f * scale
+        cursorY = drawChannelSignatureHeader(canvas, textLeft, cursorY, textW, scale, input, spec, typeface) + 24f * scale
+        cursorY = drawHeadlineTitleBlock(canvas, textLeft, cursorY, textW, scale, input, spec, typeface, maxLines = 2, startSizeSp = 74f) + 16f * scale
         cursorY = drawArtistAndAlbumBlock(canvas, textLeft, cursorY, textW, scale, input, spec, typeface) + 26f * scale
         drawDetailBadgesRow(canvas, textLeft, cursorY, textW, scale, input, spec, typeface)
     }
@@ -451,34 +523,33 @@ internal object ClipThumbnailLayouts {
             rotYDeg = -6f,
             rotZDeg = -2.2f,
         ) { c ->
-            ClipDepth3dEffects.drawLayeredDropShadow(c, coverRect, 22f * scale, 10f * scale, 14f * scale, 0x99000000.toInt())
-            ClipRenderPrimitives.drawCoverBitmapStyled(
+            drawThumbnailCoverWithHalo(
                 canvas = c,
-                bitmap = input.coverArt,
-                dst = coverRect,
+                coverRect = coverRect,
                 cornerRadius = 22f * scale,
-                filter = spec.coverFilter,
-                fallbackColor = (spec.accent and 0x00FFFFFF) or 0x66000000,
                 borderColor = spec.accent,
                 borderWidth = 3.8f * scale,
                 shape = spec.coverShape,
+                scale = scale,
+                input = input,
+                spec = spec,
             )
         }
 
         // Left typography stack
         val textW = (coverRect.left - marginX - 38f * scale).coerceAtLeast(240f * scale)
-        var cursorY = 74f * scale
-        cursorY = drawChannelSignatureHeader(canvas, marginX, cursorY, textW, scale, input, spec, typeface) + 28f * scale
-        cursorY = drawHeadlineTitleBlock(canvas, marginX, cursorY, textW, scale, input, spec, typeface, maxLines = 2, startSizeSp = 72f) + 18f * scale
+        var cursorY = 70f * scale
+        cursorY = drawChannelSignatureHeader(canvas, marginX, cursorY, textW, scale, input, spec, typeface) + 26f * scale
+        cursorY = drawHeadlineTitleBlock(canvas, marginX, cursorY, textW, scale, input, spec, typeface, maxLines = 2, startSizeSp = 78f) + 16f * scale
 
         // Thick graphic accent bar
         canvas.drawRoundRect(
-            RectF(marginX, cursorY, marginX + min(130f * scale, textW * 0.35f), cursorY + 7f * scale),
+            RectF(marginX, cursorY, marginX + min(140f * scale, textW * 0.36f), cursorY + 7f * scale),
             3.5f * scale,
             3.5f * scale,
             Paint(Paint.ANTI_ALIAS_FLAG).apply { color = spec.accent },
         )
-        cursorY += 26f * scale
+        cursorY += 24f * scale
         cursorY = drawArtistAndAlbumBlock(canvas, marginX, cursorY, textW, scale, input, spec, typeface) + 26f * scale
         drawDetailBadgesRow(canvas, marginX, cursorY, textW, scale, input, spec, typeface)
     }
@@ -582,24 +653,23 @@ internal object ClipThumbnailLayouts {
         canvas.drawCircle(cx, cy, coverSize * 0.60f, ringPaint.apply { alpha = 150; strokeWidth = 2.6f * scale })
         canvas.drawCircle(cx, cy, coverSize * 0.69f, ringPaint.apply { alpha = 70; strokeWidth = 1.5f * scale })
 
-        ClipDepth3dEffects.drawLayeredDropShadow(canvas, coverRect, 24f * scale, 0f, 14f * scale, 0xAA000000.toInt())
-        ClipRenderPrimitives.drawCoverBitmapStyled(
+        drawThumbnailCoverWithHalo(
             canvas = canvas,
-            bitmap = input.coverArt,
-            dst = coverRect,
+            coverRect = coverRect,
             cornerRadius = 24f * scale,
-            filter = spec.coverFilter,
-            fallbackColor = (spec.accent and 0x00FFFFFF) or 0x66000000,
             borderColor = spec.accent,
             borderWidth = 3.5f * scale,
             shape = spec.coverShape,
+            scale = scale,
+            input = input,
+            spec = spec,
         )
 
         val textLeft = coverRect.right + 54f * scale
         val textW = (w - marginX - textLeft).coerceAtLeast(240f * scale)
-        var cursorY = 76f * scale
-        cursorY = drawChannelSignatureHeader(canvas, textLeft, cursorY, textW, scale, input, spec, typeface) + 26f * scale
-        cursorY = drawHeadlineTitleBlock(canvas, textLeft, cursorY, textW, scale, input, spec, typeface, maxLines = 2, startSizeSp = 68f) + 18f * scale
+        var cursorY = 72f * scale
+        cursorY = drawChannelSignatureHeader(canvas, textLeft, cursorY, textW, scale, input, spec, typeface) + 24f * scale
+        cursorY = drawHeadlineTitleBlock(canvas, textLeft, cursorY, textW, scale, input, spec, typeface, maxLines = 2, startSizeSp = 74f) + 16f * scale
         cursorY = drawArtistAndAlbumBlock(canvas, textLeft, cursorY, textW, scale, input, spec, typeface) + 26f * scale
         drawDetailBadgesRow(canvas, textLeft, cursorY, textW, scale, input, spec, typeface)
     }
@@ -788,26 +858,242 @@ internal object ClipThumbnailLayouts {
         val pad = 42f * scale
         val coverSize = card.height() - pad * 2f
         val coverRect = RectF(card.left + pad, card.top + pad, card.left + pad + coverSize, card.top + pad + coverSize)
-        ClipDepth3dEffects.drawLayeredDropShadow(canvas, coverRect, 26f * scale, 6f * scale, 12f * scale, 0x66000000)
-        ClipRenderPrimitives.drawCoverBitmapStyled(
+        drawThumbnailCoverWithHalo(
             canvas = canvas,
-            bitmap = input.coverArt,
-            dst = coverRect,
+            coverRect = coverRect,
             cornerRadius = 26f * scale,
-            filter = spec.coverFilter,
-            fallbackColor = (spec.accent and 0x00FFFFFF) or 0x66000000,
             borderColor = 0xAAFFFFFF.toInt(),
             borderWidth = 2.4f * scale,
             shape = ClipCoverShape.ROUNDED_RECT,
+            scale = scale,
+            input = input,
+            spec = spec,
         )
 
         val textLeft = coverRect.right + 44f * scale
         val textW = (card.right - pad - textLeft).coerceAtLeast(220f * scale)
-        var cy = card.top + pad + 8f * scale
-        cy = drawChannelSignatureHeader(canvas, textLeft, cy, textW, scale, input, spec, typeface) + 26f * scale
-        cy = drawHeadlineTitleBlock(canvas, textLeft, cy, textW, scale, input, spec, typeface, maxLines = 2, startSizeSp = 64f) + 16f * scale
+        var cy = card.top + pad + 4f * scale
+        cy = drawChannelSignatureHeader(canvas, textLeft, cy, textW, scale, input, spec, typeface) + 24f * scale
+        cy = drawHeadlineTitleBlock(canvas, textLeft, cy, textW, scale, input, spec, typeface, maxLines = 2, startSizeSp = 70f) + 16f * scale
         cy = drawArtistAndAlbumBlock(canvas, textLeft, cy, textW, scale, input, spec, typeface) + 24f * scale
         drawDetailBadgesRow(canvas, textLeft, cy, textW, scale, input, spec, typeface)
+    }
+
+    /**
+     * 8. CINEMA_WIDESCREEN_STAGE: Theatrical letterbox bars, volumetric stage cone, 3D tilted hero cover, & bold marquee stack.
+     */
+    private fun drawCinemaWidescreenStage(
+        canvas: Canvas,
+        w: Float,
+        h: Float,
+        scale: Float,
+        input: ClipRenderInput,
+        spec: ThumbnailPosterSpec,
+        typeface: Typeface,
+    ) {
+        val barH = 38f * scale
+        val barColor = if (spec.isLightCanvas) 0xFF111827.toInt() else 0xE605070C.toInt()
+        canvas.drawRect(0f, 0f, w, barH, Paint().apply { color = barColor })
+        canvas.drawRect(0f, h - barH, w, h, Paint().apply { color = barColor })
+        val hairline = Paint().apply { color = spec.accent; alpha = 150; strokeWidth = 1.6f * scale }
+        canvas.drawLine(0f, barH, w, barH, hairline)
+        canvas.drawLine(0f, h - barH, w, h - barH, hairline)
+
+        val barTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFFE2E8F0.toInt()
+            textSize = 16f * scale
+            letterSpacing = 0.14f
+            this.typeface = Typeface.create(typeface, Typeface.BOLD)
+        }
+        canvas.drawText(
+            "${formatModeTag(input)}  •  ${formatDurationLabel(input.songDurationMs)}",
+            46f * scale,
+            barH * 0.64f,
+            barTextPaint,
+        )
+        barTextPaint.textAlign = Paint.Align.RIGHT
+        canvas.drawText(
+            resolvedChannelLabel(input).uppercase(),
+            w - 46f * scale,
+            h - barH * 0.36f,
+            barTextPaint,
+        )
+
+        val marginX = 58f * scale
+        val coverSize = h * 0.60f
+        val coverRect = RectF(
+            marginX + 12f * scale,
+            (h - coverSize) * 0.5f,
+            marginX + 12f * scale + coverSize,
+            (h + coverSize) * 0.5f,
+        )
+
+        ClipDepth3dEffects.drawLightBeamCone(
+            canvas = canvas,
+            originX = coverRect.centerX() - 40f * scale,
+            originY = barH,
+            targetX = coverRect.centerX() + 30f * scale,
+            targetY = h - barH,
+            halfSpreadPx = coverSize * 0.68f,
+            colorRgb = spec.accent,
+            peakAlpha = 52,
+        )
+        ClipDepth3dEffects.with3dTransform(
+            canvas,
+            pivotX = coverRect.centerX(),
+            pivotY = coverRect.centerY(),
+            rotYDeg = 6f,
+            rotZDeg = 1.6f,
+        ) { c ->
+            drawThumbnailCoverWithHalo(
+                canvas = c,
+                coverRect = coverRect,
+                cornerRadius = 20f * scale,
+                borderColor = spec.accent,
+                borderWidth = 3.2f * scale,
+                shape = spec.coverShape,
+                scale = scale,
+                input = input,
+                spec = spec,
+            )
+        }
+
+        val textLeft = coverRect.right + 52f * scale
+        val textW = (w - marginX - textLeft).coerceAtLeast(240f * scale)
+        var cy = barH + 54f * scale
+        cy = drawChannelSignatureHeader(canvas, textLeft, cy, textW, scale, input, spec, typeface) + 24f * scale
+        cy = drawHeadlineTitleBlock(canvas, textLeft, cy, textW, scale, input, spec, typeface, maxLines = 2, startSizeSp = 74f) + 16f * scale
+        cy = drawArtistAndAlbumBlock(canvas, textLeft, cy, textW, scale, input, spec, typeface) + 24f * scale
+        drawDetailBadgesRow(canvas, textLeft, cy, textW, scale, input, spec, typeface)
+    }
+
+    /**
+     * 9. NEON_SPLIT_POSTER: High-impact diagonal split two-tone poster with glowing slash & oversized right artwork.
+     */
+    private fun drawNeonSplitPoster(
+        canvas: Canvas,
+        w: Float,
+        h: Float,
+        scale: Float,
+        input: ClipRenderInput,
+        spec: ThumbnailPosterSpec,
+        typeface: Typeface,
+    ) {
+        val splitTopX = w * 0.59f
+        val splitBotX = w * 0.51f
+        val slashPath = Path().apply {
+            moveTo(splitTopX, 0f)
+            lineTo(w, 0f)
+            lineTo(w, h)
+            lineTo(splitBotX, h)
+            close()
+        }
+        canvas.drawPath(
+            slashPath,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(
+                    splitTopX,
+                    0f,
+                    w,
+                    h,
+                    intArrayOf(
+                        (spec.accent and 0x00FFFFFF) or 0x55000000,
+                        (spec.accent and 0x00FFFFFF) or 0x26000000,
+                    ),
+                    null,
+                    Shader.TileMode.CLAMP,
+                )
+            },
+        )
+        canvas.drawLine(
+            splitTopX,
+            0f,
+            splitBotX,
+            h,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = spec.accent
+                strokeWidth = 4.2f * scale
+                setShadowLayer(14f * scale, 0f, 0f, spec.accent)
+            },
+        )
+
+        val marginX = 52f * scale
+        val coverSize = h * 0.66f
+        val coverRect = RectF(
+            w - marginX - coverSize,
+            (h - coverSize) * 0.5f,
+            w - marginX,
+            (h + coverSize) * 0.5f,
+        )
+        drawThumbnailCoverWithHalo(
+            canvas = canvas,
+            coverRect = coverRect,
+            cornerRadius = 22f * scale,
+            borderColor = spec.accent,
+            borderWidth = 3.6f * scale,
+            shape = spec.coverShape,
+            scale = scale,
+            input = input,
+            spec = spec,
+        )
+
+        val textW = (splitBotX - marginX - 24f * scale).coerceAtLeast(240f * scale)
+        var cy = 72f * scale
+        cy = drawChannelSignatureHeader(canvas, marginX, cy, textW, scale, input, spec, typeface) + 26f * scale
+        cy = drawHeadlineTitleBlock(canvas, marginX, cy, textW, scale, input, spec, typeface, maxLines = 2, startSizeSp = 76f) + 18f * scale
+        cy = drawArtistAndAlbumBlock(canvas, marginX, cy, textW, scale, input, spec, typeface) + 26f * scale
+        drawDetailBadgesRow(canvas, marginX, cy, textW, scale, input, spec, typeface)
+    }
+
+    private fun drawThumbnailCoverWithHalo(
+        canvas: Canvas,
+        coverRect: RectF,
+        cornerRadius: Float,
+        borderColor: Int,
+        borderWidth: Float,
+        shape: ClipCoverShape,
+        scale: Float,
+        input: ClipRenderInput,
+        spec: ThumbnailPosterSpec,
+    ) {
+        val haloRadius = coverRect.width() * 0.72f
+        val haloRgb = spec.accent and 0x00FFFFFF
+        canvas.drawCircle(
+            coverRect.centerX(),
+            coverRect.centerY(),
+            haloRadius,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = RadialGradient(
+                    coverRect.centerX(),
+                    coverRect.centerY(),
+                    haloRadius,
+                    intArrayOf((haloRgb) or 0x58000000, (haloRgb) or 0x16000000, 0x00000000),
+                    floatArrayOf(0.25f, 0.68f, 1f),
+                    Shader.TileMode.CLAMP,
+                )
+            },
+        )
+        ClipDepth3dEffects.drawLayeredDropShadow(canvas, coverRect, cornerRadius, 8f * scale, 14f * scale, 0x99000000.toInt())
+        ClipRenderPrimitives.drawCoverBitmapStyled(
+            canvas = canvas,
+            bitmap = input.coverArt,
+            dst = coverRect,
+            cornerRadius = cornerRadius,
+            filter = spec.coverFilter,
+            fallbackColor = (spec.accent and 0x00FFFFFF) or 0x66000000,
+            borderColor = borderColor,
+            borderWidth = borderWidth,
+            shape = shape,
+        )
+        if (shape == ClipCoverShape.ROUNDED_RECT) {
+            ClipDepth3dEffects.drawGlassSpecularOverlay(
+                canvas = canvas,
+                rect = coverRect,
+                cornerRadius = cornerRadius,
+                sweepFrac = 0.28f,
+                alpha = 34,
+            )
+        }
     }
 
     private fun drawChannelSignatureHeader(
@@ -839,12 +1125,19 @@ internal object ClipThumbnailLayouts {
         val pillW = min(maxW, padX * 2f + logoW + gap + textPaint.measureText(drawn))
         val pillRect = RectF(leftX, topY, leftX + pillW, topY + pillH)
 
+        val pillShadowRect = RectF(pillRect.left, pillRect.top + 3f * scale, pillRect.right, pillRect.bottom + 3f * scale)
+        canvas.drawRoundRect(
+            pillShadowRect,
+            pillH * 0.5f,
+            pillH * 0.5f,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x33000000 },
+        )
         canvas.drawRoundRect(
             pillRect,
             pillH * 0.5f,
             pillH * 0.5f,
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = if (spec.isLightCanvas) 0x18000000 else 0x52000000
+                color = if (spec.isLightCanvas) 0x1E000000 else 0x64000000
             },
         )
         canvas.drawRoundRect(
@@ -854,7 +1147,7 @@ internal object ClipThumbnailLayouts {
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = spec.accent
                 style = Paint.Style.STROKE
-                strokeWidth = 2.2f * scale
+                strokeWidth = 2.4f * scale
             },
         )
 
@@ -909,17 +1202,20 @@ internal object ClipThumbnailLayouts {
             color = spec.inkPrimary
             textSize = sizePx
             this.typeface = Typeface.create(typeface, Typeface.BOLD)
+            letterSpacing = -0.015f
             if (!spec.isLightCanvas) {
-                setShadowLayer(12f * scale, 0f, 4f * scale, 0xC0000000.toInt())
+                setShadowLayer(16f * scale, 0f, 5f * scale, 0xD8000000.toInt())
+            } else {
+                setShadowLayer(4f * scale, 0f, 2f * scale, 0x1F000000)
             }
         }
         var lines = wrapText(rawTitle, paint, maxW, maxLines)
-        while ((lines.size > maxLines || lines.any { paint.measureText(it) > maxW }) && sizePx > 36f * scale) {
+        while ((lines.size > maxLines || lines.any { paint.measureText(it) > maxW }) && sizePx > 38f * scale) {
             sizePx *= 0.90f
             paint.textSize = sizePx
             lines = wrapText(rawTitle, paint, maxW, maxLines)
         }
-        val lineH = sizePx * 1.13f
+        val lineH = sizePx * 1.07f
         lines.forEachIndexed { idx, line ->
             val y = topY + sizePx * 0.88f + idx * lineH
             canvas.drawText(ClipRenderPrimitives.ellipsizeText(line, paint, maxW), leftX, y, paint)
@@ -1010,9 +1306,21 @@ internal object ClipThumbnailLayouts {
                 10f * scale,
                 10f * scale,
                 Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = if (isPrimary) spec.accent else (if (spec.isLightCanvas) 0x1A000000 else 0x26FFFFFF)
+                    color = if (isPrimary) spec.accent else (if (spec.isLightCanvas) 0x1A000000 else 0x2EFFFFFF)
                 },
             )
+            if (!isPrimary) {
+                canvas.drawRoundRect(
+                    rect,
+                    10f * scale,
+                    10f * scale,
+                    Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = if (spec.isLightCanvas) 0x33000000 else 0x44FFFFFF
+                        style = Paint.Style.STROKE
+                        strokeWidth = 1.2f * scale
+                    },
+                )
+            }
             pillPaint.color = if (isPrimary) {
                 if (isColorLight(spec.accent)) 0xFF111827.toInt() else Color.WHITE
             } else {
@@ -1037,27 +1345,47 @@ internal object ClipThumbnailLayouts {
         scale: Float,
         accentColor: Int,
     ) {
-        canvas.drawCircle(cx + 6f * scale, cy + 8f * scale, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0x77000000
+        canvas.drawCircle(cx + 8f * scale, cy + 10f * scale, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0x88000000.toInt()
         })
-        canvas.drawCircle(cx, cy, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF111318.toInt() })
-        val groovePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0x30FFFFFF
+        canvas.drawCircle(cx, cy, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF0E1015.toInt() })
+        // Specular diagonal vinyl sheen
+        val sheenArcPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0x2AFFFFFF
             style = Paint.Style.STROKE
-            strokeWidth = 1.4f * scale
+            strokeWidth = radius * 0.14f
         }
-        listOf(0.88f, 0.74f, 0.60f, 0.46f).forEach { frac ->
+        val sheenRect = RectF(cx - radius * 0.70f, cy - radius * 0.70f, cx + radius * 0.70f, cy + radius * 0.70f)
+        canvas.drawArc(sheenRect, -48f, 38f, false, sheenArcPaint)
+        canvas.drawArc(sheenRect, 132f, 38f, false, sheenArcPaint)
+
+        val groovePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0x36FFFFFF
+            style = Paint.Style.STROKE
+            strokeWidth = 1.3f * scale
+        }
+        listOf(0.92f, 0.80f, 0.68f, 0.56f, 0.44f).forEach { frac ->
             canvas.drawCircle(cx, cy, radius * frac, groovePaint)
         }
-        canvas.drawCircle(cx, cy, radius * 0.30f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accentColor })
-        canvas.drawCircle(cx, cy, radius * 0.08f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF111318.toInt() })
+        canvas.drawCircle(cx, cy, radius * 0.32f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accentColor })
+        canvas.drawCircle(
+            cx,
+            cy,
+            radius * 0.27f,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0x44000000
+                style = Paint.Style.STROKE
+                strokeWidth = 1.5f * scale
+            },
+        )
+        canvas.drawCircle(cx, cy, radius * 0.08f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF0E1015.toInt() })
     }
 
     private fun resolvedChannelLabel(input: ClipRenderInput): String =
         input.branding.effectiveChannelLabel.ifBlank { "Metrolist Music" }
 
     private fun formatModeTag(input: ClipRenderInput): String =
-        if (input.lyrics.isNotEmpty()) "LYRIC VIDEO" else "OFFICIAL AUDIO"
+        if (input.lyrics.isNotEmpty()) "LYRIC VIDEO" else "AUDIO VISUALIZER"
 
     private fun formatDurationLabel(durationMs: Long): String {
         val totalSec = (durationMs / 1000L).coerceAtLeast(1L)

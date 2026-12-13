@@ -53,9 +53,10 @@ internal object ClipRetroHandheldRenderers {
         val lcdRect = RectF(silverFrame.left + 16f * scale, silverFrame.top + 32f * scale, silverFrame.right - 16f * scale, silverFrame.bottom - 18f * scale)
         canvas.drawRoundRect(lcdRect, 10f * scale, 10f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = input.theme.surfaceColor })
 
+        val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
         val inkColor = 0xFF132A12.toInt()
         val inkPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = inkColor; textSize = 21f * scale; this.typeface = typeface }
-        val activeBars = 3 + ((timeMs / 900L) % 2).toInt()
+        val activeBars = (reactive.intensity * 3.9f + 0.5f).toInt().coerceIn(0, 3)
         for (b in 0..3) {
             val bx = lcdRect.left + 12f * scale + b * 7f * scale
             val bh = (6f + b * 4f) * scale
@@ -157,12 +158,14 @@ internal object ClipRetroHandheldRenderers {
         val score = 10000 + ((timeMs / 80L) % 89000L)
         canvas.drawText("HI $score", topHud.right - 14f * scale, topHud.centerY() + 7f * scale, Paint(hudPaint).apply { color = 0xFF00F5FF.toInt(); textAlign = Paint.Align.RIGHT })
 
+        val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
         val barCount = 18
         val eqW = w - inset * 2f
         val eqSlot = eqW / barCount
         for (i in 0 until barCount) {
-            val wave = (sin(timeMs * 0.009 + i * 0.7) * 0.5 + 0.5).toFloat()
-            val bh = (10f + 28f * wave) * scale
+            val band = reactive.band(i)
+            val quantized = ((band * 6f).toInt() / 6f).coerceIn(0.12f, 1f)
+            val bh = (8f + 34f * quantized + 8f * reactive.beatPulse) * scale
             val bx = inset + i * eqSlot
             canvas.drawRect(bx, h - inset - bh, bx + eqSlot * 0.65f, h - inset, Paint().apply {
                 color = if (i % 2 == 0) 0xFF00F5FF.toInt() else 0xFFFF2A9D.toInt()
@@ -208,18 +211,21 @@ internal object ClipRetroHandheldRenderers {
             shader = RadialGradient(crt.centerX(), crt.centerY(), crt.width() * 0.72f, 0xFF2B1804.toInt(), 0xFF090401.toInt(), Shader.TileMode.CLAMP)
         })
 
+        val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
         val scopeTop = crt.top + 16f * scale
         val scopeBot = scopeTop + 42f * scale
         val wavePath = Path()
         for (i in 0..42) {
             val t = i / 42f
+            val band = reactive.band(i)
+            val amp = (6f + 13f * reactive.energy + 7f * band) * scale
             val x = crt.left + 20f * scale + (crt.width() - 40f * scale) * t
-            val y = (scopeTop + scopeBot) / 2f + sin(t * 14.0 + timeMs * 0.009).toFloat() * 14f * scale
+            val y = (scopeTop + scopeBot) / 2f + sin(t * 14.0 + timeMs * 0.009).toFloat() * amp
             if (i == 0) wavePath.moveTo(x, y) else wavePath.lineTo(x, y)
         }
         canvas.drawPath(wavePath, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = input.effectiveHighlightTextColor; style = Paint.Style.STROKE; strokeWidth = 2.6f * scale
-            setShadowLayer(8f * scale, 0f, 0f, input.effectiveAccentColor)
+            color = input.effectiveHighlightTextColor; style = Paint.Style.STROKE; strokeWidth = (2.6f + 0.9f * reactive.beatPulse) * scale
+            setShadowLayer((8f + 6f * reactive.energy) * scale, 0f, 0f, input.effectiveAccentColor)
         })
 
         val ledOn = ((timeMs / 450L) % 2L) == 0L

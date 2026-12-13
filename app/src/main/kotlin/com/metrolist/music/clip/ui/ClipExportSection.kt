@@ -114,6 +114,25 @@ fun ClipExportSection(
             title = "Video Render Settings",
             subtitle = "Output: $formatTag${outW}×${outH} MP4 · ${fps.fps}fps · $durFormatted",
             iconRes = R.drawable.upload,
+            trailingHeader = if (renderInput.customization.audioReactivity != com.metrolist.music.clip.model.AudioReactivityLevel.OFF) {
+                {
+                    Surface(
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f),
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.testTag("clip_audio_sync_badge"),
+                    ) {
+                        Text(
+                            text = "Audio Sync: ${renderInput.customization.audioReactivity.label}",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                        )
+                    }
+                }
+            } else {
+                null
+            },
         ) {
             // Video quality
             Text(

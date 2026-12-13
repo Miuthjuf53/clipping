@@ -72,6 +72,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.music.R
+import com.metrolist.music.clip.model.AudioReactivityLevel
 import com.metrolist.music.clip.model.ClipBackgroundStyle
 import com.metrolist.music.clip.model.ClipBranding
 import com.metrolist.music.clip.model.ClipCustomization
@@ -114,6 +115,7 @@ fun ClipCustomizeSection(
     onAnimationChange: (LyricAnimationStyle?) -> Unit,
     onLayoutChange: (ClipLayoutStyle?) -> Unit,
     onWordByWordChange: (Boolean?) -> Unit,
+    onAudioReactivityChange: (AudioReactivityLevel) -> Unit,
     onReset: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -319,6 +321,21 @@ fun ClipCustomizeSection(
                             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onLayoutChange(if (layout == theme.defaultLayout) null else layout)
                         },
+                    )
+                }
+            }
+
+            CustomizeLabel(stringResource(R.string.clip_audio_reactivity_label))
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(AudioReactivityLevel.entries, key = { it.name }) { level ->
+                    StudioSelectablePill(
+                        label = level.label,
+                        selected = customization.audioReactivity == level,
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onAudioReactivityChange(level)
+                        },
+                        modifier = Modifier.testTag("clip_audio_reactivity_${level.name.lowercase()}"),
                     )
                 }
             }

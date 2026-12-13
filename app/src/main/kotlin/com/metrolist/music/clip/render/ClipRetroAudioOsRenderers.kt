@@ -180,12 +180,13 @@ internal object ClipRetroAudioOsRenderers {
         val winH = 60f * scale
         val winRect = RectF(label.centerX() - winW / 2f, label.bottom - winH - 12f * scale, label.centerX() + winW / 2f, label.bottom - 12f * scale)
         canvas.drawRoundRect(winRect, 14f * scale, 14f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF1D1F26.toInt() })
+        val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
         val clipDur = (input.clipEndMs - input.clipStartMs).coerceAtLeast(1L)
         val prog = ((timeMs - input.clipStartMs).toFloat() / clipDur).coerceIn(0f, 1f)
-        val angle = (timeMs / 1000f) * 140f
+        val angle = (timeMs / 1000f) * 140f + reactive.beatPulse * 14f
         listOf((winRect.left + winW * 0.25f) to (1f - prog * 0.35f), (winRect.right - winW * 0.25f) to (0.65f + prog * 0.35f)).forEach { (rx, tapeFactor) ->
             val rcy = winRect.centerY()
-            canvas.drawCircle(rx, rcy, 25f * scale * tapeFactor, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF3E2723.toInt() })
+            canvas.drawCircle(rx, rcy, (25f * tapeFactor + 2.2f * reactive.bass) * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF3E2723.toInt() })
             val rr = 19f * scale
             canvas.drawCircle(rx, rcy, rr, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFECECEC.toInt() })
             for (s in 0..5) {
@@ -235,21 +236,35 @@ internal object ClipRetroAudioOsRenderers {
         val discCx = if (isLand) plinth.left + plinth.width() * 0.27f else plinth.centerX() - 22f * scale
         val discCy = if (isLand) plinth.centerY() - 12f * scale else plinth.top + platterR + 34f * scale
 
+        val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
         canvas.drawCircle(discCx + 6f * scale, discCy + 8f * scale, platterR + 12f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x55000000 })
         canvas.drawCircle(discCx, discCy, platterR + 11f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF9EA5B0.toInt() })
-        val strobeDot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFF5E00.toInt() }
+        val strobeDot = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFFFF5E00.toInt()
+            alpha = (180 + 75 * reactive.beatPulse).toInt().coerceIn(160, 255)
+        }
         for (d in 0 until 24) {
             val a = Math.toRadians((d * 15f + (timeMs / 40f)).toDouble())
-            canvas.drawCircle(discCx + cos(a).toFloat() * (platterR + 5.5f * scale), discCy + sin(a).toFloat() * (platterR + 5.5f * scale), 2f * scale, strobeDot)
+            canvas.drawCircle(
+                discCx + cos(a).toFloat() * (platterR + 5.5f * scale),
+                discCy + sin(a).toFloat() * (platterR + 5.5f * scale),
+                (2f + 1.0f * reactive.beatPulse) * scale,
+                strobeDot,
+            )
         }
         canvas.drawCircle(discCx, discCy, platterR, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF0E0F12.toInt() })
 
         val spinDeg = (timeMs / 1000f) * 32f
         val save = canvas.save()
         canvas.rotate(spinDeg, discCx, discCy)
-        val groovePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x26FFFFFF; style = Paint.Style.STROKE; strokeWidth = 1.6f * scale }
+        val groovePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFFFFFFFF.toInt()
+            alpha = (38 + 42 * reactive.treble).toInt().coerceIn(32, 95)
+            style = Paint.Style.STROKE
+            strokeWidth = 1.6f * scale
+        }
         for (r in 1..6) canvas.drawCircle(discCx, discCy, platterR * (0.42f + r * 0.085f), groovePaint)
-        val labelR = platterR * 0.36f
+        val labelR = platterR * 0.36f * (1f + 0.025f * reactive.beatPulse)
         ClipRenderPrimitives.drawCoverBitmapStyled(
             canvas, input.coverArt, RectF(discCx - labelR, discCy - labelR, discCx + labelR, discCy + labelR),
             cornerRadius = labelR, borderColor = 0xFFD4A359.toInt(), borderWidth = 2.5f * scale, fallbackColor = input.effectiveAccentColor, shape = ClipCoverShape.CIRCLE,
@@ -322,14 +337,17 @@ internal object ClipRetroAudioOsRenderers {
         })
         canvas.drawRoundRect(dialRect, 10f * scale, 10f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFD99B4E.toInt(); style = Paint.Style.STROKE; strokeWidth = 2.5f * scale })
 
+        val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
         val freqPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFDDA1.toInt(); textSize = 16f * scale; this.typeface = typeface; textAlign = Paint.Align.CENTER }
         listOf("88", "92", "96", "100", "104", "108").forEachIndexed { idx, freq ->
             val fx = dialRect.left + 38f * scale + (dialRect.width() - 76f * scale) * (idx / 5f)
             canvas.drawText(freq, fx, dialRect.top + 32f * scale, freqPaint)
             canvas.drawLine(fx, dialRect.top + 40f * scale, fx, dialRect.top + 56f * scale, Paint().apply { color = 0xAAFFDDA1.toInt(); strokeWidth = 2f * scale })
         }
-        val nx = dialRect.left + 32f * scale + (dialRect.width() - 64f * scale) * (0.5f + 0.34f * sin(timeMs * 0.0012).toFloat())
-        canvas.drawLine(nx, dialRect.top + 10f * scale, nx, dialRect.bottom - 10f * scale, Paint().apply { color = 0xFFFF3B30.toInt(); strokeWidth = 3.5f * scale })
+        val nx = dialRect.left + 32f * scale + (dialRect.width() - 64f * scale) * (0.34f + 0.48f * reactive.intensity + 0.06f * sin(timeMs * 0.0012).toFloat()).coerceIn(0.05f, 0.95f)
+        canvas.drawLine(nx, dialRect.top + 10f * scale, nx, dialRect.bottom - 10f * scale, Paint().apply {
+            color = 0xFFFF3B30.toInt(); strokeWidth = (3.5f + 1.2f * reactive.beatPulse) * scale
+        })
 
         val ctrlY = face.bottom - 44f * scale
         canvas.drawCircle(face.left + 44f * scale, ctrlY, 22f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFD1D5DB.toInt() })
@@ -378,11 +396,12 @@ internal object ClipRetroAudioOsRenderers {
         val cdCx = if (isLand) spine.right + jewel.width() * 0.25f else (spine.right + jewel.right) / 2f
         val cdCy = if (isLand) jewel.centerY() - 10f * scale else jewel.top + cdR + 28f * scale
 
-        val rotDeg = (timeMs / 1000f) * 45f
+        val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
+        val rotDeg = (timeMs / 1000f) * 45f + reactive.treble * 16f
         val save = canvas.save()
         canvas.rotate(rotDeg, cdCx, cdCy)
         val sweep = SweepGradient(cdCx, cdCy, intArrayOf(0xFFE2E8F0.toInt(), 0xFF7DD3FC.toInt(), 0xFFF472B6.toInt(), 0xFFFDE047.toInt(), 0xFF67E8F9.toInt(), 0xFFE2E8F0.toInt()), null)
-        canvas.drawCircle(cdCx, cdCy, cdR, Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = sweep })
+        canvas.drawCircle(cdCx, cdCy, cdR * (1f + 0.03f * reactive.beatPulse), Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = sweep })
         val artR = cdR * 0.44f
         ClipRenderPrimitives.drawCoverBitmapStyled(canvas, input.coverArt, RectF(cdCx - artR, cdCy - artR, cdCx + artR, cdCy + artR), cornerRadius = artR, borderColor = 0xAAFFFFFF.toInt(), borderWidth = 2f * scale, shape = ClipCoverShape.CIRCLE)
         canvas.drawCircle(cdCx, cdCy, cdR * 0.14f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF0F172A.toInt() })
@@ -415,8 +434,8 @@ internal object ClipRetroAudioOsRenderers {
             trackInfoStyle = ClipTrackInfoStyle.VINYL_SPINE_STRIP,
             foregroundOverlay = { c ->
                 val sweepFrac = ((timeMs % 4000L) / 4000f)
-                ClipDepth3dEffects.drawGlassSpecularOverlay(c, jewel, 18f * scale, sweepFrac, alpha = 36)
-                c.drawRoundRect(jewel, 18f * scale, 18f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x66FFFFFF; style = Paint.Style.STROKE; strokeWidth = 3f * scale })
+                ClipDepth3dEffects.drawGlassSpecularOverlay(c, jewel, 18f * scale, sweepFrac, alpha = (34 + 34 * reactive.treble).toInt().coerceIn(28, 76))
+                c.drawRoundRect(jewel, 18f * scale, 18f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x66FFFFFF; style = Paint.Style.STROKE; strokeWidth = (3f + 1.2f * reactive.beatPulse) * scale })
             },
         )
     }

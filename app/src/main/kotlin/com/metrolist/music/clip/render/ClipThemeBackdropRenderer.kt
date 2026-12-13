@@ -18,7 +18,7 @@ internal object ClipThemeBackdropRenderer {
     ): ClipContentRegion {
         ClipRenderPrimitives.drawBackgroundBase(canvas, w, h, input)
 
-        return when (input.theme.frameStyle) {
+        val region = when (input.theme.frameStyle) {
             ClipFrameStyle.NOKIA_LCD -> ClipRetroDeviceRenderers.drawNokiaLcd(canvas, w, h, scale, input, timeMs, typeface)
             ClipFrameStyle.RETRO_ARCADE -> ClipRetroDeviceRenderers.drawRetroArcade(canvas, w, h, scale, input, timeMs, typeface)
             ClipFrameStyle.WINDOWS_XP -> ClipRetroDeviceRenderers.drawWindowsXp(canvas, w, h, scale, input, timeMs, typeface)
@@ -101,6 +101,148 @@ internal object ClipThemeBackdropRenderer {
             ClipFrameStyle.UKIYO_WOODBLOCK -> ClipUniqueWaveRenderers.drawUkiyoWoodblock(canvas, w, h, scale, input, timeMs, typeface)
             ClipFrameStyle.FM_BROADCAST_DECK -> ClipUniqueWaveRenderers.drawFmBroadcastDeck(canvas, w, h, scale, input, timeMs, typeface)
             ClipFrameStyle.FROSTED_GLASS_PRISM -> ClipUniqueWaveRenderers.drawFrostedGlassPrism(canvas, w, h, scale, input, timeMs, typeface)
+
+            ClipFrameStyle.PRISM_CAUSTIC_GLASS -> ClipLuminousRenderers.drawPrismCausticGlass(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.VELVET_STAGE_SPOTLIGHT -> ClipLuminousRenderers.drawVelvetStageSpotlight(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.LANTERN_RIVER_NIGHT -> ClipLuminousRenderers.drawLanternRiverNight(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.MOONLIT_TIDEPOOL -> ClipLuminousRenderers.drawMoonlitTidepool(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.NEON_RAIN_PUDDLE -> ClipLuminousRenderers.drawNeonRainPuddle(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.OPAL_AURORA_PEARL -> ClipLuminousRenderers.drawOpalAuroraPearl(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.SOLAR_HALO_CORONA -> ClipLuminousRenderers.drawSolarHaloCorona(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.AMBER_LASER_GRID -> ClipLuminousRenderers.drawAmberLaserGrid(canvas, w, h, scale, input, timeMs, typeface)
+        }
+
+        drawThemeNativeAudioAtmosphere(
+            canvas = canvas,
+            w = w,
+            h = h,
+            scale = scale,
+            input = input,
+            region = region,
+            timeMs = timeMs,
+        )
+        return region
+    }
+
+    private fun drawThemeNativeAudioAtmosphere(
+        canvas: Canvas,
+        w: Float,
+        h: Float,
+        scale: Float,
+        input: ClipRenderInput,
+        region: ClipContentRegion,
+        timeMs: Long,
+    ) {
+        val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
+        if (!reactive.hasMotion()) return
+
+        val accent = region.trackAccentColor ?: input.effectiveAccentColor
+        val highlight = input.effectiveHighlightTextColor
+        val stageIsDark = ClipRenderPrimitives.isLyricStageDark(input)
+        val cx = region.lyricBounds.centerX()
+        val cy = region.lyricBounds.centerY()
+
+        when (reactive.mode) {
+            com.metrolist.music.clip.model.AudioReactivityMode.LUMINOUS_PULSE -> {
+                // Cohesive ambient stage wash behind the active lyric area that blooms on bass/beats
+                val radius = maxOf(w, h) * (0.42f + 0.14f * reactive.accentPulse)
+                val alphaCenter = (14 + (36 * reactive.accentPulse).toInt()).coerceIn(10, 62)
+                val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                    shader = android.graphics.RadialGradient(
+                        cx,
+                        cy,
+                        radius,
+                        intArrayOf(
+                            (accent and 0x00FFFFFF) or (alphaCenter shl 24),
+                            (highlight and 0x00FFFFFF) or ((alphaCenter / 3) shl 24),
+                            0x00000000,
+                        ),
+                        floatArrayOf(0f, 0.55f, 1f),
+                        android.graphics.Shader.TileMode.CLAMP,
+                    )
+                }
+                canvas.drawCircle(cx, cy, radius, p)
+            }
+            com.metrolist.music.clip.model.AudioReactivityMode.WARM_BREATHE -> {
+                // Soft vocal warmth aura that gently swells with sustained mids
+                if (stageIsDark) {
+                    val radius = maxOf(w, h) * (0.46f + 0.10f * reactive.mid)
+                    val alphaCenter = (12 + (26 * reactive.accentPulse).toInt()).coerceIn(8, 46)
+                    val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                        shader = android.graphics.RadialGradient(
+                            cx,
+                            cy,
+                            radius,
+                            intArrayOf((accent and 0x00FFFFFF) or (alphaCenter shl 24), 0x00000000),
+                            floatArrayOf(0f, 1f),
+                            android.graphics.Shader.TileMode.CLAMP,
+                        )
+                    }
+                    canvas.drawCircle(cx, cy, radius, p)
+                }
+            }
+            com.metrolist.music.clip.model.AudioReactivityMode.ATMOSPHERIC_DRIFT -> {
+                // Delicate atmospheric shimmer around lyrics without overwhelming moody tones
+                if (stageIsDark) {
+                    val radius = maxOf(w, h) * (0.40f + 0.08f * reactive.energy)
+                    val alphaCenter = (10 + (20 * reactive.intensity).toInt()).coerceIn(8, 36)
+                    val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                        shader = android.graphics.RadialGradient(
+                            cx,
+                            cy,
+                            radius,
+                            intArrayOf((accent and 0x00FFFFFF) or (alphaCenter shl 24), 0x00000000),
+                            floatArrayOf(0f, 1f),
+                            android.graphics.Shader.TileMode.CLAMP,
+                        )
+                    }
+                    canvas.drawCircle(cx, cy, radius, p)
+                }
+            }
+            com.metrolist.music.clip.model.AudioReactivityMode.ANALOG_MECHANICAL -> {
+                // Subtle warm lamp/meter resonance bar along bottom of content region
+                val barW = region.contentBounds.width() * 0.42f
+                val activeW = barW * reactive.energy
+                val y = region.contentBounds.bottom - 3f * scale
+                val x0 = region.contentBounds.centerX() - barW / 2f
+                val trackP = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                    color = accent
+                    alpha = 32
+                    strokeWidth = 2.4f * scale
+                    strokeCap = android.graphics.Paint.Cap.ROUND
+                }
+                canvas.drawLine(x0, y, x0 + barW, y, trackP)
+                trackP.alpha = (110 + (120 * reactive.beatPulse).toInt()).coerceIn(80, 235)
+                canvas.drawLine(x0, y, x0 + activeW, y, trackP)
+            }
+            com.metrolist.music.clip.model.AudioReactivityMode.PIXEL_STEPPED -> {
+                // Crisp stepped LCD spectrum pips tucked cleanly along bottom content margin
+                val pipCount = 8
+                val pipW = 10f * scale
+                val gap = 4f * scale
+                val totalW = pipCount * pipW + (pipCount - 1) * gap
+                val startX = region.contentBounds.centerX() - totalW / 2f
+                val baseY = region.contentBounds.bottom - 2f * scale
+                val pipPaint = android.graphics.Paint().apply { color = accent }
+                for (i in 0 until pipCount) {
+                    val v = reactive.bands.getOrElse(i) { reactive.energy }
+                    val hPip = (3f + 9f * v) * scale
+                    pipPaint.alpha = (95 + (140 * v).toInt()).coerceIn(60, 235)
+                    val px = startX + i * (pipW + gap)
+                    canvas.drawRect(px, baseY - hPip, px + pipW, baseY, pipPaint)
+                }
+            }
+            com.metrolist.music.clip.model.AudioReactivityMode.EDITORIAL_TACTILE -> {
+                // Editorial registration hairline rule pulsing delicately with vocal/beat cadence
+                val halfSpan = region.contentBounds.width() * (0.12f + 0.16f * reactive.intensity)
+                val y = region.lyricBounds.bottom - 2f * scale
+                val ruleP = android.graphics.Paint().apply {
+                    color = accent
+                    alpha = (60 + (90 * reactive.beatPulse).toInt()).coerceIn(40, 175)
+                    strokeWidth = 2f * scale
+                }
+                canvas.drawLine(cx - halfSpan, y, cx + halfSpan, y, ruleP)
+            }
         }
     }
 }
