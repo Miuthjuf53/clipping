@@ -156,8 +156,14 @@ internal object ClipAudioReactiveEngine {
 
     private fun shapeValue(v: Float, steppedLevels: Int): Float {
         val clamped = v.coerceIn(0f, 1f)
-        if (steppedLevels <= 1) return clamped
-        return ((clamped * steppedLevels).roundToInt().toFloat() / steppedLevels.toFloat()).coerceIn(0f, 1f)
+        if (steppedLevels > 1) {
+            return ((clamped * steppedLevels).roundToInt().toFloat() / steppedLevels.toFloat()).coerceIn(0f, 1f)
+        }
+        // Subtle noise-gate floor (< 0.04) and gentle S-curve boost so quiet verses breathe cleanly
+        // while choruses and drops pop with crisp contrast.
+        if (clamped < 0.03f) return clamped * 0.5f
+        val curved = clamped.pow(0.92f)
+        return curved.coerceIn(0f, 1f)
     }
 
     private data class FallbackCadence(

@@ -80,4 +80,6 @@
     <string name="clip_preview_fullscreen_exit">Exit full-screen</string>
     <string name="clip_preview_fullscreen_badge">LIVE PREVIEW</string>
     <string name="clip_preview_tap_hide_hud">Tap video to hide controls • Double-tap to exit</string>
+    <string name="clip_visualizer_pattern_label">No-lyrics visualizer</string>
+    <string name="clip_visualizer_pattern_hint">Pattern shown on instrumental tracks or when lyrics are unavailable</string>
 </resources>

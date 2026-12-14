@@ -383,4 +383,83 @@ internal object ClipAtmosphericEffects {
             canvas.drawPath(path, paint)
         }
     }
+
+    fun drawVolumetricDustMotes(
+        canvas: Canvas,
+        w: Float,
+        h: Float,
+        scale: Float,
+        timeMs: Long,
+        colorRgb: Int,
+        count: Int = 28,
+        audioEnergy: Float = 0f,
+        audioBeat: Float = 0f,
+    ) {
+        val rgb = colorRgb and 0x00FFFFFF
+        for (i in 0 until count) {
+            val depth = if (i % 3 == 0) 1.25f else if (i % 3 == 1) 0.72f else 0.42f
+            val baseX = ((i * 0.179f + 0.05f) % 0.94f + 0.03f) * w
+            val baseY = ((i * 0.271f + 0.06f) % 0.92f + 0.04f) * h
+            val driftX = sin(timeMs * 0.0008 * depth + i * 1.7).toFloat() * 22f * depth * scale
+            val driftY = -((timeMs * (0.008f + 0.01f * audioEnergy) * depth + i * 31f) % (h * 0.28f)) +
+                cos(timeMs * 0.0011 + i).toFloat() * 10f * scale
+            val cx = (baseX + driftX + w) % w
+            val cy = (baseY + driftY + h) % h
+            val r = (2.6f + (i % 4) * 1.9f) * depth * (1f + 0.18f * audioBeat) * scale
+            val peakAlpha = ((48 + (i % 5) * 18) * (0.55f + 0.45f * depth) + audioEnergy * 42f).toInt().coerceIn(24, 185)
+            ClipDepth3dEffects.drawFastGlowOrb(canvas, cx, cy, r * 2.2f, rgb, peakAlpha)
+        }
+    }
+
+    fun drawSnowOrAshFlakes(
+        canvas: Canvas,
+        w: Float,
+        h: Float,
+        scale: Float,
+        timeMs: Long,
+        color: Int,
+        count: Int = 30,
+        windStrength: Float = 1f,
+        audioEnergy: Float = 0f,
+        audioTreble: Float = 0f,
+    ) {
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
+        for (i in 0 until count) {
+            val depth = 0.45f + (i % 4) * 0.24f
+            val speed = (0.038f + (i % 5) * 0.011f) * depth * (1f + 0.25f * audioEnergy)
+            val yFrac = ((timeMs * speed * 0.001f + i * 0.143f) % 1.12f) - 0.06f
+            val sway = sin(timeMs * 0.0015 * depth + i * 2.1).toFloat() * 28f * windStrength * scale
+            val x = (((i * 0.197f + 0.04f) % 1.0f) * w + sway + timeMs * 0.012f * windStrength * depth) % w
+            val y = yFrac * h
+            val r = (1.6f + (i % 4) * 1.1f) * depth * (1f + 0.15f * audioTreble) * scale
+            paint.alpha = ((75 + (i % 4) * 34) * depth + audioTreble * 35).toInt().coerceIn(38, 225)
+            canvas.drawCircle(x, y, r, paint)
+        }
+    }
+
+    fun drawWaterRippleRings(
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        maxRadius: Float,
+        scale: Float,
+        timeMs: Long,
+        colorRgb: Int,
+        ringCount: Int = 5,
+        squishY: Float = 0.36f,
+        audioBass: Float = 0f,
+        audioBeat: Float = 0f,
+    ) {
+        val rgb = colorRgb and 0x00FFFFFF
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+        for (i in 0 until ringCount) {
+            val phase = ((timeMs * (0.00028f + audioBass * 0.00012f) + i.toFloat() / ringCount) % 1f)
+            val rx = maxRadius * (0.14f + phase * 0.86f) * (1f + audioBeat * 0.06f)
+            val ry = rx * squishY
+            val alpha = ((1f - phase) * (120f + audioBeat * 85f)).toInt().coerceIn(10, 220)
+            paint.color = (alpha shl 24) or rgb
+            paint.strokeWidth = (2.6f * (1f - phase * 0.55f) + audioBeat * 1.4f) * scale
+            canvas.drawOval(RectF(cx - rx, cy - ry, cx + rx, cy + ry), paint)
+        }
+    }
 }

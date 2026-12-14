@@ -27,15 +27,17 @@ internal object ClipRetroAudioOsRenderers {
         timeMs: Long,
         typeface: Typeface,
     ): ClipContentRegion {
+        val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
+        val (px, py) = ClipDepth3dEffects.parallaxOffset(timeMs, reactive.energy, reactive.beatPulse, 0.6f, scale, 12f)
         if (input.customization.backgroundStyle == ClipBackgroundStyle.THEME_DEFAULT) {
             val skyH = h * 0.62f
             canvas.drawRect(0f, 0f, w, skyH, Paint().apply {
                 shader = LinearGradient(0f, 0f, 0f, skyH, 0xFF1A65DC.toInt(), 0xFF89CAFC.toInt(), Shader.TileMode.CLAMP)
             })
-            val cloudDrift = sin(timeMs * 0.0005).toFloat() * 18f * scale
-            val cloudPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x60FFFFFF }
-            canvas.drawOval(RectF(w * 0.10f + cloudDrift, h * 0.07f, w * 0.42f + cloudDrift, h * 0.17f), cloudPaint)
-            canvas.drawOval(RectF(w * 0.60f - cloudDrift, h * 0.13f, w * 0.92f - cloudDrift, h * 0.24f), cloudPaint)
+            val cloudDrift = sin(timeMs * 0.0005).toFloat() * 18f * scale + px * 0.5f
+            val cloudPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x6EFFFFFF }
+            canvas.drawOval(RectF(w * 0.10f + cloudDrift, h * 0.07f + py * 0.3f, w * 0.42f + cloudDrift, h * 0.17f + py * 0.3f), cloudPaint)
+            canvas.drawOval(RectF(w * 0.60f - cloudDrift, h * 0.13f - py * 0.2f, w * 0.92f - cloudDrift, h * 0.24f - py * 0.2f), cloudPaint)
             val hillBack = Path().apply { moveTo(0f, h * 0.58f); quadTo(w * 0.55f, h * 0.44f, w, h * 0.56f); lineTo(w, h); lineTo(0f, h); close() }
             canvas.drawPath(hillBack, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF499E2B.toInt() })
             val hillFront = Path().apply { moveTo(0f, h * 0.66f); quadTo(w * 0.34f, h * 0.54f, w, h * 0.68f); lineTo(w, h); lineTo(0f, h); close() }
@@ -56,7 +58,7 @@ internal object ClipRetroAudioOsRenderers {
         canvas.clipPath(Path().apply { addRoundRect(winRect, radius, radius, Path.Direction.CW) })
         val titleRect = RectF(winRect.left, winRect.top, winRect.right, winRect.top + titleBarH)
         canvas.drawRect(titleRect, Paint().apply {
-            shader = LinearGradient(titleRect.left, titleRect.top, titleRect.left, titleRect.bottom, intArrayOf(0xFF3E92FF.toInt(), 0xFF0055EA.toInt(), 0xFF003DB8.toInt()), floatArrayOf(0f, 0.25f, 1f), Shader.TileMode.CLAMP)
+            shader = LinearGradient(titleRect.left, titleRect.top, titleRect.left, titleRect.bottom, intArrayOf(0xFF4C9BFF.toInt(), 0xFF0055EA.toInt(), 0xFF003DB8.toInt()), floatArrayOf(0f, 0.25f, 1f), Shader.TileMode.CLAMP)
         })
 
         val logo = input.branding.logoBitmap?.takeIf { !it.isRecycled }
@@ -98,6 +100,12 @@ internal object ClipRetroAudioOsRenderers {
         val menuRect = RectF(winRect.left, titleRect.bottom, winRect.right, titleRect.bottom + 30f * scale)
         canvas.drawRect(menuRect, Paint().apply { color = 0xFFECE9D8.toInt() })
         canvas.drawText("File   View   Play   Lyrics   Help", menuRect.left + 16f * scale, menuRect.centerY() + 6f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF1F2328.toInt(); textSize = 16f * scale; this.typeface = Typeface.SANS_SERIF })
+        // Micro equalizer indicator on menu bar right
+        for (b in 0..5) {
+            val bh = (4f + 14f * reactive.band(b * 2)) * scale
+            val bx = menuRect.right - 56f * scale + b * 6.5f * scale
+            canvas.drawRect(bx, menuRect.bottom - 5f * scale - bh, bx + 4.5f * scale, menuRect.bottom - 5f * scale, Paint().apply { color = 0xFF0055EA.toInt() })
+        }
         canvas.restoreToCount(titleSave)
         canvas.drawRoundRect(winRect, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF0055EA.toInt(); style = Paint.Style.STROKE; strokeWidth = 4.5f * scale })
 
@@ -147,13 +155,24 @@ internal object ClipRetroAudioOsRenderers {
         timeMs: Long,
         typeface: Typeface,
     ): ClipContentRegion {
+        val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
         val shell = RectF(w * 0.055f, h * 0.06f, w * 0.945f, h * 0.94f)
         ClipDepth3dEffects.drawLayeredDropShadow(canvas, shell, 26f * scale, 8f * scale, 12f * scale, 0x55000000)
-        canvas.drawRoundRect(shell, 26f * scale, 26f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF23252C.toInt() })
-        canvas.drawRoundRect(shell, 26f * scale, 26f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF545966.toInt(); style = Paint.Style.STROKE; strokeWidth = 3.5f * scale })
+        canvas.drawRoundRect(shell, 26f * scale, 26f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(shell.left, shell.top, shell.right, shell.bottom, 0xFF2B2E37.toInt(), 0xFF17191F.toInt(), Shader.TileMode.CLAMP)
+        })
+        ClipDepth3dEffects.drawBeveledMetallicFrame(
+            canvas, shell, 26f * scale, scale,
+            primaryRgb = 0x3D424D, accentRgb = 0x7A8294, sweepFrac = 0.25f, alphaScale = 0.7f,
+        )
 
         val screwP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF8B93A3.toInt() }
-        listOf(shell.left + 20f * scale to shell.top + 20f * scale, shell.right - 20f * scale to shell.top + 20f * scale, shell.left + 20f * scale to shell.bottom - 20f * scale, shell.right - 20f * scale to shell.bottom - 20f * scale).forEach { (sx, sy) -> canvas.drawCircle(sx, sy, 6.5f * scale, screwP) }
+        val slotP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF23252C.toInt(); strokeWidth = 1.8f * scale }
+        listOf(shell.left + 20f * scale to shell.top + 20f * scale, shell.right - 20f * scale to shell.top + 20f * scale, shell.left + 20f * scale to shell.bottom - 20f * scale, shell.right - 20f * scale to shell.bottom - 20f * scale).forEach { (sx, sy) ->
+            canvas.drawCircle(sx, sy, 6.5f * scale, screwP)
+            canvas.drawLine(sx - 4f * scale, sy, sx + 4f * scale, sy, slotP)
+            canvas.drawLine(sx, sy - 4f * scale, sx, sy + 4f * scale, slotP)
+        }
 
         val label = RectF(shell.left + 26f * scale, shell.top + 30f * scale, shell.right - 26f * scale, shell.bottom - 48f * scale)
         canvas.drawRoundRect(label, 14f * scale, 14f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFF3E4C8.toInt() })
@@ -180,7 +199,6 @@ internal object ClipRetroAudioOsRenderers {
         val winH = 60f * scale
         val winRect = RectF(label.centerX() - winW / 2f, label.bottom - winH - 12f * scale, label.centerX() + winW / 2f, label.bottom - 12f * scale)
         canvas.drawRoundRect(winRect, 14f * scale, 14f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF1D1F26.toInt() })
-        val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
         val clipDur = (input.clipEndMs - input.clipStartMs).coerceAtLeast(1L)
         val prog = ((timeMs - input.clipStartMs).toFloat() / clipDur).coerceIn(0f, 1f)
         val angle = (timeMs / 1000f) * 140f + reactive.beatPulse * 14f
@@ -195,6 +213,13 @@ internal object ClipRetroAudioOsRenderers {
             }
             canvas.drawCircle(rx, rcy, 6.5f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF1D1F26.toInt() })
         }
+        // Center bridge micro tape-level bars
+        for (b in -2..2) {
+            val bh = (6f + 22f * reactive.band(b + 5)) * scale
+            val bx = winRect.centerX() + b * 6.5f * scale
+            canvas.drawRect(bx - 2f * scale, winRect.bottom - 10f * scale - bh, bx + 2f * scale, winRect.bottom - 10f * scale, Paint().apply { color = input.effectiveAccentColor; alpha = 195 })
+        }
+        ClipDepth3dEffects.drawGlassSpecularOverlay(canvas, winRect, 14f * scale, sweepFrac = ((timeMs % 3600L) / 3600f), alpha = 36)
 
         val inner = RectF(label.left + 18f * scale, label.top + stripeH + 10f * scale, label.right - 18f * scale, winRect.top - 10f * scale)
         return ClipLayoutTemplates.topRightFloatingCoverLayout(
@@ -223,20 +248,25 @@ internal object ClipRetroAudioOsRenderers {
         typeface: Typeface,
     ): ClipContentRegion {
         val isLand = w > h * 1.18f
+        val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
         val plinth = RectF(w * 0.04f, h * 0.045f, w * 0.96f, h * 0.955f)
+        ClipDepth3dEffects.drawLayeredDropShadow(canvas, plinth, 24f * scale, 8f * scale, 12f * scale, 0x55000000)
         canvas.drawRoundRect(plinth, 24f * scale, 24f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = LinearGradient(plinth.left, plinth.top, plinth.right, plinth.bottom, 0xFF533422.toInt(), 0xFF24140B.toInt(), Shader.TileMode.CLAMP)
+            shader = LinearGradient(plinth.left, plinth.top, plinth.right, plinth.bottom, 0xFF5A3825.toInt(), 0xFF21120A.toInt(), Shader.TileMode.CLAMP)
         })
         val grainPaint = Paint().apply { color = 0x22150A04; strokeWidth = 2f * scale }
         var gy = plinth.top + 18f * scale
         while (gy < plinth.bottom - 14f * scale) { canvas.drawLine(plinth.left + 8f * scale, gy, plinth.right - 8f * scale, gy + 5f * scale, grainPaint); gy += 22f * scale }
-        canvas.drawRoundRect(plinth, 24f * scale, 24f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFD4A359.toInt(); style = Paint.Style.STROKE; strokeWidth = 3f * scale })
+        ClipDepth3dEffects.drawBeveledMetallicFrame(
+            canvas, plinth, 24f * scale, scale,
+            primaryRgb = 0x8A5C2E, accentRgb = 0xE8BE75, sweepFrac = 0.25f, alphaScale = 0.9f,
+        )
 
         val platterR = if (isLand) min(plinth.width() * 0.24f, plinth.height() * 0.40f) else min(plinth.width() * 0.30f, plinth.height() * 0.23f)
         val discCx = if (isLand) plinth.left + plinth.width() * 0.27f else plinth.centerX() - 22f * scale
         val discCy = if (isLand) plinth.centerY() - 12f * scale else plinth.top + platterR + 34f * scale
 
-        val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
+        ClipDepth3dEffects.drawFastGlowOrb(canvas, discCx - platterR * 0.65f, discCy + platterR * 0.55f, platterR * 0.45f, 0xFF5E00, peakAlpha = (45 + 65 * reactive.beatPulse).toInt())
         canvas.drawCircle(discCx + 6f * scale, discCy + 8f * scale, platterR + 12f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x55000000 })
         canvas.drawCircle(discCx, discCy, platterR + 11f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF9EA5B0.toInt() })
         val strobeDot = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -274,9 +304,10 @@ internal object ClipRetroAudioOsRenderers {
 
         val pivotX = discCx + platterR + 24f * scale
         val pivotY = discCy - platterR * 0.72f
-        canvas.drawCircle(pivotX, pivotY, 16f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFC5CCD6.toInt() })
+        canvas.drawCircle(pivotX, pivotY, 17f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFC5CCD6.toInt() })
+        canvas.drawCircle(pivotX, pivotY, 9f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF525866.toInt() })
         val armTipX = discCx + platterR * 0.54f
-        val armTipY = discCy + platterR * 0.25f
+        val armTipY = discCy + platterR * (0.25f + 0.02f * sin(timeMs * 0.002).toFloat())
         canvas.drawLine(pivotX, pivotY, armTipX, armTipY, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFD1D7E0.toInt(); strokeWidth = 7f * scale; strokeCap = Paint.Cap.ROUND })
         canvas.drawRoundRect(RectF(armTipX - 10f * scale, armTipY - 5f * scale, armTipX + 8f * scale, armTipY + 12f * scale), 3f * scale, 3f * scale, Paint().apply { color = 0xFF1F2329.toInt() })
 
@@ -323,21 +354,31 @@ internal object ClipRetroAudioOsRenderers {
         timeMs: Long,
         typeface: Typeface,
     ): ClipContentRegion {
+        val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
         val cabinet = RectF(w * 0.045f, h * 0.055f, w * 0.955f, h * 0.945f)
         ClipDepth3dEffects.drawLayeredDropShadow(canvas, cabinet, 22f * scale, 6f * scale, 10f * scale, 0x55000000)
-        canvas.drawRoundRect(cabinet, 22f * scale, 22f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF3E2216.toInt() })
+        canvas.drawRoundRect(cabinet, 22f * scale, 22f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(cabinet.left, cabinet.top, cabinet.right, cabinet.bottom, 0xFF4B2B1C.toInt(), 0xFF2B160D.toInt(), Shader.TileMode.CLAMP)
+        })
         val face = RectF(cabinet.left + 16f * scale, cabinet.top + 16f * scale, cabinet.right - 16f * scale, cabinet.bottom - 16f * scale)
         canvas.drawRoundRect(face, 14f * scale, 14f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = LinearGradient(face.left, face.top, face.left, face.bottom, 0xFF1F2329.toInt(), 0xFF121519.toInt(), Shader.TileMode.CLAMP)
         })
+        // Woven acoustic speaker grille ribs on background face
+        val grillPaint = Paint().apply { color = 0x18D99B4E; strokeWidth = 1.6f * scale }
+        var grY = face.top + 106f * scale
+        while (grY < face.bottom - 78f * scale) {
+            canvas.drawLine(face.left + 12f * scale, grY, face.right - 12f * scale, grY, grillPaint)
+            grY += 14f * scale
+        }
 
         val dialRect = RectF(face.left + 18f * scale, face.top + 18f * scale, face.right - 18f * scale, face.top + 92f * scale)
         canvas.drawRoundRect(dialRect, 10f * scale, 10f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = LinearGradient(dialRect.left, dialRect.top, dialRect.right, dialRect.bottom, 0xFF3D270C.toInt(), 0xFF5F3E12.toInt(), Shader.TileMode.CLAMP)
+            shader = LinearGradient(dialRect.left, dialRect.top, dialRect.right, dialRect.bottom, 0xFF3D270C.toInt(), 0xFF6A4514.toInt(), Shader.TileMode.CLAMP)
         })
+        ClipDepth3dEffects.drawFastGlowOrb(canvas, dialRect.centerX(), dialRect.centerY(), dialRect.width() * 0.42f, 0xFFB000, peakAlpha = (38 + 48 * reactive.energy).toInt())
         canvas.drawRoundRect(dialRect, 10f * scale, 10f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFD99B4E.toInt(); style = Paint.Style.STROKE; strokeWidth = 2.5f * scale })
 
-        val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
         val freqPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFDDA1.toInt(); textSize = 16f * scale; this.typeface = typeface; textAlign = Paint.Align.CENTER }
         listOf("88", "92", "96", "100", "104", "108").forEachIndexed { idx, freq ->
             val fx = dialRect.left + 38f * scale + (dialRect.width() - 76f * scale) * (idx / 5f)
@@ -345,13 +386,16 @@ internal object ClipRetroAudioOsRenderers {
             canvas.drawLine(fx, dialRect.top + 40f * scale, fx, dialRect.top + 56f * scale, Paint().apply { color = 0xAAFFDDA1.toInt(); strokeWidth = 2f * scale })
         }
         val nx = dialRect.left + 32f * scale + (dialRect.width() - 64f * scale) * (0.34f + 0.48f * reactive.intensity + 0.06f * sin(timeMs * 0.0012).toFloat()).coerceIn(0.05f, 0.95f)
-        canvas.drawLine(nx, dialRect.top + 10f * scale, nx, dialRect.bottom - 10f * scale, Paint().apply {
-            color = 0xFFFF3B30.toInt(); strokeWidth = (3.5f + 1.2f * reactive.beatPulse) * scale
-        })
+        ClipDepth3dEffects.drawFastNeonLine(canvas, nx, dialRect.top + 10f * scale, nx, dialRect.bottom - 10f * scale, 0xFFFF3B30.toInt(), (3.2f + 1.0f * reactive.beatPulse) * scale, glowIntensity = 0.7f + 0.4f * reactive.beatPulse)
 
         val ctrlY = face.bottom - 44f * scale
-        canvas.drawCircle(face.left + 44f * scale, ctrlY, 22f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFD1D5DB.toInt() })
-        canvas.drawCircle(face.right - 44f * scale, ctrlY, 22f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFD1D5DB.toInt() })
+        listOf(face.left + 44f * scale to (-0.6f + reactive.bass * 0.5f), face.right - 44f * scale to (0.5f + reactive.treble * 0.6f)).forEach { (kx, angle) ->
+            canvas.drawCircle(kx, ctrlY, 22f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(kx - 20f * scale, ctrlY - 20f * scale, kx + 20f * scale, ctrlY + 20f * scale, 0xFFE5E7EB.toInt(), 0xFF9CA3AF.toInt(), Shader.TileMode.CLAMP)
+            })
+            canvas.drawCircle(kx, ctrlY, 22f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF4B5563.toInt(); style = Paint.Style.STROKE; strokeWidth = 2f * scale })
+            canvas.drawLine(kx, ctrlY, kx + cos(angle.toDouble()).toFloat() * 14f * scale, ctrlY + sin(angle.toDouble()).toFloat() * 14f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF1F2329.toInt(); strokeWidth = 2.6f * scale; strokeCap = Paint.Cap.ROUND })
+        }
         val drewBrand = ClipRenderPrimitives.drawInlineBranding(canvas, face.centerX(), ctrlY, face.width() - 140f * scale, scale, input, 0xFFFFDDA1.toInt(), 0xFFFF7A2F.toInt(), typeface, textSizeSp = 22f)
         if (!drewBrand) {
             canvas.drawText(input.theme.footerBadgeText, face.centerX(), ctrlY + 6f * scale, Paint(freqPaint).apply { textSize = 19f * scale })
@@ -397,6 +441,7 @@ internal object ClipRetroAudioOsRenderers {
         val cdCy = if (isLand) jewel.centerY() - 10f * scale else jewel.top + cdR + 28f * scale
 
         val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
+        ClipDepth3dEffects.drawFastGlowOrb(canvas, cdCx, cdCy, cdR * 1.28f, 0x7DD3FC, peakAlpha = (48 + 48 * reactive.energy).toInt())
         val rotDeg = (timeMs / 1000f) * 45f + reactive.treble * 16f
         val save = canvas.save()
         canvas.rotate(rotDeg, cdCx, cdCy)
@@ -407,6 +452,7 @@ internal object ClipRetroAudioOsRenderers {
         canvas.drawCircle(cdCx, cdCy, cdR * 0.14f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF0F172A.toInt() })
         canvas.drawCircle(cdCx, cdCy, cdR * 0.16f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x99FFFFFF.toInt(); style = Paint.Style.STROKE; strokeWidth = 2.5f * scale })
         canvas.restoreToCount(save)
+        ClipDepth3dEffects.drawAnamorphicLensFlare(canvas, cdCx + cdR * 0.45f, cdCy - cdR * 0.45f, cdR * 1.4f, 0x7DD3FC, intensity = 0.45f + 0.4f * reactive.treble, scale = scale)
 
         val hypeY = jewel.bottom - 28f * scale
         val drewBrand = ClipRenderPrimitives.drawInlineBranding(
@@ -435,7 +481,7 @@ internal object ClipRetroAudioOsRenderers {
             foregroundOverlay = { c ->
                 val sweepFrac = ((timeMs % 4000L) / 4000f)
                 ClipDepth3dEffects.drawGlassSpecularOverlay(c, jewel, 18f * scale, sweepFrac, alpha = (34 + 34 * reactive.treble).toInt().coerceIn(28, 76))
-                c.drawRoundRect(jewel, 18f * scale, 18f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x66FFFFFF; style = Paint.Style.STROKE; strokeWidth = (3f + 1.2f * reactive.beatPulse) * scale })
+                ClipDepth3dEffects.drawBeveledMetallicFrame(c, jewel, 18f * scale, scale, primaryRgb = 0x7DD3FC, accentRgb = 0xF472B6, sweepFrac = sweepFrac, alphaScale = 0.72f + 0.28f * reactive.beatPulse)
             },
         )
     }

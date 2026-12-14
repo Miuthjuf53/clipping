@@ -115,6 +115,23 @@ internal object ClipKineticLyricRenderers {
         }
     }
 
+    private fun lineTransitionEnvelope(
+        timeMs: Long,
+        activeLine: ClipLyricLine,
+        hasNext: Boolean,
+    ): Pair<Float, Float> {
+        val dur = (activeLine.endMs - activeLine.startMs).coerceAtLeast(1L)
+        val inWin = minOf(200f, dur * 0.30f).coerceAtLeast(50f)
+        val outWin = if (hasNext && dur > 550L) minOf(160f, dur * 0.20f) else 0f
+        val inT = ((timeMs - activeLine.startMs).coerceAtLeast(0L) / inWin).coerceIn(0f, 1f)
+        val outT = if (outWin > 0f) ((activeLine.endMs - timeMs).coerceAtLeast(0L) / outWin).coerceIn(0f, 1f) else 1f
+        val easedIn = 1f - (1f - inT) * (1f - inT)
+        val easedOut = 1f - (1f - outT) * (1f - outT)
+        val alphaScale = ((0.45f + 0.55f * easedIn) * (0.48f + 0.52f * easedOut)).coerceIn(0.32f, 1f)
+        val driftNorm = (1f - easedIn) - (1f - easedOut) * 0.5f
+        return alphaScale to driftNorm
+    }
+
     /** 1. Staggered per-character spring cascade reveal with crisp vocal highlight. */
     private fun drawCharCascadeReveal(
         canvas: Canvas,
@@ -145,8 +162,9 @@ internal object ClipKineticLyricRenderers {
             minSize = 21f * scale,
             lineHeightFactor = 1.32f,
         )
+        val (alphaEnv, driftNorm) = lineTransitionEnvelope(timeMs, activeLine, nextLine != null)
         val lineH = fontSize * 1.32f
-        val startY = bounds.centerY() - ((rows.size - 1) * lineH) / 2f + fontSize * 0.2f
+        val startY = bounds.centerY() - ((rows.size - 1) * lineH) / 2f + fontSize * 0.2f + driftNorm * 8f * scale
 
         if (prevLine != null && startY - lineH * 1.15f > bounds.top) {
             val ctxP = Paint(p).apply {
@@ -177,7 +195,7 @@ internal object ClipKineticLyricRenderers {
                         ((wordElapsed - charDelay) / 0.45f).coerceIn(0f, 1f)
                     }
                     val liftY = (1f - charProg) * 14f * scale - sin(charProg * PI).toFloat() * (4f + 4f * reactive.beatPulse) * scale
-                    val chAlpha = (120 + (135 * charProg).toInt()).coerceIn(95, 255)
+                    val chAlpha = ((120 + (135 * charProg).toInt()) * alphaEnv).toInt().coerceIn(80, 255)
                     p.color = if (charProg > 0.35f) palette.highlight else palette.primary
                     p.alpha = chAlpha
                     ClipRenderPrimitives.drawTextWithFastShadow(
@@ -447,8 +465,9 @@ internal object ClipKineticLyricRenderers {
             minSize = 21f * scale,
             lineHeightFactor = 1.28f,
         )
+        val (alphaEnv, driftNorm) = lineTransitionEnvelope(timeMs, activeLine, nextLine != null)
         val lineH = fontSize * 1.28f
-        val startY = bounds.centerY() - ((rows.size - 1) * lineH) / 2f + fontSize * 0.22f
+        val startY = bounds.centerY() - ((rows.size - 1) * lineH) / 2f + fontSize * 0.22f + driftNorm * 7f * scale
         val spread = (3.5f + 8.5f * reactive.beatPulse + 4f * reactive.treble) * scale
 
         if (prevLine != null && bounds.height() > 140f * scale) {
@@ -458,8 +477,8 @@ internal object ClipKineticLyricRenderers {
             drawContextLine(canvas, prevLine.text, bounds.centerX(), (startY - lineH * 1.05f).coerceAtLeast(bounds.top + 20f * scale), bounds.width() * 0.86f, ctxP)
         }
 
-        val echoCyan = Paint(p).apply { color = 0xFF22D3EE.toInt(); alpha = 155 }
-        val echoMagenta = Paint(p).apply { color = 0xFFF43F5E.toInt(); alpha = 155 }
+        val echoCyan = Paint(p).apply { color = 0xFF22D3EE.toInt(); alpha = (155 * alphaEnv).toInt().coerceIn(60, 175) }
+        val echoMagenta = Paint(p).apply { color = 0xFFF43F5E.toInt(); alpha = (155 * alphaEnv).toInt().coerceIn(60, 175) }
 
         rows.forEachIndexed { rIdx, rowWords ->
             val y = startY + rIdx * lineH
@@ -473,7 +492,7 @@ internal object ClipKineticLyricRenderers {
                     canvas.drawText(w.text, cx + spread, y + spread * 0.25f, echoMagenta)
                 }
                 p.color = if (reached) palette.highlight else palette.primary
-                p.alpha = if (active) 255 else if (reached) 240 else 188
+                p.alpha = ((if (active) 255 else if (reached) 240 else 188) * alphaEnv).toInt().coerceIn(70, 255)
                 ClipRenderPrimitives.drawTextWithFastShadow(
                     canvas = canvas,
                     text = w.text,
@@ -482,6 +501,8 @@ internal object ClipKineticLyricRenderers {
                     paint = p,
                     shadowColor = palette.shadowColor,
                     dyPx = 2f * scale,
+                    glowColor = if (active) palette.accent else null,
+                    glowRadiusPx = if (active) (9f + 6f * reactive.beatPulse) * scale else 0f,
                 )
                 cx += p.measureText(if (w.hasTrailingSpace) "${w.text} " else w.text)
             }

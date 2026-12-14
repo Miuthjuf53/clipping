@@ -228,6 +228,8 @@ internal object ClipLuminousRenderers {
         // Illuminated stage truss lamps
         val lampPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = gold }
         val lampR = (9f + 4f * reactive.beatPulse) * scale
+        ClipDepth3dEffects.drawFastGlowOrb(canvas, fixtureX1, trussY + 4f * scale, lampR * 3.4f, gold, peakAlpha = (70 + 60 * reactive.beatPulse).toInt().coerceIn(55, 150))
+        ClipDepth3dEffects.drawFastGlowOrb(canvas, fixtureX2, trussY + 4f * scale, lampR * 3.4f, 0xFFF472B6.toInt(), peakAlpha = (64 + 54 * reactive.treble).toInt().coerceIn(50, 140))
         canvas.drawCircle(fixtureX1, trussY + 4f * scale, lampR, lampPaint)
         canvas.drawCircle(fixtureX2, trussY + 4f * scale, lampR, lampPaint)
 
@@ -481,18 +483,10 @@ internal object ClipLuminousRenderers {
         // Concentric caustic tidepool ripple rings
         val poolCx = w * 0.5f
         val poolCy = h * 0.72f
-        val ripplePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = cyan
-            style = Paint.Style.STROKE
-        }
-        for (i in 0 until 5) {
-            val phase = ((t * (0.24f + 0.08f * reactive.energy) + i * 0.2f) % 1f)
-            val rx = (50f + phase * w * (0.46f + 0.08f * reactive.bass))
-            val ry = rx * 0.32f
-            ripplePaint.alpha = (((1f - phase) * (145 + 70 * reactive.beatPulse))).toInt().coerceIn(0, 220)
-            ripplePaint.strokeWidth = (2.6f - phase * 1.4f + 1.1f * reactive.beatPulse) * scale
-            canvas.drawOval(RectF(poolCx - rx, poolCy - ry, poolCx + rx, poolCy + ry), ripplePaint)
-        }
+        ClipAtmosphericEffects.drawWaterRippleRings(
+            canvas, poolCx, poolCy, maxRadius = w * (0.44f + 0.08f * reactive.bass), scale = scale, timeMs = timeMs,
+            colorRgb = cyan, ringCount = 5, audioBass = reactive.bass, audioBeat = reactive.beatPulse,
+        )
 
         // Moonlight water column shimmer
         val colPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -901,6 +895,16 @@ internal object ClipLuminousRenderers {
             trackInfoStyle = ClipTrackInfoStyle.BADGE_PILL,
             lyricAlign = Paint.Align.LEFT,
             lyricTextShadowColor = 0xD8000000.toInt(),
+            foregroundOverlay = { fg ->
+                ClipDepth3dEffects.drawAnamorphicLensFlare(
+                    fg, sunX, sunY, w * (0.36f + 0.16f * reactive.beatPulse), gold,
+                    intensity = (0.46f + 0.50f * reactive.beatPulse).coerceIn(0.32f, 1.0f), scale = scale,
+                )
+                ClipAtmosphericEffects.drawVolumetricDustMotes(
+                    fg, w, h, scale, timeMs, gold, count = 18,
+                    audioEnergy = reactive.energy, audioBeat = reactive.beatPulse,
+                )
+            },
         )
     }
 
@@ -934,20 +938,11 @@ internal object ClipLuminousRenderers {
         }
 
         // Architectural perspective horizon laser grid along bottom
-        val hy = h * 0.70f
-        val gridPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = amber
-            alpha = (62 + 78 * reactive.bass + 40 * reactive.beatPulse).toInt().coerceIn(48, 195)
-            strokeWidth = (1.4f + 0.9f * reactive.bass) * scale
-        }
-        canvas.drawLine(0f, hy, w, hy, gridPaint)
-        for (i in 1..4) {
-            val y = hy + i * i * 11f * scale
-            if (y < h) canvas.drawLine(0f, y, w, y, gridPaint)
-        }
-        for (i in -4..4) {
-            canvas.drawLine(w * 0.5f + i * 65f * scale, hy, w * 0.5f + i * 210f * scale, h, gridPaint)
-        }
+        ClipDepth3dEffects.drawPerspectiveHorizonGrid(
+            canvas, w, h, horizonY = h * 0.70f, phase = timeMs * 0.00055f,
+            lineColor = amber, accentColor = brightYellow,
+            audioEnergy = reactive.energy, audioBeat = reactive.beatPulse,
+        )
 
         // Corner laser telemetry brackets
         val m = 22f * scale

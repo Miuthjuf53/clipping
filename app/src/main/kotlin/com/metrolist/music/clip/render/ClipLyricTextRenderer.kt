@@ -244,55 +244,70 @@ internal object ClipLyricTextRenderer {
             textSize = (if (isNoLyrics) 38f else 28f) * ytTextBoost * scale
             this.typeface = Typeface.create(typeface, Typeface.BOLD)
             textAlign = align
-            region.lyricTextShadowColor?.let { setShadowLayer(8f * scale, 0f, 2f * scale, it) }
         }
         val artistPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = region.headerTextColor
-            alpha = 192
+            alpha = 198
             textSize = (if (isNoLyrics) 26f else 21f) * ytTextBoost * scale
             this.typeface = typeface
             textAlign = align
-            region.lyricTextShadowColor?.let { setShadowLayer(6f * scale, 0f, 2f * scale, it) }
         }
+        val titleShadow = region.lyricTextShadowColor
+        val artistShadow = region.lyricTextShadowColor
 
         when (region.trackInfoStyle) {
             ClipTrackInfoStyle.MINIMAL_CREDIT -> {
                 val combined = "${input.title} — ${input.artist}"
-                val minP = Paint(artistPaint).apply { textSize = 21f * scale; alpha = 215 }
-                canvas.drawText(
-                    ClipRenderPrimitives.ellipsizeText(combined, minP, maxTextW),
-                    textX,
-                    (region.titleY + region.artistY) * 0.5f,
-                    minP,
+                val minP = Paint(artistPaint).apply { textSize = 21f * ytTextBoost * scale; alpha = 218 }
+                ClipRenderPrimitives.drawTextWithFastShadow(
+                    canvas = canvas,
+                    text = ClipRenderPrimitives.ellipsizeText(combined, minP, maxTextW),
+                    x = textX,
+                    y = (region.titleY + region.artistY) * 0.5f,
+                    paint = minP,
+                    shadowColor = artistShadow,
+                    dyPx = 2f * scale,
                 )
             }
             ClipTrackInfoStyle.NEWS_BYLINE -> {
-                canvas.drawText(
-                    ClipRenderPrimitives.ellipsizeText(input.title.uppercase(), titlePaint, maxTextW),
-                    textX,
-                    region.titleY,
-                    titlePaint,
+                ClipRenderPrimitives.drawTextWithFastShadow(
+                    canvas = canvas,
+                    text = ClipRenderPrimitives.ellipsizeText(input.title.uppercase(), titlePaint, maxTextW),
+                    x = textX,
+                    y = region.titleY,
+                    paint = titlePaint,
+                    shadowColor = titleShadow,
+                    dyPx = 2f * scale,
                 )
                 val byP = Paint(artistPaint).apply { this.typeface = Typeface.create(typeface, Typeface.ITALIC) }
-                canvas.drawText(
-                    ClipRenderPrimitives.ellipsizeText("By ${input.artist}", byP, maxTextW),
-                    textX,
-                    region.artistY,
-                    byP,
+                ClipRenderPrimitives.drawTextWithFastShadow(
+                    canvas = canvas,
+                    text = ClipRenderPrimitives.ellipsizeText("By ${input.artist}", byP, maxTextW),
+                    x = textX,
+                    y = region.artistY,
+                    paint = byP,
+                    shadowColor = artistShadow,
+                    dyPx = 2f * scale,
                 )
             }
             else -> {
-                canvas.drawText(
-                    ClipRenderPrimitives.ellipsizeText(input.title, titlePaint, maxTextW),
-                    textX,
-                    region.titleY,
-                    titlePaint,
+                ClipRenderPrimitives.drawTextWithFastShadow(
+                    canvas = canvas,
+                    text = ClipRenderPrimitives.ellipsizeText(input.title, titlePaint, maxTextW),
+                    x = textX,
+                    y = region.titleY,
+                    paint = titlePaint,
+                    shadowColor = titleShadow,
+                    dyPx = 2f * scale,
                 )
-                canvas.drawText(
-                    ClipRenderPrimitives.ellipsizeText(input.artist, artistPaint, maxTextW),
-                    textX,
-                    region.artistY,
-                    artistPaint,
+                ClipRenderPrimitives.drawTextWithFastShadow(
+                    canvas = canvas,
+                    text = ClipRenderPrimitives.ellipsizeText(input.artist, artistPaint, maxTextW),
+                    x = textX,
+                    y = region.artistY,
+                    paint = artistPaint,
+                    shadowColor = artistShadow,
+                    dyPx = 2f * scale,
                 )
             }
         }
@@ -319,20 +334,34 @@ internal object ClipLyricTextRenderer {
 
         when (region.trackInfoStyle) {
             ClipTrackInfoStyle.BADGE_PILL -> {
-                val fillAlpha = 0x30 + (0x20 * reactive.accentPulse).toInt()
-                canvas.drawRoundRect(box, 14f * scale, 14f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = (accent and 0x00FFFFFF) or (fillAlpha.coerceIn(0x28, 0x64) shl 24)
-                })
-                canvas.drawRoundRect(box, 14f * scale, 14f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = accent
-                    alpha = (165 + (80 * reactive.beatPulse).toInt()).coerceIn(150, 255)
-                    style = Paint.Style.STROKE
-                    strokeWidth = (1.6f + 0.8f * reactive.beatPulse) * scale
-                })
+                val fillAlpha = 0x36 + (0x24 * reactive.accentPulse).toInt()
+                canvas.drawRoundRect(
+                    box,
+                    14f * scale,
+                    14f * scale,
+                    Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = (accent and 0x00FFFFFF) or (fillAlpha.coerceIn(0x28, 0x6A) shl 24)
+                    },
+                )
+                ClipDepth3dEffects.drawBeveledMetallicFrame(
+                    canvas = canvas,
+                    rect = box,
+                    cornerRadius = 14f * scale,
+                    scale = scale,
+                    primaryRgb = region.headerTextColor,
+                    accentRgb = accent,
+                    alphaScale = 0.78f + 0.22f * reactive.beatPulse,
+                )
             }
             ClipTrackInfoStyle.HUD_READOUT_BOX -> {
-                canvas.drawRect(box, Paint().apply { color = 0x88060B14.toInt() })
+                canvas.drawRect(box, Paint().apply { color = 0x99060B14.toInt() })
                 canvas.drawRect(box, Paint().apply { color = accent; style = Paint.Style.STROKE; strokeWidth = 1.8f * scale })
+                val corner = 8f * scale
+                val cornerP = Paint().apply { color = accent; strokeWidth = 2.6f * scale }
+                canvas.drawLine(box.left, box.top, box.left + corner, box.top, cornerP)
+                canvas.drawLine(box.left, box.top, box.left, box.top + corner, cornerP)
+                canvas.drawLine(box.right - corner, box.bottom, box.right, box.bottom, cornerP)
+                canvas.drawLine(box.right, box.bottom - corner, box.right, box.bottom, cornerP)
                 if (reactive.hasMotion()) {
                     val meterW = (box.width() - 8f * scale) * reactive.energy
                     canvas.drawRect(
@@ -340,22 +369,35 @@ internal object ClipLyricTextRenderer {
                         box.bottom - 3.5f * scale,
                         box.left + 4f * scale + meterW,
                         box.bottom - 1.5f * scale,
-                        Paint().apply { color = accent; alpha = 190 },
+                        Paint().apply { color = accent; alpha = 205 },
                     )
                 }
             }
             ClipTrackInfoStyle.STAMP_TAG -> {
-                canvas.drawRect(box, Paint().apply { color = accent; alpha = 220 })
+                canvas.drawRect(
+                    RectF(box.left + 3f * scale, box.top + 3f * scale, box.right + 3f * scale, box.bottom + 3f * scale),
+                    Paint().apply { color = 0x55000000 },
+                )
+                canvas.drawRect(box, Paint().apply { color = accent; alpha = 232 })
             }
             ClipTrackInfoStyle.VINYL_SPINE_STRIP -> {
+                canvas.drawRoundRect(
+                    box,
+                    10f * scale,
+                    10f * scale,
+                    Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = (region.headerTextColor and 0x00FFFFFF) or 0x14000000
+                    },
+                )
                 canvas.drawLine(
                     box.left,
-                    box.top,
+                    box.top + 3f * scale,
                     box.left,
-                    box.bottom,
-                    Paint().apply {
+                    box.bottom - 3f * scale,
+                    Paint(Paint.ANTI_ALIAS_FLAG).apply {
                         color = accent
-                        strokeWidth = (3f + 1.5f * reactive.beatPulse) * scale
+                        strokeCap = Paint.Cap.ROUND
+                        strokeWidth = (3.4f + 1.5f * reactive.beatPulse) * scale
                     },
                 )
             }
@@ -363,6 +405,7 @@ internal object ClipLyricTextRenderer {
         }
 
         val titleColor = if (region.trackInfoStyle == ClipTrackInfoStyle.STAMP_TAG) 0xFF111111.toInt() else region.headerTextColor
+        val boxShadow = if (region.trackInfoStyle == ClipTrackInfoStyle.STAMP_TAG) null else region.lyricTextShadowColor
         val titleP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = titleColor
             textSize = (box.height() * 0.34f).coerceIn(17f * scale, 28f * scale)
@@ -371,13 +414,29 @@ internal object ClipLyricTextRenderer {
         }
         val artistP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = titleColor
-            alpha = 190
+            alpha = 195
             textSize = (box.height() * 0.25f).coerceIn(14f * scale, 21f * scale)
             this.typeface = typeface
             textAlign = align
         }
-        canvas.drawText(ClipRenderPrimitives.ellipsizeText(input.title, titleP, maxW), anchorX, box.top + box.height() * 0.44f, titleP)
-        canvas.drawText(ClipRenderPrimitives.ellipsizeText(input.artist, artistP, maxW), anchorX, box.top + box.height() * 0.80f, artistP)
+        ClipRenderPrimitives.drawTextWithFastShadow(
+            canvas = canvas,
+            text = ClipRenderPrimitives.ellipsizeText(input.title, titleP, maxW),
+            x = anchorX,
+            y = box.top + box.height() * 0.44f,
+            paint = titleP,
+            shadowColor = boxShadow,
+            dyPx = 2f * scale,
+        )
+        ClipRenderPrimitives.drawTextWithFastShadow(
+            canvas = canvas,
+            text = ClipRenderPrimitives.ellipsizeText(input.artist, artistP, maxW),
+            x = anchorX,
+            y = box.top + box.height() * 0.80f,
+            paint = artistP,
+            shadowColor = boxShadow,
+            dyPx = 1.5f * scale,
+        )
     }
 
 
@@ -422,12 +481,23 @@ internal object ClipLyricTextRenderer {
         }
 
         val activeBlockH = wrappedRows.size * rowHeight
-        val lineProgress = ((timeMs - activeLine.startMs).toFloat() /
-            (activeLine.endMs - activeLine.startMs).coerceAtLeast(1L)).coerceIn(0f, 1f)
+        val lineDurMs = (activeLine.endMs - activeLine.startMs).coerceAtLeast(1L)
+        val lineProgress = ((timeMs - activeLine.startMs).toFloat() / lineDurMs).coerceIn(0f, 1f)
         val entranceMs = (timeMs - activeLine.startMs).coerceAtLeast(0L)
-        val entranceT = (entranceMs / 260f).coerceIn(0f, 1f)
-        val slideOffsetY = if (anim == LyricAnimationStyle.SLIDE_UP) (1f - easeOutCubic(entranceT)) * 24f * scale else 0f
-        val activeAlphaScale = if (anim == LyricAnimationStyle.FADE_GLOW) (0.25f + 0.75f * easeOutCubic(entranceT)) else 1f
+        val exitRemainMs = (activeLine.endMs - timeMs).coerceAtLeast(0L)
+        val entranceWindow = minOf(240f, lineDurMs * 0.35f).coerceAtLeast(60f)
+        val exitWindow = if (nextLine != null && lineDurMs > 550L) minOf(170f, lineDurMs * 0.22f) else 0f
+        val entranceT = (entranceMs / entranceWindow).coerceIn(0f, 1f)
+        val exitT = if (exitWindow > 0f) (exitRemainMs / exitWindow).coerceIn(0f, 1f) else 1f
+        val isStaticOrPixel = surfaceStyle == ClipLyricSurfaceStyle.MONOCHROME_PIXEL || anim == LyricAnimationStyle.STATIC_CLEAN
+        val slideOffsetY = when {
+            isStaticOrPixel -> 0f
+            anim == LyricAnimationStyle.SLIDE_UP -> (1f - easeOutCubic(entranceT)) * 22f * scale - (1f - exitT) * 8f * scale
+            else -> (1f - easeOutCubic(entranceT)) * 8f * scale - (1f - exitT) * 5f * scale
+        }
+        val fadeInScale = if (anim == LyricAnimationStyle.FADE_GLOW) (0.28f + 0.72f * easeOutCubic(entranceT)) else (0.58f + 0.42f * easeOutCubic(entranceT))
+        val fadeOutScale = if (!isStaticOrPixel && exitWindow > 0f) (0.48f + 0.52f * easeOutCubic(exitT)) else 1f
+        val activeAlphaScale = if (isStaticOrPixel) 1f else (fadeInScale * fadeOutScale).coerceIn(0.22f, 1f)
 
         val activeStartY = when (input.effectiveLayout) {
             ClipLayoutStyle.BOTTOM_THIRD -> (bounds.bottom - activeBlockH - (if (nextLine != null) fontSize * 0.75f else 10f * scale))

@@ -227,6 +227,12 @@ internal object ClipThemeBackdropRenderer {
                     )
                 }
                 canvas.drawCircle(cx, cy, radius, p)
+                if (reactive.dropIntensity > 0.25f) {
+                    ClipDepth3dEffects.drawAnamorphicLensFlare(
+                        canvas, cx, cy, region.contentBounds.width() * (0.42f + 0.16f * reactive.dropIntensity),
+                        accent, intensity = (0.35f + 0.55f * reactive.dropIntensity).coerceIn(0.25f, 0.95f), scale = scale,
+                    )
+                }
                 if (reactive.dropIntensity > 0.2f || reactive.beatPulse > 0.45f) {
                     val cornerAlpha = ((reactive.beatPulse * 48f + reactive.dropIntensity * 60f).toInt()).coerceIn(12, 95)
                     val cornerP = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
@@ -296,6 +302,10 @@ internal object ClipThemeBackdropRenderer {
                         strokeWidth = 1.4f * scale
                     }
                     canvas.drawCircle(cx, cy, minOf(region.contentBounds.width(), region.contentBounds.height()) * (0.36f + 0.04f * reactive.energy), ringP)
+                    ClipAtmosphericEffects.drawVolumetricDustMotes(
+                        canvas, w, h, scale, timeMs, highlight, count = 10,
+                        audioEnergy = reactive.energy, audioBeat = reactive.beatPulse,
+                    )
                 }
             }
             com.metrolist.music.clip.model.AudioReactivityMode.ANALOG_MECHANICAL -> {

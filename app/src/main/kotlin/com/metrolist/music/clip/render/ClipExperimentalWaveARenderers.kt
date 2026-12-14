@@ -122,7 +122,8 @@ internal object ClipExperimentalWaveARenderers {
         timeMs: Long,
         typeface: Typeface,
     ): ClipContentRegion {
-        drawMatrixRain(canvas, w, h, scale, timeMs, alphaScale = 1f)
+        val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
+        drawMatrixRain(canvas, w, h, scale, timeMs, alphaScale = 0.85f + 0.35f * reactive.energy)
         canvas.drawColor(0x88010A04.toInt())
 
         val hdrY = 44f * scale
@@ -136,8 +137,9 @@ internal object ClipExperimentalWaveARenderers {
                 color = 0xFF00FF66.toInt(); this.typeface = Typeface.MONOSPACE; textSize = 19f * scale; alpha = 230
             })
         }
-        canvas.drawText("SYNC OK", w - 28f * scale, hdrY + 6f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFF22C55E.toInt(); this.typeface = Typeface.MONOSPACE; textSize = 18f * scale; textAlign = Paint.Align.RIGHT
+        val statusCol = if (reactive.beatPulse > 0.55f) 0xFFD9FFE2.toInt() else 0xFF22C55E.toInt()
+        canvas.drawText("SYNC ${(94 + (5 * reactive.energy).toInt())}%", w - 28f * scale, hdrY + 6f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = statusCol; this.typeface = Typeface.MONOSPACE; textSize = 18f * scale; textAlign = Paint.Align.RIGHT
         })
 
         val inner = RectF(28f * scale, hdrY + 26f * scale, w - 28f * scale, h - 26f * scale)
@@ -149,7 +151,7 @@ internal object ClipExperimentalWaveARenderers {
             coverBorderColor = 0xFF00FF66.toInt(), trackInfoStyle = ClipTrackInfoStyle.HUD_READOUT_BOX,
             coverTiltYDeg = 0f,
             foregroundOverlay = { fg ->
-                drawMatrixRain(fg, w, h, scale, timeMs + 420L, alphaScale = 0.25f, sparseStep = 3)
+                drawMatrixRain(fg, w, h, scale, timeMs + 420L, alphaScale = 0.22f + 0.16f * reactive.treble, sparseStep = 3)
             },
         )
     }
@@ -230,11 +232,12 @@ internal object ClipExperimentalWaveARenderers {
         timeMs: Long,
         typeface: Typeface,
     ): ClipContentRegion {
+        val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
         val sheet = RectF(w * 0.055f, h * 0.055f, w * 0.945f, h * 0.945f)
         canvas.drawRect(sheet.left + 10f * scale, sheet.top + 10f * scale, sheet.right + 10f * scale, sheet.bottom + 10f * scale, Paint().apply { color = 0xFF111111.toInt() })
 
         val save = canvas.save()
-        canvas.rotate(-1.1f, sheet.centerX(), sheet.centerY())
+        canvas.rotate(-1.1f + (reactive.beatPulse - 0.5f) * 0.8f, sheet.centerX(), sheet.centerY())
         canvas.drawRect(sheet, Paint().apply { color = input.theme.surfaceColor })
 
         val cutTop = RectF(sheet.left + 46f * scale, sheet.top + 18f * scale, sheet.right - 24f * scale, sheet.top + 66f * scale)
@@ -260,6 +263,15 @@ internal object ClipExperimentalWaveARenderers {
             coverBorderColor = 0xFF111111.toInt(), trackInfoStyle = ClipTrackInfoStyle.STAMP_TAG,
             coverRotationDeg = -4f,
             foregroundOverlay = { fg ->
+                val inkDot = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = 0xFFFF1E56.toInt()
+                    alpha = (46 + 74 * reactive.beatPulse).toInt().coerceIn(36, 130)
+                }
+                for (i in 0 until 6) {
+                    val sx = sheet.left + (0.12f + i * 0.15f) * sheet.width()
+                    val sy = sheet.bottom - (26f + (i % 2) * 14f) * scale
+                    fg.drawCircle(sx, sy, (2.5f + 4.5f * reactive.band(i)) * scale, inkDot)
+                }
                 val tapePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xEEFFE600.toInt() }
                 fg.save()
                 fg.rotate(-22f, sheet.left + 40f * scale, sheet.top + 20f * scale)
@@ -297,8 +309,8 @@ internal object ClipExperimentalWaveARenderers {
         val b2y = h * (0.82f - 0.06f * sin(phase * 1.1).toFloat())
         canvas.drawOval(RectF(b2x - 160f * b2Scale * scale, b2y - 94f * b2Scale * scale, b2x + 160f * b2Scale * scale, b2y + 94f * b2Scale * scale), Paint(blobPaint).apply { alpha = 115 })
 
-        drawFourPointStar(canvas, 44f * scale, 44f * scale, 18f * scale, 0xFFE2E8F0.toInt())
-        drawFourPointStar(canvas, w - 44f * scale, 44f * scale, 18f * scale, 0xFFE2E8F0.toInt())
+        drawFourPointStar(canvas, 44f * scale, 44f * scale, (18f + 5f * reactive.treble) * scale, 0xFFE2E8F0.toInt())
+        drawFourPointStar(canvas, w - 44f * scale, 44f * scale, (18f + 5f * reactive.treble) * scale, 0xFFE2E8F0.toInt())
 
         val topY = 46f * scale
         val drewBrand = ClipRenderPrimitives.drawSignatureBranding(
@@ -324,6 +336,10 @@ internal object ClipExperimentalWaveARenderers {
             foregroundOverlay = { fg ->
                 val sweep = ((timeMs % 4200L) / 4200f)
                 ClipDepth3dEffects.drawGlassSpecularOverlay(fg, RectF(0f, 0f, w, h), 0f, sweepFrac = sweep, alpha = 28)
+                ClipDepth3dEffects.drawAnamorphicLensFlare(
+                    fg, w * 0.22f, topY, w * (0.24f + 0.14f * reactive.beatPulse), 0xFF38BDF8.toInt(),
+                    intensity = 0.45f + 0.35f * reactive.beatPulse, scale = scale,
+                )
             },
         )
     }
@@ -397,15 +413,24 @@ internal object ClipExperimentalWaveARenderers {
         timeMs: Long,
         typeface: Typeface,
     ): ClipContentRegion {
-        val jellyX = w * 0.82f
-        val jellyY = h * (0.24f + 0.04f * sin(timeMs * 0.002).toFloat())
-        canvas.drawArc(RectF(jellyX - 42f * scale, jellyY - 34f * scale, jellyX + 42f * scale, jellyY + 26f * scale), 180f, 180f, true, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0x4400F5D4
+        val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
+        val (jDx, jDy) = ClipDepth3dEffects.parallaxOffset(timeMs, reactive.energy, reactive.beatPulse, 0.35f, scale, 8f)
+        val jellyX = w * 0.82f + jDx
+        val jellyY = h * (0.24f + 0.04f * sin(timeMs * 0.002).toFloat()) + jDy
+        val bellR = (42f + 6f * reactive.bass) * scale
+        ClipDepth3dEffects.drawFastGlowOrb(
+            canvas, jellyX, jellyY - 6f * scale, bellR * 1.9f, 0xFF00F5D4.toInt(),
+            peakAlpha = (46 + 44 * reactive.energy).toInt().coerceIn(32, 108),
+        )
+        canvas.drawArc(RectF(jellyX - bellR, jellyY - 34f * scale, jellyX + bellR, jellyY + 26f * scale), 180f, 180f, true, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = ((0x3A + (0x36 * reactive.energy).toInt()) shl 24) or 0x0000F5D4
         })
-        val tendrilP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x44A855F7; style = Paint.Style.STROKE; strokeWidth = 2.5f * scale }
+        val tendrilP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0x66A855F7; style = Paint.Style.STROKE; strokeWidth = 2.5f * scale
+        }
         for (t in -2..2) {
             val tx = jellyX + t * 13f * scale
-            canvas.drawLine(tx, jellyY, tx + sin(timeMs * 0.003 + t).toFloat() * 8f * scale, jellyY + 46f * scale, tendrilP)
+            canvas.drawLine(tx, jellyY, tx + sin(timeMs * 0.003 + t).toFloat() * (8f + 5f * reactive.treble) * scale, jellyY + (46f + 10f * reactive.band(t + 2)) * scale, tendrilP)
         }
 
         val footY = h - 38f * scale
@@ -431,13 +456,18 @@ internal object ClipExperimentalWaveARenderers {
             coverShape = ClipCoverShape.CIRCLE, coverBorderColor = 0xFF00F5D4.toInt(),
             trackInfoStyle = ClipTrackInfoStyle.BADGE_PILL, lyricTextShadowColor = 0xCC010812.toInt(),
             foregroundOverlay = { fg ->
+                ClipAtmosphericEffects.drawWaterRippleRings(
+                    fg, jellyX, jellyY + 28f * scale, maxRadius = 48f * scale, scale = scale, timeMs = timeMs,
+                    colorRgb = 0xFF00F5D4.toInt(), ringCount = 2, audioBass = reactive.bass, audioBeat = reactive.beatPulse,
+                )
                 val orbPaint = Paint(Paint.ANTI_ALIAS_FLAG)
                 for (i in 0 until 14) {
                     val seed = i * 97
                     val ox = ((seed * 13) % 1000) / 1000f * w + sin(timeMs * 0.0015 + i).toFloat() * 18f * scale
                     val oy = (h - ((timeMs * 0.04f + seed * 3) % (h + 80f * scale)))
-                    val r = (4f + (i % 4) * 3.5f) * scale
-                    orbPaint.color = if (i % 3 == 0) 0x44A855F7 else 0x4400F5D4
+                    val r = (4f + (i % 4) * 3.5f + 2.5f * reactive.band(i)) * scale
+                    val haloA = (0x36 + (0x36 * reactive.beatPulse).toInt()).coerceIn(0x28, 0x76)
+                    orbPaint.color = (haloA shl 24) or (if (i % 3 == 0) 0x00A855F7 else 0x0000F5D4)
                     fg.drawCircle(ox, oy, r * 2.1f, orbPaint)
                     orbPaint.color = if (i % 3 == 0) 0xAAE9D5FF.toInt() else 0xAA99F6E4.toInt()
                     fg.drawCircle(ox, oy, r * 0.60f, orbPaint)
@@ -546,10 +576,11 @@ internal object ClipExperimentalWaveARenderers {
             if (i == 0) { waveA.moveTo(x, y1); waveB.moveTo(x, y2) } else { waveA.lineTo(x, y1); waveB.lineTo(x, y2) }
         }
         canvas.drawPath(waveB, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x9938BDF8.toInt(); style = Paint.Style.STROKE; strokeWidth = 2f * scale })
-        canvas.drawPath(waveA, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFF34D399.toInt(); style = Paint.Style.STROKE; strokeWidth = (2.8f + 1.0f * reactive.beatPulse) * scale
-            setShadowLayer((6f + 6f * reactive.energy) * scale, 0f, 0f, 0xFF34D399.toInt())
-        })
+        ClipDepth3dEffects.drawFastNeonPath(
+            canvas, waveA, 0xFF34D399.toInt(),
+            coreWidth = (2.8f + 1.0f * reactive.beatPulse) * scale,
+            glowIntensity = (0.72f + 0.54f * reactive.energy).coerceIn(0.55f, 1.35f),
+        )
 
         val jackY = rack.bottom - 34f * scale
         canvas.drawCircle(rack.left + 44f * scale, jackY, 10f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFEAB308.toInt() })
@@ -607,13 +638,21 @@ internal object ClipExperimentalWaveARenderers {
             color = 0x88EAB308.toInt(); style = Paint.Style.STROKE; strokeWidth = 1.6f * scale
         })
 
+        val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
         val save = canvas.save()
         canvas.rotate((timeMs / 1000f) * 8f, card.centerX(), card.centerY())
-        val geoR = min(card.width(), card.height()) * 0.28f
-        val geoP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x22EAB308; style = Paint.Style.STROKE; strokeWidth = 1.8f * scale }
+        val geoR = min(card.width(), card.height()) * (0.28f + 0.025f * reactive.bass)
+        val geoAlpha = (0x24 + (0x2E * reactive.energy).toInt()).coerceIn(0x20, 0x62)
+        val geoP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = (geoAlpha shl 24) or 0x00EAB308; style = Paint.Style.STROKE; strokeWidth = 1.8f * scale
+        }
+        ClipDepth3dEffects.drawFastGlowOrb(
+            canvas, card.centerX(), card.centerY(), geoR * 1.25f, gold,
+            peakAlpha = (22 + 34 * reactive.beatPulse).toInt().coerceIn(18, 72),
+        )
         canvas.drawCircle(card.centerX(), card.centerY(), geoR, geoP)
         canvas.drawCircle(card.centerX(), card.centerY(), geoR * 0.72f, geoP)
-        drawFourPointStar(canvas, card.centerX(), card.centerY(), geoR * 0.95f, 0x1AEAB308)
+        drawFourPointStar(canvas, card.centerX(), card.centerY(), geoR * 0.95f, ((geoAlpha / 2) shl 24) or 0x00EAB308)
         canvas.restoreToCount(save)
 
         canvas.drawText("☾  XXI • THE MELODY  ☽", card.centerX(), innerBorder.top + 32f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -634,6 +673,10 @@ internal object ClipExperimentalWaveARenderers {
             lyricPresentation = ClipLyricPresentation.EDITORIAL_PULL_QUOTE,
             lyricSurfaceStyle = ClipLyricSurfaceStyle.ROMANTIC_SERIF_GLOW,
             foregroundOverlay = { fg ->
+                ClipAtmosphericEffects.drawTwinklingStars(
+                    fg, w, h, scale, timeMs, 0xFFFEF3C7.toInt(), count = 18, includeShootingStar = false,
+                    audioEnergy = reactive.energy, audioBeat = reactive.beatPulse, audioTreble = reactive.treble,
+                )
                 ClipDepth3dEffects.drawCornerVignette(fg, w, h, strengthAlpha = 70)
             },
         )

@@ -867,8 +867,23 @@ internal object ClipRenderPrimitives {
                     color = borderColor
                     style = Paint.Style.STROKE
                     strokeWidth = borderWidth
-                }
+                },
             )
+            // Subtle inner glass rim highlight for crisp depth separation
+            val rimSave = canvas.save()
+            canvas.clipPath(clipPath)
+            canvas.drawLine(
+                dst.left,
+                dst.top + 1.5f,
+                dst.right,
+                dst.top + 1.5f,
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.WHITE
+                    this.alpha = (alpha * 0.28f).toInt().coerceIn(0, 80)
+                    strokeWidth = 2f
+                },
+            )
+            canvas.restoreToCount(rimSave)
         }
     }
 
@@ -1016,9 +1031,6 @@ internal object ClipRenderPrimitives {
             textSize = effectiveTextSp * scale
             this.typeface = Typeface.create(typeface, Typeface.BOLD)
             textAlign = Paint.Align.LEFT
-            if (shadowColor != null) {
-                setShadowLayer(6f * scale, 0f, 2f * scale, shadowColor)
-            }
         }
         val logoSize = if (logo != null) effectiveTextSp * scale * logoMultiplier else 0f
         val iconSize = if (showSocial) effectiveTextSp * scale * 1.12f else 0f
@@ -1084,7 +1096,15 @@ internal object ClipRenderPrimitives {
         if (drawnHandle.isNotEmpty()) {
             val fm = textPaint.fontMetrics
             val baseline = centerY - (fm.ascent + fm.descent) / 2f
-            canvas.drawText(drawnHandle, cursorX, baseline, textPaint)
+            drawTextWithFastShadow(
+                canvas = canvas,
+                text = drawnHandle,
+                x = cursorX,
+                y = baseline,
+                paint = textPaint,
+                shadowColor = shadowColor,
+                dyPx = 2f * scale,
+            )
         }
         return true
     }

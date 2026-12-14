@@ -64,6 +64,10 @@ internal object ClipSadRenderers {
             lyricPresentation = ClipLyricPresentation.POETIC_DRIFT_STANZA,
             lyricSurfaceStyle = ClipLyricSurfaceStyle.SCENIC_SCRIM,
             foregroundOverlay = { fg ->
+                ClipAtmosphericEffects.drawWaterRippleRings(
+                    fg, w * 0.28f, h * 0.84f, maxRadius = 46f * scale, scale = scale, timeMs = timeMs,
+                    colorRgb = 0xFF7DD3FC.toInt(), ringCount = 3, audioBass = reactive.bass, audioBeat = reactive.beatPulse,
+                )
                 ClipAtmosphericEffects.drawRainStreaksAndDroplets(
                     fg, w, h, scale, timeMs, streakColor = 0xFFBAE6FD.toInt(), count = 34, drawGlassBeads = true,
                     audioEnergy = reactive.energy, audioBeat = reactive.beatPulse, audioTreble = reactive.treble,
@@ -101,16 +105,22 @@ internal object ClipSadRenderers {
             lineTo(heartCx + 10f * scale, heartCy + hs * 0.16f)
             close()
         }
-        val neonPink = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFFFF2E7E.toInt(); alpha = (95 * flicker).toInt(); style = Paint.Style.STROKE; strokeWidth = 4.5f * scale
-            setShadowLayer(18f * scale, 0f, 0f, 0xFFFF2E7E.toInt())
-        }
-        val neonBlue = Paint(neonPink).apply {
-            color = 0xFF38BDF8.toInt(); alpha = 95
-            setShadowLayer(16f * scale, 0f, 0f, 0xFF38BDF8.toInt())
-        }
-        canvas.drawPath(leftHalf, neonPink)
-        canvas.drawPath(rightHalf, neonBlue)
+        ClipDepth3dEffects.drawFastGlowOrb(
+            canvas, heartCx - hs * 0.28f, heartCy, hs * 0.85f, 0xFFFF2E7E.toInt(),
+            peakAlpha = (38 * flicker + 28 * reactive.beatPulse).toInt().coerceIn(18, 90),
+        )
+        ClipDepth3dEffects.drawFastGlowOrb(
+            canvas, heartCx + hs * 0.28f, heartCy, hs * 0.85f, 0xFF38BDF8.toInt(),
+            peakAlpha = (34 + 26 * reactive.treble).toInt().coerceIn(20, 84),
+        )
+        ClipDepth3dEffects.drawFastNeonPath(
+            canvas, leftHalf, 0xFFFF2E7E.toInt(), coreWidth = 4.2f * scale,
+            glowIntensity = (0.72f * flicker + 0.5f * reactive.beatPulse).coerceIn(0.3f, 1.35f),
+        )
+        ClipDepth3dEffects.drawFastNeonPath(
+            canvas, rightHalf, 0xFF38BDF8.toInt(), coreWidth = 4.2f * scale,
+            glowIntensity = (0.70f + 0.45f * reactive.treble).coerceIn(0.35f, 1.30f),
+        )
 
         val footY = h - 36f * scale
         val drewBrand = ClipRenderPrimitives.drawSignatureBranding(
@@ -196,6 +206,10 @@ internal object ClipSadRenderers {
                 ClipDepth3dEffects.drawLightBeamCone(
                     fg, w * 0.14f, h * 0.10f, w * 0.34f, deskY,
                     w * 0.38f, 0xF59E0B, peakAlpha = (30 + 28 * reactive.energy + 16 * reactive.beatPulse).toInt().coerceIn(24, 82),
+                )
+                ClipAtmosphericEffects.drawVolumetricDustMotes(
+                    fg, w, deskY, scale, timeMs, 0xFFFDE68A.toInt(), count = 18,
+                    audioEnergy = reactive.energy, audioBeat = reactive.beatPulse,
                 )
             },
         )

@@ -367,6 +367,10 @@ internal object ClipUniqueWaveRenderers {
         val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
         val originX = w * 0.5f
         val originY = h * 0.14f
+        ClipDepth3dEffects.drawFastGlowOrb(
+            canvas, originX, originY, min(w, h) * 0.24f, gold,
+            peakAlpha = (48 + 44 * reactive.beatPulse).toInt().coerceIn(36, 108),
+        )
         val rayPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = gold
             strokeWidth = (1.6f + 1.0f * reactive.treble) * scale
@@ -666,9 +670,10 @@ internal object ClipUniqueWaveRenderers {
         val chassis = RectF(m, m, w - m, h - m)
 
         // Brushed metallic studio deck border
-        canvas.drawRoundRect(chassis, 18f * scale, 18f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFF94A3B8.toInt(); style = Paint.Style.STROKE; strokeWidth = 4f * scale
-        })
+        ClipDepth3dEffects.drawBeveledMetallicFrame(
+            canvas, chassis, 18f * scale, scale = scale,
+            primaryRgb = 0x334155, accentRgb = 0xE2E8F0,
+        )
 
         // Top amber backlit FM tuning dial strip
         val dialH = 74f * scale
@@ -692,12 +697,17 @@ internal object ClipUniqueWaveRenderers {
         val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
         val needleFrac = (0.32f + 0.50f * reactive.mid + 0.10f * sin(timeMs * 0.0009).toFloat()).coerceIn(0.06f, 0.94f)
         val needleX = dialRect.left + 26f * scale + (dialRect.width() - 52f * scale) * needleFrac
-        canvas.drawLine(needleX, dialRect.top + 6f * scale, needleX, dialRect.bottom - 6f * scale, Paint().apply {
-            color = 0xFFEF4444.toInt(); strokeWidth = 3f * scale
-        })
+        ClipDepth3dEffects.drawFastNeonLine(
+            canvas, needleX, dialRect.top + 6f * scale, needleX, dialRect.bottom - 6f * scale,
+            0xFFEF4444.toInt(), coreWidth = 3f * scale, glowIntensity = 0.95f,
+        )
 
         // Glowing ON AIR lamp top-left inside dial
         val onAirRect = RectF(dialRect.left + 12f * scale, dialRect.top + 10f * scale, dialRect.left + 106f * scale, dialRect.top + 34f * scale)
+        ClipDepth3dEffects.drawFastGlowOrb(
+            canvas, onAirRect.centerX(), onAirRect.centerY(), 40f * scale, 0xFFEF4444.toInt(),
+            peakAlpha = (44 + 54 * reactive.beatPulse).toInt().coerceIn(32, 112),
+        )
         canvas.drawRoundRect(onAirRect, 6f * scale, 6f * scale, Paint().apply {
             color = if (reactive.beatPulse > 0.35f) 0xFFEF4444.toInt() else 0xFFDC2626.toInt()
         })
@@ -839,6 +849,10 @@ internal object ClipUniqueWaveRenderers {
                     paneR,
                     sweepFrac = ((timeMs % 4800L) / 4800f),
                     alpha = 26,
+                )
+                ClipDepth3dEffects.drawAnamorphicLensFlare(
+                    fg, w * 0.76f, pane.top + 28f * scale, w * (0.24f + 0.12f * reactive.treble), 0xFF38BDF8.toInt(),
+                    intensity = (0.38f + 0.52f * reactive.beatPulse).coerceIn(0.28f, 0.98f), scale = scale,
                 )
             },
         )

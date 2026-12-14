@@ -16,6 +16,7 @@ import com.metrolist.music.clip.model.ClipCustomization
 import com.metrolist.music.clip.model.ClipFrameStyle
 import com.metrolist.music.clip.model.ClipLyricsProcessor
 import com.metrolist.music.clip.model.ClipRenderInput
+import com.metrolist.music.clip.model.ClipVisualizerPattern
 import com.metrolist.music.clip.model.SocialPlatform
 import com.metrolist.music.clip.render.ClipAudioReactiveEngine
 import com.metrolist.music.clip.render.ClipFrameRenderer
@@ -318,6 +319,79 @@ class ClipAudioReactiveTest {
             "Expected all 142 themes in instrumental mode to change canvas output with audio reactivity",
             142,
             themesWithReactiveInstrumentalDrawDelta,
+        )
+    }
+
+    @Test
+    fun `all ClipVisualizerPattern modes render distinctly and respond to audio intensity`() {
+        val appContext = ApplicationProvider.getApplicationContext<Application>()
+        val typefaceCache = ClipTypefaceCache(appContext)
+        val timeline = syntheticTimeline()
+        val cover = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888).apply {
+            eraseColor(Color.rgb(40, 120, 210))
+        }
+        val baseTheme = ClipThemes.byId("neon_synthwave")
+        val patternSigs = mutableSetOf<String>()
+
+        ClipVisualizerPattern.entries.forEach { pattern ->
+            val offBmp = Bitmap.createBitmap(320, 180, Bitmap.Config.ARGB_8888)
+            val intenseBmp = Bitmap.createBitmap(320, 180, Bitmap.Config.ARGB_8888)
+            val offCanvas = Canvas(offBmp)
+            val intenseCanvas = Canvas(intenseBmp)
+
+            val commonInput = ClipRenderInput(
+                songId = "viz_${pattern.name}",
+                title = "Instrumental Pulse",
+                artist = "Metrolist",
+                albumTitle = "Visualizer Sessions",
+                coverArt = cover,
+                blurredCoverArt = cover,
+                lyrics = emptyList(),
+                clipStartMs = 0L,
+                clipEndMs = 4_000L,
+                songDurationMs = 10_000L,
+                theme = baseTheme,
+                customization = ClipCustomization(
+                    visualizerPattern = pattern,
+                    audioReactivity = AudioReactivityLevel.OFF,
+                ),
+                branding = ClipBranding(channelName = "Pulse FM"),
+                aspectRatio = AspectRatioOption.LANDSCAPE_16_9,
+                audioTimeline = timeline,
+            )
+
+            ClipFrameRenderer.drawFrame(offCanvas, 320, 180, commonInput, timeMs = 2_000L, typefaceCache = typefaceCache)
+            ClipFrameRenderer.drawFrame(
+                intenseCanvas,
+                320,
+                180,
+                commonInput.copy(
+                    customization = ClipCustomization(
+                        visualizerPattern = pattern,
+                        audioReactivity = AudioReactivityLevel.INTENSE,
+                    ),
+                ),
+                timeMs = 2_000L,
+                typefaceCache = typefaceCache,
+            )
+
+            val offSig = canvasSignature(offCanvas)
+            val intenseSig = canvasSignature(intenseCanvas)
+            assertTrue("Pattern $pattern should emit drawing commands", intenseSig.isNotBlank())
+            assertTrue("Pattern $pattern should react visibly between OFF and INTENSE", offSig != intenseSig)
+            if (pattern != ClipVisualizerPattern.AUTO) {
+                patternSigs.add(intenseSig)
+            }
+
+            offBmp.recycle()
+            intenseBmp.recycle()
+        }
+
+        cover.recycle()
+        assertEquals(
+            "Expected all 8 explicit visualizer patterns to produce distinct visual outputs",
+            ClipVisualizerPattern.entries.count { it != ClipVisualizerPattern.AUTO },
+            patternSigs.size,
         )
     }
 

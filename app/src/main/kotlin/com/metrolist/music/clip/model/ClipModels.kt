@@ -125,6 +125,18 @@ enum class ClipBackgroundStyle(val label: String) {
     GRADIENT_CUSTOM("Gradient"),
 }
 
+enum class ClipVisualizerPattern(val label: String) {
+    AUTO("Auto (Theme)"),
+    SPECTRUM_BARS("Spectrum Curtain"),
+    RADIAL_ORBITAL("Orbital Mandala"),
+    OSCILLOSCOPE_RIBBON("Oscilloscope"),
+    HORIZON_TERRAIN("3D Horizon Grid"),
+    ANALOG_VU_DECK("Stereo VU & Reels"),
+    PARTICLE_CONSTELLATION("Constellation"),
+    PIXEL_MATRIX("Pixel Equalizer"),
+    PRISM_SHARDS("Prism Mirror"),
+}
+
 enum class ClipThemeMood(val label: String) {
     ALL("All"),
     ROMANTIC("Romantic"),
@@ -372,6 +384,7 @@ data class ClipCustomization(
     val thumbnailShowSpectrum: Boolean = true,
     val thumbnailKickerText: String = "",
     val audioReactivity: AudioReactivityLevel = AudioReactivityLevel.AUTO,
+    val visualizerPattern: ClipVisualizerPattern = ClipVisualizerPattern.AUTO,
 ) {
     val isCustomized: Boolean
         get() = backgroundStyle != ClipBackgroundStyle.THEME_DEFAULT ||
@@ -384,7 +397,8 @@ data class ClipCustomization(
             customAnimation != null ||
             customLayout != null ||
             wordByWordOverride != null ||
-            audioReactivity != AudioReactivityLevel.AUTO
+            audioReactivity != AudioReactivityLevel.AUTO ||
+            visualizerPattern != ClipVisualizerPattern.AUTO
 }
 
 data class ClipBranding(

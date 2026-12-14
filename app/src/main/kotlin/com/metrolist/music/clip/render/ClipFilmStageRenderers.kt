@@ -22,13 +22,17 @@ internal object ClipFilmStageRenderers {
         typeface: Typeface,
     ): ClipContentRegion {
         val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
+        val (px, _) = ClipDepth3dEffects.parallaxOffset(timeMs, reactive.energy, reactive.beatPulse, 0.55f, scale, 14f)
         if (input.customization.backgroundStyle == ClipBackgroundStyle.THEME_DEFAULT) {
-            val moonA = (0x50 + (0x38 * reactive.energy).toInt()).coerceIn(0x40, 0x92)
-            canvas.drawCircle(
-                w * 0.5f, h * 0.52f,
-                kotlin.math.min(w, h) * (0.28f + 0.04f * reactive.bass),
-                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = (moonA shl 24) or 0x00FFD166 },
-            )
+            ClipDepth3dEffects.drawFastGlowOrb(canvas, w * 0.5f, h * 0.52f, kotlin.math.min(w, h) * (0.42f + 0.06f * reactive.bass), 0xFFD166, peakAlpha = (72 + 45 * reactive.energy).toInt())
+            // Distant misty skyline plane
+            val farPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xAA170E24.toInt() }
+            val farHeights = floatArrayOf(0.22f, 0.16f, 0.28f, 0.20f, 0.34f, 0.25f, 0.31f, 0.19f)
+            val fbw = w / farHeights.size
+            farHeights.forEachIndexed { idx, hf ->
+                val l = idx * fbw + px * 0.35f
+                canvas.drawRect(l, h * 0.88f - h * hf, l + fbw + 2f, h, farPaint)
+            }
             val bldgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF09050E.toInt() }
             val winPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xAAFFD166.toInt() }
             val beaconPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFF3B30.toInt() }
@@ -36,7 +40,7 @@ internal object ClipFilmStageRenderers {
             val heights = floatArrayOf(0.14f, 0.24f, 0.12f, 0.30f, 0.18f, 0.26f, 0.15f, 0.24f, 0.16f, 0.20f)
             val bw = w / heights.size
             heights.forEachIndexed { idx, hf ->
-                val left = idx * bw
+                val left = idx * bw + px * 0.7f
                 val top = baseLine - h * hf
                 canvas.drawRect(left, top, left + bw + 2f, h, bldgPaint)
                 if (idx == 3 || idx == 5) {
@@ -78,15 +82,8 @@ internal object ClipFilmStageRenderers {
             lyricSurfaceStyle = ClipLyricSurfaceStyle.DUAL_STROKE_CINEMA,
             coverTiltXDeg = 6f,
             foregroundOverlay = { fg ->
-                val bokehPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = 0xFFFFD166.toInt()
-                    alpha = (46 + 44 * reactive.energy).toInt().coerceIn(36, 108)
-                }
-                for (i in 0..8) {
-                    val bx = ((i * 173 + (timeMs / 40L).toInt()) % 1000) / 1000f * w
-                    val by = h * (0.18f + (i % 5) * 0.16f) + sin(timeMs * 0.002 + i).toFloat() * 14f * scale
-                    fg.drawCircle(bx, by, (10f + (i % 3) * 8f + 4f * reactive.beatPulse) * scale, bokehPaint)
-                }
+                ClipAtmosphericEffects.drawVolumetricDustMotes(fg, w, h, scale, timeMs, 0xFFD166, count = 18, audioEnergy = reactive.energy, audioBeat = reactive.beatPulse)
+                ClipDepth3dEffects.drawAnamorphicLensFlare(fg, w * 0.5f, h * 0.52f, w * 0.72f, 0xFFD166, intensity = 0.32f + 0.35f * reactive.beatPulse, scale = scale)
                 ClipDepth3dEffects.drawCornerVignette(fg, w, h, strengthAlpha = 85)
             },
         )
@@ -139,6 +136,7 @@ internal object ClipFilmStageRenderers {
             })
         }
 
+        val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
         val inner = RectF(filmFrame.left + 18f * scale, filmFrame.top + 18f * scale, filmFrame.right - 18f * scale, slateY - 22f * scale)
         return ClipLayoutTemplates.splitSideColumnLayout(
             inner = inner,
@@ -154,12 +152,21 @@ internal object ClipFilmStageRenderers {
             coverTiltYDeg = 8f,
             coverRotationDeg = -2.5f,
             foregroundOverlay = { fg ->
+                // Optical film soundtrack waveform running inside left frame edge
+                val optP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x88D9B277.toInt(); strokeWidth = 2f * scale }
+                val optX = filmFrame.left + 8f * scale
+                for (i in 0 until 24) {
+                    val y = filmFrame.top + 24f * scale + (filmFrame.height() - 48f * scale) * (i / 24f)
+                    val amp = (2f + 7f * reactive.band(i)) * scale
+                    fg.drawLine(optX, y, optX + amp, y, optP)
+                }
                 val scratchX = filmFrame.left + ((timeMs * 13 % 100) / 100f) * filmFrame.width()
                 if ((timeMs / 180L) % 3L == 0L) {
                     fg.drawLine(scratchX, filmFrame.top + 8f * scale, scratchX + 2f * scale, filmFrame.bottom - 8f * scale, Paint().apply {
                         color = 0x2EECE8C3; strokeWidth = 1.6f * scale
                     })
                 }
+                ClipDepth3dEffects.drawFastGlowOrb(fg, w * 0.5f, h * 0.5f, w * 0.55f, 0xD99B4E, peakAlpha = (14 + 22 * reactive.beatPulse).toInt())
                 ClipDepth3dEffects.drawCornerVignette(fg, w, h, strengthAlpha = 95)
             },
         )
@@ -187,8 +194,10 @@ internal object ClipFilmStageRenderers {
             lyricPresentation = ClipLyricPresentation.SUBTITLE_WIDESCREEN_CINEMA,
             lyricSurfaceStyle = ClipLyricSurfaceStyle.VHS_CHROMATIC,
             foregroundOverlay = { fg ->
+                val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
                 val tearY = ((timeMs / 18L) % h.toInt().coerceAtLeast(100)).toFloat()
-                fg.drawRect(0f, tearY, w, tearY + 12f * scale, Paint().apply { color = 0x22FFFFFF })
+                fg.drawRect(0f, tearY, w, tearY + (10f + 8f * reactive.beatPulse) * scale, Paint().apply { color = 0x22FFFFFF })
+                fg.drawRect(0f, tearY + 3f * scale, w, tearY + 5f * scale, Paint().apply { color = 0x3300F5FF })
 
                 val bLen = 44f * scale
                 val bracketP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -199,24 +208,31 @@ internal object ClipFilmStageRenderers {
                 fg.drawLine(m, h - m, m + bLen, h - m, bracketP); fg.drawLine(m, h - m, m, h - m - bLen, bracketP)
                 fg.drawLine(w - m, h - m, w - m - bLen, h - m, bracketP); fg.drawLine(w - m, h - m, w - m, h - m - bLen, bracketP)
 
-                val blink = ((timeMs / 450L) % 2L) == 0L
+                val blink = ((timeMs / 450L) % 2L) == 0L || reactive.beatPulse > 0.6f
                 if (blink) {
+                    ClipDepth3dEffects.drawFastGlowOrb(fg, m + 24f * scale, m + 30f * scale, 18f * scale, 0xFF2E43, peakAlpha = 110)
                     fg.drawCircle(m + 24f * scale, m + 30f * scale, 9f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFF2E43.toInt() })
                 }
                 val osdPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = Color.WHITE; textSize = 22f * scale; this.typeface = Typeface.create(typeface, Typeface.BOLD)
-                    setShadowLayer(4f * scale, 2f * scale, 2f * scale, 0xCC000000.toInt())
                 }
-                fg.drawText("REC", m + 42f * scale, m + 38f * scale, osdPaint)
-                fg.drawText("SP // Hi-Fi", w - m - 16f * scale, m + 38f * scale, Paint(osdPaint).apply { textAlign = Paint.Align.RIGHT })
+                ClipRenderPrimitives.drawTextWithFastShadow(fg, "REC", m + 42f * scale, m + 38f * scale, osdPaint, 0xCC000000.toInt(), dyPx = 2f * scale, dxPx = 2f * scale)
+                ClipRenderPrimitives.drawTextWithFastShadow(fg, "SP // Hi-Fi", w - m - 16f * scale, m + 38f * scale, Paint(osdPaint).apply { textAlign = Paint.Align.RIGHT }, 0xCC000000.toInt(), dyPx = 2f * scale, dxPx = 2f * scale)
 
                 val totalSec = (timeMs / 1000L).coerceAtLeast(0L)
                 val frames = ((timeMs % 1000L) / 33L).toInt().coerceIn(0, 29)
                 val tc = String.format("00:%02d:%02d:%02d", totalSec / 60L, totalSec % 60L, frames)
-                fg.drawText(tc, m + 16f * scale, h - m - 16f * scale, osdPaint)
+                ClipRenderPrimitives.drawTextWithFastShadow(fg, tc, m + 16f * scale, h - m - 16f * scale, osdPaint, 0xCC000000.toInt(), dyPx = 2f * scale, dxPx = 2f * scale)
+                // Audio L/R level meter above timecode
+                for (b in 0..7) {
+                    val active = reactive.intensity > (b / 8f)
+                    fg.drawRect(m + 18f * scale + b * 11f * scale, h - m - 48f * scale, m + 26f * scale + b * 11f * scale, h - m - 42f * scale, Paint().apply {
+                        color = if (!active) 0x44FFFFFF else if (b >= 6) 0xFFFF3B30.toInt() else 0xFF4ADE80.toInt()
+                    })
+                }
 
                 ClipRenderPrimitives.drawInlineBranding(
-                    fg, w - m - 16f * scale, h - m - 24f * scale, w * 0.58f, scale, input,
+                    fg, w - m - 16f * scale, h - m - 24f * scale, w * 0.54f, scale, input,
                     Color.WHITE, 0xFF3BF4FB.toInt(), typeface, textSizeSp = 22f, align = Paint.Align.RIGHT, circularLogo = false,
                     shadowColor = 0xCC000000.toInt(),
                 )
@@ -279,7 +295,12 @@ internal object ClipFilmStageRenderers {
                         fg.drawPath(slat, lightPaint)
                         i += step
                     }
-                    ClipAtmosphericEffects.drawSmokeWisps(fg, w, h, scale, timeMs, 0xFFD4D4D8.toInt(), audioEnergy = reactive.energy)
+                    ClipDepth3dEffects.drawLightBeamCone(
+                        fg, w * 0.12f, 0f, w * 0.68f, h, w * (0.28f + 0.08f * reactive.bass), 0xE4E4E7,
+                        peakAlpha = (24 + 28 * reactive.beatPulse).toInt(),
+                    )
+                    ClipAtmosphericEffects.drawSmokeWisps(fg, w, h, scale, timeMs, 0xFFD4D4D8.toInt(), audioEnergy = reactive.energy, audioBeat = reactive.beatPulse)
+                    ClipAtmosphericEffects.drawVolumetricDustMotes(fg, w, h, scale, timeMs, 0xE4E4E7, count = 14, audioEnergy = reactive.energy, audioBeat = reactive.beatPulse)
                 }
                 ClipDepth3dEffects.drawCornerVignette(fg, w, h, strengthAlpha = 115)
             },
@@ -318,6 +339,9 @@ internal object ClipFilmStageRenderers {
             lyricSurfaceStyle = ClipLyricSurfaceStyle.DUAL_STROKE_CINEMA,
             coverTiltXDeg = 8f,
             foregroundOverlay = { fg ->
+                val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
+                ClipDepth3dEffects.drawAnamorphicLensFlare(fg, w * 0.5f, barH + 14f * scale, w * 0.65f, 0xFFD166, intensity = 0.28f + 0.32f * reactive.energy, scale = scale)
+                ClipAtmosphericEffects.drawVolumetricDustMotes(fg, w, h, scale, timeMs, 0xFFD166, count = 12, audioEnergy = reactive.energy, audioBeat = reactive.beatPulse)
                 ClipDepth3dEffects.drawCornerVignette(fg, w, h, strengthAlpha = 90)
                 val mattePaint = Paint().apply { color = Color.BLACK }
                 fg.drawRect(0f, 0f, w, barH, mattePaint)

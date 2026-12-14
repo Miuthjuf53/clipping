@@ -22,12 +22,18 @@ internal object ClipPrintPaperRenderers {
         timeMs: Long,
         typeface: Typeface,
     ): ClipContentRegion {
+        val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
         val sheet = RectF(w * 0.06f, h * 0.055f, w * 0.94f, h * 0.945f)
         ClipDepth3dEffects.drawLayeredDropShadow(canvas, sheet, 6f * scale, 8f * scale, 10f * scale, 0x3A000000)
         canvas.drawRoundRect(sheet, 4f * scale, 4f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = input.theme.surfaceColor })
 
         val marginX = sheet.left + 56f * scale
         canvas.drawLine(marginX, sheet.top + 16f * scale, marginX, sheet.bottom - 16f * scale, Paint().apply { color = 0x55B91C1C; strokeWidth = 1.8f * scale })
+        val holeColor = if (ClipRenderPrimitives.isBackgroundDark(input)) 0xAA0F172A.toInt() else 0x33000000
+        for (hIdx in 0..2) {
+            val hy = sheet.top + sheet.height() * (0.20f + hIdx * 0.30f)
+            canvas.drawCircle(sheet.left + 26f * scale, hy, 8f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = holeColor })
+        }
 
         val inkColor = 0xFF231F20.toInt()
         val handle = ClipRenderPrimitives.formatHandle(input.branding.handle)
@@ -39,8 +45,8 @@ internal object ClipPrintPaperRenderers {
         val stampCx = sheet.right - 56f * scale
         val stampCy = sheet.top + 56f * scale
         val save = canvas.save()
-        canvas.rotate(-14f, stampCx, stampCy)
-        val stampR = 34f * scale
+        canvas.rotate(-14f + sin(timeMs * 0.002).toFloat() * 3f, stampCx, stampCy)
+        val stampR = 34f * scale * (1f + 0.05f * reactive.beatPulse)
         val stampRed = 0xFFB91C1C.toInt()
         canvas.drawCircle(stampCx, stampCy, stampR, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = stampRed; style = Paint.Style.STROKE; strokeWidth = 3f * scale; alpha = 195 })
         canvas.drawCircle(stampCx, stampCy, stampR - 5f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = stampRed; style = Paint.Style.STROKE; strokeWidth = 1.2f * scale; alpha = 170 })
@@ -52,8 +58,13 @@ internal object ClipPrintPaperRenderers {
         }
         canvas.restoreToCount(save)
 
+        for (i in 0 until 8) {
+            val bx = marginX + 14f * scale + i * 10f * scale
+            val bh = (4f + 11f * reactive.band(i * 2)) * scale
+            canvas.drawRect(bx, sheet.bottom - 20f * scale - bh, bx + 6f * scale, sheet.bottom - 20f * scale, Paint().apply { color = if (i % 3 == 0) stampRed else inkColor; alpha = 135 })
+        }
         if (input.branding.hasAnyBranding) {
-            ClipRenderPrimitives.drawInlineBranding(canvas, sheet.right - 22f * scale, sheet.bottom - 26f * scale, sheet.width() * 0.72f, scale, input, inkColor, stampRed, typeface, textSizeSp = 21f, align = Paint.Align.RIGHT, logoFilter = ClipCoverFilter.SEPIA_WARM)
+            ClipRenderPrimitives.drawInlineBranding(canvas, sheet.right - 22f * scale, sheet.bottom - 26f * scale, sheet.width() * 0.65f, scale, input, inkColor, stampRed, typeface, textSizeSp = 21f, align = Paint.Align.RIGHT, logoFilter = ClipCoverFilter.SEPIA_WARM)
         } else {
             canvas.drawText(input.theme.footerBadgeText, sheet.right - 22f * scale, sheet.bottom - 20f * scale, Paint(headPaint).apply { alpha = 160; textAlign = Paint.Align.RIGHT; textSize = 16f * scale })
         }
@@ -101,12 +112,21 @@ internal object ClipPrintPaperRenderers {
             canvas.drawArc(RectF(rx - 7f * scale, page.top - 14f * scale, rx + 7f * scale, page.top + 20f * scale), 170f, 200f, false, ringPaint)
         }
 
+        val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
         val inkPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x991E3A8A.toInt(); style = Paint.Style.STROKE; strokeWidth = 2.4f * scale; strokeCap = Paint.Cap.ROUND }
         canvas.save()
-        canvas.rotate(sin(timeMs * 0.002).toFloat() * 12f, page.right - 36f * scale, page.top + 56f * scale)
-        drawHandStar(canvas, page.right - 36f * scale, page.top + 56f * scale, 14f * scale, inkPaint)
+        canvas.rotate(sin(timeMs * 0.002).toFloat() * 14f, page.right - 36f * scale, page.top + 56f * scale)
+        drawHandStar(canvas, page.right - 36f * scale, page.top + 56f * scale, (14f + 3.5f * reactive.beatPulse) * scale, inkPaint)
         canvas.restore()
-        drawHandStar(canvas, page.left + 32f * scale, page.bottom - 52f * scale, 12f * scale, inkPaint)
+        drawHandStar(canvas, page.left + 32f * scale, page.bottom - 52f * scale, (12f + 2.5f * reactive.treble) * scale, inkPaint)
+        val waveP = Path()
+        for (s in 0..16) {
+            val t = s / 16f
+            val dy = page.top + 130f * scale + t * (page.height() * 0.56f)
+            val dx = page.left + 32f * scale + sin(t * 14.0 + timeMs * 0.006).toFloat() * (6f + 10f * reactive.band(s)) * scale
+            if (s == 0) waveP.moveTo(dx, dy) else waveP.lineTo(dx, dy)
+        }
+        canvas.drawPath(waveP, inkPaint)
 
         val drewBrand = ClipRenderPrimitives.drawInlineBranding(
             canvas, pinkX + 16f * scale, page.top + 50f * scale, page.right - pinkX - 72f * scale,
@@ -155,14 +175,20 @@ internal object ClipPrintPaperRenderers {
         canvas.drawLine(sheet.left + 16f * scale, rule1Y, sheet.right - 16f * scale, rule1Y, Paint().apply { color = ink; strokeWidth = 3f * scale })
         canvas.drawLine(sheet.left + 16f * scale, rule2Y, sheet.right - 16f * scale, rule2Y, Paint().apply { color = ink; strokeWidth = 1.5f * scale })
 
+        val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
         val bannerCy = (rule1Y + rule2Y) / 2f
         val drewBrand = ClipRenderPrimitives.drawInlineBranding(
-            canvas, sheet.left + 20f * scale, bannerCy, sheet.width() * 0.70f, scale, input,
+            canvas, sheet.left + 20f * scale, bannerCy, sheet.width() * 0.64f, scale, input,
             ink, 0xFF7F1D1D.toInt(), typeface, textSizeSp = 19f, align = Paint.Align.LEFT,
             logoFilter = ClipCoverFilter.NEWSPAPER_HALFTONE, circularLogo = false,
         )
         if (!drewBrand) {
             canvas.drawText("SPECIAL EDITION • LATE FINAL", sheet.left + 20f * scale, bannerCy + 6f * scale, Paint(inkPaint).apply { textSize = 15f * scale; this.typeface = Typeface.SERIF })
+        }
+        for (b in 0..5) {
+            val bh = (4f + 12f * reactive.band(b * 3)) * scale
+            val bx = sheet.right - 122f * scale + b * 6f * scale
+            canvas.drawRect(bx, bannerCy + 7f * scale - bh, bx + 4f * scale, bannerCy + 7f * scale, Paint().apply { color = ink; alpha = 180 })
         }
         canvas.drawText("VOL. IV", sheet.right - 20f * scale, bannerCy + 6f * scale, Paint(inkPaint).apply { textSize = 15f * scale; this.typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD); textAlign = Paint.Align.RIGHT })
         canvas.drawLine(sheet.left + 16f * scale, sheet.bottom - 26f * scale, sheet.right - 16f * scale, sheet.bottom - 26f * scale, Paint().apply { color = 0x6618181B; strokeWidth = 1.2f * scale })
@@ -190,14 +216,16 @@ internal object ClipPrintPaperRenderers {
         timeMs: Long,
         typeface: Typeface,
     ): ClipContentRegion {
+        val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
         if (input.customization.backgroundStyle == ClipBackgroundStyle.THEME_DEFAULT) {
             val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x26FF1E56 }
             val step = 34f * scale
+            val dotR = (6.5f + 2.5f * reactive.beatPulse) * scale
             var y = step / 2f
             var row = 0
             while (y < h) {
                 var x = if (row % 2 == 0) step / 2f else step
-                while (x < w) { canvas.drawCircle(x, y, 7f * scale, dotPaint); x += step }
+                while (x < w) { canvas.drawCircle(x, y, dotR, dotPaint); x += step }
                 y += step; row++
             }
         }
@@ -207,10 +235,11 @@ internal object ClipPrintPaperRenderers {
         canvas.drawRect(panel, Paint().apply { color = input.theme.surfaceColor })
         canvas.drawRect(panel, Paint().apply { color = 0xFF111111.toInt(); style = Paint.Style.STROKE; strokeWidth = 7f * scale })
 
-        val speedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x26111111; strokeWidth = 2.5f * scale }
+        val speedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x28111111; strokeWidth = (2.4f + 0.8f * reactive.beatPulse) * scale }
         for (a in 0..8) {
             val rad = Math.toRadians((125 + a * 7).toDouble())
-            canvas.drawLine(panel.right - 20f * scale, panel.top + 20f * scale, panel.right - 20f * scale + cos(rad).toFloat() * 140f * scale, panel.top + 20f * scale + sin(rad).toFloat() * 140f * scale, speedPaint)
+            val len = (130f + 34f * reactive.energy) * scale
+            canvas.drawLine(panel.right - 20f * scale, panel.top + 20f * scale, panel.right - 20f * scale + cos(rad).toFloat() * len, panel.top + 20f * scale + sin(rad).toFloat() * len, speedPaint)
         }
 
         val boxW = 74f * scale
@@ -259,6 +288,8 @@ internal object ClipPrintPaperRenderers {
         timeMs: Long,
         typeface: Typeface,
     ): ClipContentRegion {
+        val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
+        val (px, py) = ClipDepth3dEffects.parallaxOffset(timeMs, reactive.energy, reactive.beatPulse, 0.55f, scale, 10f)
         val margin = 44f * scale
         val topRuleY = margin + 40f * scale
         val botRuleY = h - margin - 42f * scale
@@ -266,8 +297,24 @@ internal object ClipPrintPaperRenderers {
         val ink = if (darkBg) 0xFFF8FAFC.toInt() else 0xFF0F172A.toInt()
         val rulePaint = Paint().apply { color = if (darkBg) 0x44FFFFFF else 0x2A0F172A; strokeWidth = 1.6f * scale }
 
+        val arcR = min(w, h) * (0.28f + 0.03f * reactive.bass)
+        val arcP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = input.effectiveAccentColor
+            alpha = (22 + 26 * reactive.energy).toInt().coerceIn(18, 68)
+            style = Paint.Style.STROKE
+            strokeWidth = 2f * scale
+        }
+        canvas.drawCircle(w * 0.82f + px, h * 0.24f + py, arcR, arcP)
+        canvas.drawCircle(w * 0.82f + px, h * 0.24f + py, arcR * 0.62f, Paint(arcP).apply { alpha = (arcP.alpha * 0.65f).toInt() })
+        ClipDepth3dEffects.drawFastGlowOrb(canvas, w * 0.82f + px, h * 0.24f + py, arcR * 0.7f, input.effectiveAccentColor, peakAlpha = (24 + 28 * reactive.beatPulse).toInt())
+
         canvas.drawLine(margin, topRuleY, w - margin, topRuleY, rulePaint)
         canvas.drawLine(margin, botRuleY, w - margin, botRuleY, rulePaint)
+        for (i in 0 until 12) {
+            val tx = w * 0.5f - 66f * scale + i * 11f * scale
+            val th = (3f + 12f * reactive.band(i * 2)) * scale
+            canvas.drawLine(tx, topRuleY, tx, topRuleY - th, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = input.effectiveAccentColor; strokeWidth = 2.4f * scale; strokeCap = Paint.Cap.ROUND })
+        }
         canvas.drawText("NO. 01", margin, margin + 24f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = input.effectiveAccentColor; textSize = 19f * scale; this.typeface = Typeface.create(typeface, Typeface.BOLD) })
         canvas.drawText("SWISS EDITION", w - margin, margin + 24f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (darkBg) 0xFFCBD5E1.toInt() else 0xFF64748B.toInt(); textSize = 15f * scale; this.typeface = typeface; textAlign = Paint.Align.RIGHT; letterSpacing = 0.14f })
 
@@ -322,9 +369,16 @@ internal object ClipPrintPaperRenderers {
             frameW = min(w * 0.54f, h * 0.39f); frameH = frameW * 1.24f; frameX = (w - frameW) / 2f; frameY = h * 0.06f
         }
 
+        val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
         val frameRect = RectF(frameX, frameY, frameX + frameW, frameY + frameH)
+        val backSave = canvas.save()
+        canvas.rotate(4.8f, frameRect.centerX(), frameRect.centerY())
+        ClipDepth3dEffects.drawLayeredDropShadow(canvas, frameRect, 4f * scale, 5f * scale, 8f * scale, 0x2A000000)
+        canvas.drawRoundRect(frameRect, 4f * scale, 4f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFF3EFE6.toInt() })
+        canvas.restoreToCount(backSave)
+
         val save = canvas.save()
-        canvas.rotate(-3.2f, frameRect.centerX(), frameRect.centerY())
+        canvas.rotate(-3.2f + sin(timeMs * 0.0014).toFloat() * 0.9f, frameRect.centerX(), frameRect.centerY())
         ClipDepth3dEffects.drawLayeredDropShadow(canvas, frameRect, 4f * scale, 8f * scale, 12f * scale, 0x48000000)
         canvas.drawRoundRect(frameRect, 4f * scale, 4f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFCFAF5.toInt() })
 
@@ -332,6 +386,7 @@ internal object ClipPrintPaperRenderers {
         val photoSize = frameW - photoPad * 2f
         val photoRect = RectF(frameRect.left + photoPad, frameRect.top + photoPad, frameRect.right - photoPad, frameRect.top + photoPad + photoSize)
         ClipRenderPrimitives.drawCoverBitmapStyled(canvas, input.coverArt, photoRect, cornerRadius = 2f * scale, borderColor = 0x22000000, borderWidth = 1.5f * scale, fallbackColor = input.effectiveAccentColor)
+        ClipDepth3dEffects.drawGlassSpecularOverlay(canvas, photoRect, 2f * scale, sweepFrac = 0.28f + 0.1f * reactive.energy, alpha = 28)
 
         val chinCy = (photoRect.bottom + frameRect.bottom) / 2f
         val drewBrand = ClipRenderPrimitives.drawInlineBranding(canvas, frameRect.centerX(), chinCy, frameW - photoPad * 1.5f, scale, input, 0xFF1C1917.toInt(), 0xFFE11D48.toInt(), typeface, textSizeSp = 21f)
@@ -342,7 +397,7 @@ internal object ClipPrintPaperRenderers {
         val pinX = frameRect.centerX()
         val pinY = frameRect.top + 6f * scale
         canvas.drawCircle(pinX + 3f * scale, pinY + 5f * scale, 10f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x44000000 })
-        canvas.drawCircle(pinX, pinY, 10f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFE11D48.toInt() })
+        canvas.drawCircle(pinX, pinY, (10f + 1.2f * reactive.beatPulse) * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFE11D48.toInt() })
         canvas.drawCircle(pinX - 3f * scale, pinY - 3f * scale, 3f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xAAFFFFFF.toInt() })
         canvas.restoreToCount(save)
 

@@ -211,6 +211,10 @@ internal object ClipSpecialLyricRenderers {
             paint = heroPaint,
             shadowColor = palette.shadowColor ?: region.lyricTextShadowColor,
             dyPx = 3f * scale,
+            glowColor = if (region.lyricSurfaceStyle != ClipLyricSurfaceStyle.COMIC_OUTLINE &&
+                region.lyricSurfaceStyle != ClipLyricSurfaceStyle.RANSOM_CUTOUT
+            ) input.effectiveAccentColor else null,
+            glowRadiusPx = (10f + 8f * reactive.beatPulse) * scale,
         )
         canvas.restore()
 
@@ -1179,9 +1183,13 @@ internal object ClipSpecialLyricRenderers {
             minFontSize = 22f * scale,
             lineHeightFactor = 1.30f,
         )
+        val lineDur = (activeLine.endMs - activeLine.startMs).coerceAtLeast(1L)
+        val inT = ((timeMs - activeLine.startMs).coerceAtLeast(0L) / minOf(220f, lineDur * 0.32f).coerceAtLeast(60f)).coerceIn(0f, 1f)
+        val outT = if (nextLine != null && lineDur > 550L) ((activeLine.endMs - timeMs).coerceAtLeast(0L) / minOf(160f, lineDur * 0.22f)).coerceIn(0f, 1f) else 1f
+        val lineAlphaScale = ((0.48f + 0.52f * inT) * (0.50f + 0.50f * outT)).coerceIn(0.32f, 1f)
         val lineH = fontSize * 1.30f
         val blockH = rows.size * lineH
-        val baseY = bounds.top + (bounds.height() - blockH).coerceAtLeast(0f) * region.lyricVerticalBias + fontSize * 0.5f + driftY
+        val baseY = bounds.top + (bounds.height() - blockH).coerceAtLeast(0f) * region.lyricVerticalBias + fontSize * 0.5f + driftY + (1f - inT) * 9f * scale
 
         if (prevLine != null && baseY - lineH * 1.15f > bounds.top) {
             val subP = Paint(p).apply {
@@ -1215,7 +1223,7 @@ internal object ClipSpecialLyricRenderers {
                 val active = timeMs in w.startMs..w.endMs
                 val reached = !input.effectiveWordByWord || timeMs >= w.startMs
                 p.color = if (reached) palette.highlight else palette.primary
-                p.alpha = if (active) 255 else if (reached) 242 else 198
+                p.alpha = ((if (active) 255 else if (reached) 242 else 198) * lineAlphaScale).toInt().coerceIn(70, 255)
                 ClipRenderPrimitives.drawTextWithFastShadow(
                     canvas = canvas,
                     text = w.text,
@@ -1225,7 +1233,7 @@ internal object ClipSpecialLyricRenderers {
                     shadowColor = if (active) null else palette.shadowColor,
                     dyPx = 2f * scale,
                     glowColor = if (active) palette.accent else null,
-                    glowRadiusPx = if (active) 12f * scale else 0f,
+                    glowRadiusPx = if (active) (12f + 6f * reactive.beatPulse) * scale else 0f,
                 )
                 cx += p.measureText(if (w.hasTrailingSpace) "${w.text} " else w.text)
             }
@@ -1278,10 +1286,14 @@ internal object ClipSpecialLyricRenderers {
             minFontSize = 22f * scale,
             lineHeightFactor = 1.28f,
         )
+        val lineDur = (activeLine.endMs - activeLine.startMs).coerceAtLeast(1L)
+        val inT = ((timeMs - activeLine.startMs).coerceAtLeast(0L) / minOf(180f, lineDur * 0.25f).coerceAtLeast(50f)).coerceIn(0f, 1f)
+        val fadeEnv = (0.55f + 0.45f * inT).coerceIn(0.45f, 1f)
         val lineH = fontSize * 1.28f
         val startY = bounds.bottom - rows.size * lineH + fontSize * 0.2f
         val strokeP = Paint(p).apply {
             color = 0xE6000000.toInt(); style = Paint.Style.STROKE; strokeWidth = 5.5f * scale; strokeJoin = Paint.Join.ROUND
+            alpha = (230 * fadeEnv).toInt()
         }
 
         rows.forEachIndexed { idx, rowWords ->
@@ -1295,7 +1307,7 @@ internal object ClipSpecialLyricRenderers {
                     canvas.drawText(w.text, cx, y, strokeP)
                 }
                 p.color = wordCol
-                p.alpha = if (reached) 255 else 205
+                p.alpha = ((if (reached) 255 else 205) * fadeEnv).toInt().coerceIn(85, 255)
                 canvas.drawText(w.text, cx, y, p)
                 cx += p.measureText(if (w.hasTrailingSpace) "${w.text} " else w.text)
             }

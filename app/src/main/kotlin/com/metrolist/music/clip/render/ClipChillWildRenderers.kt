@@ -92,10 +92,13 @@ internal object ClipChillWildRenderers {
             drawSideRules = true, ruleColor = 0xFFFEF3C7.toInt(), shadowColor = 0x9978350F.toInt(),
         )
         if (!drewBrand) {
-            canvas.drawText("☀ GOLDEN HOUR // 6:48 PM", w / 2f, footY + 5f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = 0xFFFEF3C7.toInt(); textSize = 17f * scale; this.typeface = typeface; textAlign = Paint.Align.CENTER
-                setShadowLayer(6f * scale, 0f, 2f * scale, 0x8878350F.toInt())
-            })
+            ClipRenderPrimitives.drawTextWithFastShadow(
+                canvas, "☀ GOLDEN HOUR // 6:48 PM", w / 2f, footY + 5f * scale,
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = 0xFFFEF3C7.toInt(); textSize = 17f * scale; this.typeface = typeface; textAlign = Paint.Align.CENTER
+                },
+                shadowColor = 0x8878350F.toInt(), dxPx = 0f, dyPx = 2f * scale,
+            )
         }
 
         val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
@@ -119,12 +122,10 @@ internal object ClipChillWildRenderers {
                     fg, w, h, scale, timeMs, 0xFFFDE68A.toInt(),
                     audioEnergy = reactive.energy, audioBeat = reactive.beatPulse, audioTreble = reactive.treble,
                 )
-                val flarePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = 0xFFFFFFFF.toInt()
-                    alpha = (36 + 44 * reactive.energy).toInt().coerceIn(28, 92)
-                }
-                fg.drawCircle(w * 0.62f, h * 0.30f, (34f + 10f * reactive.bass) * scale, flarePaint)
-                fg.drawCircle(w * 0.48f, h * 0.44f, (18f + 6f * reactive.treble) * scale, flarePaint)
+                ClipDepth3dEffects.drawAnamorphicLensFlare(
+                    fg, w * 0.62f, h * 0.30f, w * (0.28f + 0.14f * reactive.energy), 0xFFFDE68A.toInt(),
+                    intensity = (0.45f + 0.5f * reactive.beatPulse).coerceIn(0.3f, 1.0f), scale = scale,
+                )
             },
         )
     }
@@ -205,6 +206,7 @@ internal object ClipChillWildRenderers {
         timeMs: Long,
         typeface: Typeface,
     ): ClipContentRegion {
+        val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
         val smudgeP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x0FFFFFFF; strokeWidth = 22f * scale; strokeCap = Paint.Cap.ROUND }
         canvas.drawLine(w * 0.14f, h * 0.25f, w * 0.44f, h * 0.18f, smudgeP)
         canvas.drawLine(w * 0.56f, h * 0.72f, w * 0.88f, h * 0.65f, smudgeP)
@@ -225,6 +227,21 @@ internal object ClipChillWildRenderers {
         val ledgeY = board.bottom - 34f * scale
         canvas.drawRoundRect(RectF(board.left + 32f * scale, ledgeY + 14f * scale, board.left + 64f * scale, ledgeY + 22f * scale), 3f * scale, 3f * scale, Paint().apply { color = 0xFFF8FAFC.toInt() })
         canvas.drawRoundRect(RectF(board.left + 72f * scale, ledgeY + 14f * scale, board.left + 98f * scale, ledgeY + 22f * scale), 3f * scale, 3f * scale, Paint().apply { color = 0xFFFDE047.toInt() })
+
+        // Chalk soundwave doodle & reactive notes along chalkboard lower edge
+        val chalkWave = Path()
+        val waveLeft = board.left + 120f * scale
+        val waveRight = board.right - 36f * scale
+        val waveY = ledgeY + 18f * scale
+        for (i in 0..24) {
+            val f = i / 24f
+            val px = waveLeft + (waveRight - waveLeft) * f
+            val amp = (2.5f + 8.5f * reactive.energy) * sin(f * 14f + timeMs * 0.005f).toFloat() * scale
+            if (i == 0) chalkWave.moveTo(px, waveY + amp) else chalkWave.lineTo(px, waveY + amp)
+        }
+        canvas.drawPath(chalkWave, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0x99F8FAFC.toInt(); style = Paint.Style.STROKE; strokeWidth = 1.6f * scale
+        })
 
         val drewBrand = ClipRenderPrimitives.drawInlineBranding(
             canvas, board.centerX(), ledgeY - 4f * scale, board.width() - 48f * scale, scale, input,
@@ -249,6 +266,12 @@ internal object ClipChillWildRenderers {
             coverBorderColor = 0xFFFEF9C3.toInt(),
             trackInfoStyle = ClipTrackInfoStyle.STAMP_TAG,
             coverTiltYDeg = 8f,
+            foregroundOverlay = { fg ->
+                ClipAtmosphericEffects.drawVolumetricDustMotes(
+                    fg, w, h, scale, timeMs, 0xFFFEF9C3.toInt(), count = 12,
+                    audioEnergy = reactive.energy, audioBeat = reactive.beatPulse,
+                )
+            },
         )
     }
 
@@ -410,8 +433,13 @@ internal object ClipChillWildRenderers {
         timeMs: Long,
         typeface: Typeface,
     ): ClipContentRegion {
+        val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
         if (input.customization.backgroundStyle == ClipBackgroundStyle.THEME_DEFAULT) {
-            val twillP = Paint().apply { color = 0x1693C5FD; strokeWidth = 2.4f * scale }
+            val twillP = Paint().apply {
+                color = 0x1693C5FD
+                alpha = (22 + 18 * reactive.energy).toInt().coerceIn(18, 48)
+                strokeWidth = 2.4f * scale
+            }
             var offset = -h
             val step = 18f * scale
             while (offset < w + h) {
@@ -422,7 +450,9 @@ internal object ClipChillWildRenderers {
 
         val seam = 26f * scale
         val stitchPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFFF59E0B.toInt(); style = Paint.Style.STROKE; strokeWidth = 2.6f * scale
+            color = 0xFFF59E0B.toInt()
+            alpha = (205 + 50 * reactive.beatPulse).toInt().coerceIn(190, 255)
+            style = Paint.Style.STROKE; strokeWidth = 2.6f * scale
             pathEffect = DashPathEffect(floatArrayOf(12f * scale, 7f * scale), 0f)
         }
         canvas.drawRoundRect(RectF(seam, seam, w - seam, h - seam), 20f * scale, 20f * scale, stitchPaint)
@@ -432,7 +462,7 @@ internal object ClipChillWildRenderers {
         val rivetRing = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFDE68A.toInt(); style = Paint.Style.STROKE; strokeWidth = 2f * scale }
         val corners = listOf(seam + 20f * scale to seam + 20f * scale, w - seam - 20f * scale to seam + 20f * scale, seam + 20f * scale to h - seam - 20f * scale, w - seam - 20f * scale to h - seam - 20f * scale)
         corners.forEach { (rx, ry) ->
-            canvas.drawCircle(rx, ry, 7f * scale, rivetP)
+            canvas.drawCircle(rx, ry, (7f + 1.2f * reactive.beatPulse) * scale, rivetP)
             canvas.drawCircle(rx, ry, 4f * scale, rivetRing)
         }
 
@@ -448,6 +478,18 @@ internal object ClipChillWildRenderers {
                 pathEffect = DashPathEffect(floatArrayOf(6f * scale, 4f * scale), 0f)
             },
         )
+        // Stitched thread soundwave accents flanking the leather patch
+        val threadP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFFFBBF24.toInt(); strokeWidth = 2.4f * scale; strokeCap = Paint.Cap.ROUND
+        }
+        val midY = patchRect.centerY()
+        for (i in 0 until 6) {
+            val barH = (5f + 12f * reactive.band(i)) * scale
+            val lx = patchRect.left - 14f * scale - i * 8f * scale
+            val rx = patchRect.right + 14f * scale + i * 8f * scale
+            if (lx > seam + 26f * scale) canvas.drawLine(lx, midY - barH, lx, midY + barH, threadP)
+            if (rx < w - seam - 26f * scale) canvas.drawLine(rx, midY - barH, rx, midY + barH, threadP)
+        }
         val drewBrand = ClipRenderPrimitives.drawInlineBranding(
             canvas, patchRect.centerX(), patchRect.centerY(), patchRect.width() - 24f * scale, scale, input,
             0xFFFFFBEB.toInt(), 0xFFFDE68A.toInt(), typeface, textSizeSp = 21f,

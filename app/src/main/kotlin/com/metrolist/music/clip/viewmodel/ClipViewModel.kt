@@ -36,6 +36,7 @@ import com.metrolist.music.clip.model.ClipRenderInput
 import com.metrolist.music.clip.model.ClipThumbnailModeLabel
 import com.metrolist.music.clip.model.ClipThumbnailPaletteMode
 import com.metrolist.music.clip.model.ClipThumbnailStyle
+import com.metrolist.music.clip.model.ClipVisualizerPattern
 import com.metrolist.music.clip.model.ExportState
 import com.metrolist.music.clip.model.LyricAnimationStyle
 import com.metrolist.music.clip.model.SocialPlatform
@@ -708,6 +709,7 @@ class ClipViewModel @Inject constructor(
     fun setThumbnailShowSpectrum(enabled: Boolean) = updateCustomization { it.copy(thumbnailShowSpectrum = enabled) }
     fun setThumbnailKickerText(text: String) = updateCustomization { it.copy(thumbnailKickerText = text.take(24)) }
     fun setAudioReactivity(level: AudioReactivityLevel) = updateCustomization { it.copy(audioReactivity = level) }
+    fun setVisualizerPattern(pattern: ClipVisualizerPattern) = updateCustomization { it.copy(visualizerPattern = pattern) }
 
     fun updateTrackTitle(newTitle: String) {
         _uiState.update {

@@ -54,8 +54,9 @@ internal object ClipRomanticRenderers {
             ry += 44f * scale
         }
 
-        // Crimson embossed wax seal bottom-right
-        val sealR = 34f * scale
+        // Crimson embossed wax seal bottom-right with audio-reactive gold shimmer
+        val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
+        val sealR = (34f + 2.5f * reactive.beatPulse) * scale
         val sealCx = innerGold.right - 48f * scale
         val sealCy = innerGold.bottom - 44f * scale
         val crimson = 0xFF9E1B32.toInt()
@@ -68,10 +69,16 @@ internal object ClipRomanticRenderers {
             if (i == 0) waxRing.moveTo(px, py) else waxRing.lineTo(px, py)
         }
         waxRing.close()
-        canvas.drawPath(waxRing, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = crimson
-            setShadowLayer(8f * scale, 2f * scale, 3f * scale, 0x552E0810)
-        })
+        // Fast layered drop shadow beneath wax seal
+        canvas.save()
+        canvas.translate(3f * scale, 4f * scale)
+        canvas.drawPath(waxRing, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x442E0810 })
+        canvas.restore()
+        ClipDepth3dEffects.drawFastGlowOrb(
+            canvas, sealCx, sealCy, sealR * 1.45f, 0xFFC59B5F.toInt(),
+            peakAlpha = (44 + 48 * reactive.beatPulse).toInt().coerceIn(32, 100),
+        )
+        canvas.drawPath(waxRing, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = crimson })
         canvas.drawCircle(sealCx, sealCy, sealR * 0.72f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = 0xFF781023.toInt(); style = Paint.Style.STROKE; strokeWidth = 2f * scale
         })
@@ -104,7 +111,6 @@ internal object ClipRomanticRenderers {
             canvas.drawText(signText, sealCx - sealR - 18f * scale, signY + 7f * scale, signPaint)
         }
 
-        val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
         val inner = RectF(innerGold.left + 18f * scale, innerGold.top + 30f * scale, innerGold.right - 18f * scale, sealCy - 36f * scale)
         return ClipLayoutTemplates.topRightFloatingCoverLayout(
             inner = inner,
@@ -263,13 +269,15 @@ internal object ClipRomanticRenderers {
         timeMs: Long,
         typeface: Typeface,
     ): ClipContentRegion {
-        val moonCx = w * 0.14f
-        val moonCy = h * 0.11f
+        val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
+        val (moonDx, moonDy) = ClipDepth3dEffects.parallaxOffset(timeMs, reactive.energy, reactive.beatPulse, 0.25f, scale, 4f)
+        val moonCx = w * 0.14f + moonDx
+        val moonCy = h * 0.11f + moonDy
         val moonR = 26f * scale
-        val moonPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFFFEF3C7.toInt()
-            setShadowLayer(18f * scale, 0f, 0f, 0xAAFEF08A.toInt())
-        }
+        ClipDepth3dEffects.drawFastGlowOrb(
+            canvas, moonCx, moonCy, moonR * (2.3f + 0.45f * reactive.energy), 0xFFFEF08A.toInt(),
+            peakAlpha = (68 + 52 * reactive.beatPulse).toInt().coerceIn(50, 128),
+        )
         val crescent = Path().apply {
             addCircle(moonCx, moonCy, moonR, Path.Direction.CW)
             op(
@@ -277,11 +285,12 @@ internal object ClipRomanticRenderers {
                 Path.Op.DIFFERENCE,
             )
         }
-        canvas.drawPath(crescent, moonPaint)
+        canvas.drawPath(crescent, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFEF3C7.toInt() })
 
+        val (hillDx, _) = ClipDepth3dEffects.parallaxOffset(timeMs, reactive.energy, reactive.beatPulse, 0.35f, scale, 7f)
         val hill = Path().apply {
             moveTo(0f, h * 0.89f)
-            quadTo(w * 0.35f, h * 0.84f, w * 0.68f, h * 0.88f)
+            quadTo(w * 0.35f + hillDx, h * 0.84f, w * 0.68f + hillDx * 0.5f, h * 0.88f)
             quadTo(w * 0.86f, h * 0.90f, w, h * 0.86f)
             lineTo(w, h); lineTo(0f, h); close()
         }
@@ -299,7 +308,6 @@ internal object ClipRomanticRenderers {
             })
         }
 
-        val reactive = ClipAudioReactiveEngine.sampleForTheme(input, timeMs)
         val inner = RectF(34f * scale, 46f * scale, w - 34f * scale, footY - 28f * scale)
         return ClipLayoutTemplates.topRightFloatingCoverLayout(
             inner = inner,
@@ -415,14 +423,19 @@ internal object ClipRomanticRenderers {
         })
         val wickTop = body.top - 7f * scale
         canvas.drawLine(cx, body.top, cx, wickTop, Paint().apply { color = 0xFF3E2723.toInt(); strokeWidth = 2f * scale })
+        ClipDepth3dEffects.drawFastGlowOrb(
+            canvas, cx + sway * 0.6f, wickTop - 12f * scale * flameScale, 26f * scale * flameScale, 0xFFFF9800.toInt(),
+            peakAlpha = (95 + 35 * (flameScale - 1f).coerceAtLeast(0f)).toInt().coerceIn(80, 145),
+        )
         val flame = Path().apply {
             moveTo(cx, wickTop)
             cubicTo(cx - 8f * scale * flameScale, wickTop - 8f * scale * flameScale, cx - 5f * scale * flameScale + sway, wickTop - 18f * scale * flameScale, cx + sway, wickTop - 24f * scale * flameScale)
             cubicTo(cx + 5f * scale * flameScale + sway, wickTop - 18f * scale * flameScale, cx + 8f * scale * flameScale, wickTop - 8f * scale * flameScale, cx, wickTop)
             close()
         }
-        canvas.drawPath(flame, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFFFFCA28.toInt(); setShadowLayer(14f * scale * flameScale, 0f, 0f, 0xFFFF9800.toInt())
+        canvas.drawPath(flame, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFCA28.toInt() })
+        canvas.drawCircle(cx + sway * 0.35f, wickTop - 9f * scale * flameScale, 3.2f * scale * flameScale, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFFFFF8E1.toInt(); alpha = 215
         })
     }
 

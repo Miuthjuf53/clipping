@@ -78,6 +78,7 @@ import com.metrolist.music.clip.model.ClipBranding
 import com.metrolist.music.clip.model.ClipCustomization
 import com.metrolist.music.clip.model.ClipFontOption
 import com.metrolist.music.clip.model.ClipLayoutStyle
+import com.metrolist.music.clip.model.ClipVisualizerPattern
 import com.metrolist.music.clip.model.LyricAnimationStyle
 import com.metrolist.music.clip.model.SocialPlatform
 import com.metrolist.music.clip.theme.ClipThemeConfig
@@ -116,6 +117,7 @@ fun ClipCustomizeSection(
     onLayoutChange: (ClipLayoutStyle?) -> Unit,
     onWordByWordChange: (Boolean?) -> Unit,
     onAudioReactivityChange: (AudioReactivityLevel) -> Unit,
+    onVisualizerPatternChange: (ClipVisualizerPattern) -> Unit,
     onReset: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -336,6 +338,26 @@ fun ClipCustomizeSection(
                             onAudioReactivityChange(level)
                         },
                         modifier = Modifier.testTag("clip_audio_reactivity_${level.name.lowercase()}"),
+                    )
+                }
+            }
+
+            CustomizeLabel(stringResource(R.string.clip_visualizer_pattern_label))
+            Text(
+                text = stringResource(R.string.clip_visualizer_pattern_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(ClipVisualizerPattern.entries, key = { it.name }) { pattern ->
+                    StudioSelectablePill(
+                        label = pattern.label,
+                        selected = customization.visualizerPattern == pattern,
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onVisualizerPatternChange(pattern)
+                        },
+                        modifier = Modifier.testTag("visualizer_pattern_${pattern.name.lowercase()}"),
                     )
                 }
             }
