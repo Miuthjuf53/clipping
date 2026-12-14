@@ -56,10 +56,10 @@ class ClipRendererAndLyricsTest {
     }
 
     @Test
-    fun `all 130 themes and mood categories are unique and well-populated`() {
-        assertEquals(130, ClipThemes.all.size)
-        assertEquals(130, ClipThemes.all.map { it.id }.toSet().size)
-        assertEquals(130, ClipThemes.all.map { it.frameStyle }.toSet().size)
+    fun `all 142 themes and mood categories are unique and well-populated`() {
+        assertEquals(142, ClipThemes.all.size)
+        assertEquals(142, ClipThemes.all.map { it.id }.toSet().size)
+        assertEquals(142, ClipThemes.all.map { it.frameStyle }.toSet().size)
 
         ClipThemeMood.entries
             .filter { it != ClipThemeMood.ALL }
@@ -82,7 +82,7 @@ class ClipRendererAndLyricsTest {
     }
 
     @Test
-    fun `all 130 themes render cleanly across all aspect ratios and lyric modes`() {
+    fun `all 142 themes render cleanly across all aspect ratios and lyric modes`() {
         val appContext = ApplicationProvider.getApplicationContext<android.app.Application>()
         val typefaceCache = ClipTypefaceCache(appContext)
 
@@ -168,7 +168,7 @@ class ClipRendererAndLyricsTest {
     }
 
     @Test
-    fun `all 130 redesigned themes exhibit diverse lyric presentations and foreground depth overlays`() {
+    fun `all 142 redesigned themes exhibit diverse lyric presentations and foreground depth overlays`() {
         val appContext = ApplicationProvider.getApplicationContext<android.app.Application>()
         val typefaceCache = ClipTypefaceCache(appContext)
         val lyrics = ClipLyricsProcessor.processRawLyrics(
@@ -299,7 +299,7 @@ class ClipRendererAndLyricsTest {
     }
 
     @Test
-    fun `promotional thumbnail generator creates 1280x720 images across all 130 themes and 17 poster styles`() {
+    fun `promotional thumbnail generator creates 1280x720 images across all 142 themes and 21 poster styles`() {
         val appContext = ApplicationProvider.getApplicationContext<android.app.Application>()
         val typefaceCache = ClipTypefaceCache(appContext)
 
@@ -347,7 +347,7 @@ class ClipRendererAndLyricsTest {
         }
 
         // Verify each explicit ClipThumbnailStyle poster composition renders cleanly at 1280x720
-        assertEquals(17, ClipThumbnailStyle.entries.size)
+        assertEquals(21, ClipThumbnailStyle.entries.size)
         ClipThumbnailStyle.entries.forEach { thumbStyle ->
             val input = ClipRenderInput(
                 songId = "thumb_style_${thumbStyle.name}",
@@ -434,12 +434,18 @@ class ClipRendererAndLyricsTest {
 
         assertEquals("Luna Vibes TV", state.effectiveChannelName)
         assertEquals("Neon Echoes - Luna Ray | Lyric Video", state.effectiveYouTubeVideoTitle)
-        assertTrue(state.effectiveYouTubeDescription.contains("Track: Neon Echoes"))
-        assertTrue(state.effectiveYouTubeDescription.contains("Artist: Luna Ray"))
-        assertTrue(state.effectiveYouTubeDescription.contains("Album: Afterglow"))
-        assertTrue(state.effectiveYouTubeDescription.contains("Channel: Luna Vibes TV"))
-        assertTrue(state.effectiveYouTubeDescription.contains("Duration: 3:05"))
+        assertTrue(state.effectiveYouTubeDescription.contains("Credits & Details"))
+        assertTrue(state.effectiveYouTubeDescription.contains("• Track: Neon Echoes"))
+        assertTrue(state.effectiveYouTubeDescription.contains("• Artist: Luna Ray"))
+        assertTrue(state.effectiveYouTubeDescription.contains("• Album: Afterglow"))
+        assertTrue(state.effectiveYouTubeDescription.contains("• Channel: Luna Vibes TV"))
+        assertTrue(state.effectiveYouTubeDescription.contains("• Highlight Clip: 0:00 - 0:30 (Full track: 3:05)"))
+        assertTrue(!state.effectiveYouTubeDescription.contains("Official", ignoreCase = true))
         assertEquals("First line here\nSecond line here", state.buildPlainLyricsText())
+
+        val fullTrackState = state.copy(isFullMusic = true)
+        assertTrue(fullTrackState.effectiveYouTubeDescription.contains("• Edition: Full Track (3:05)"))
+        assertTrue(!fullTrackState.effectiveYouTubeDescription.contains("Official", ignoreCase = true))
 
         val customized = state.copy(customYouTubeVideoTitle = "Custom Title Override")
         assertEquals("Custom Title Override", customized.effectiveYouTubeVideoTitle)
@@ -449,6 +455,92 @@ class ClipRendererAndLyricsTest {
         assertEquals("Neon Echoes - Luna Ray | Audio Visualizer", instrumentalState.effectiveYouTubeVideoTitle)
         assertTrue(!instrumentalState.effectiveYouTubeVideoTitle.contains("Official", ignoreCase = true))
         assertTrue(!instrumentalState.effectiveYouTubeDescription.contains("Official", ignoreCase = true))
+    }
+
+    @Test
+    fun `cover palette extractor, thumbnail controls and export helpers work reliably without Official branding`() {
+        val appContext = ApplicationProvider.getApplicationContext<android.app.Application>()
+        val typefaceCache = ClipTypefaceCache(appContext)
+
+        // Synthetic 64x64 vibrant cover bitmap
+        val vibrantCover = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
+        val c = Canvas(vibrantCover)
+        c.drawColor(Color.rgb(20, 14, 34))
+        val accentPaint = android.graphics.Paint().apply { color = Color.rgb(245, 72, 138) }
+        c.drawRect(8f, 8f, 44f, 44f, accentPaint)
+        val extracted = com.metrolist.music.clip.export.ClipCoverPaletteExtractor.extract(vibrantCover)
+        assertTrue(Color.alpha(extracted.vibrant) == 255)
+        assertTrue(Color.alpha(extracted.deepShadow) == 255)
+        assertTrue(Color.alpha(extracted.brightHighlight) == 255)
+
+        val fallback = com.metrolist.music.clip.export.ClipCoverPaletteExtractor.extract(
+            bitmap = null,
+            fallbackAccent = 0xFF38BDF8.toInt(),
+        )
+        assertTrue(Color.alpha(fallback.vibrant) == 255)
+
+        // Kicker label sanitization strips "official" and preserves custom creator hooks
+        val sanitizedInput = ClipRenderInput(
+            songId = "kicker_1",
+            title = "Midnight Glow",
+            artist = "Nova",
+            albumTitle = null,
+            coverArt = vibrantCover,
+            blurredCoverArt = vibrantCover,
+            lyrics = emptyList(),
+            clipStartMs = 0L,
+            clipEndMs = 30_000L,
+            songDurationMs = 120_000L,
+            theme = ClipThemes.all.last(),
+            customization = ClipCustomization(thumbnailKickerText = "Official Studio Session"),
+            branding = ClipBranding(channelName = "Aura Edits"),
+            aspectRatio = AspectRatioOption.LANDSCAPE_16_9,
+        )
+        val resolvedKicker = com.metrolist.music.clip.export.ClipThumbnailKit.resolveKickerLabel(sanitizedInput)
+        assertEquals("STUDIO SESSION", resolvedKicker)
+        assertTrue(!resolvedKicker.contains("OFFICIAL", ignoreCase = true))
+
+        // Render across all ClipThumbnailPaletteMode values and CTA/spectrum toggles
+        com.metrolist.music.clip.model.ClipThumbnailPaletteMode.entries.forEachIndexed { idx, paletteMode ->
+            val bmp = com.metrolist.music.clip.export.ClipThumbnailGenerator.renderThumbnailBitmap(
+                input = sanitizedInput.copy(
+                    customization = ClipCustomization(
+                        thumbnailStyle = ClipThumbnailStyle.FULL_BLEED_CINEMA,
+                        thumbnailPaletteMode = paletteMode,
+                        thumbnailShowPlayCta = idx % 2 == 0,
+                        thumbnailShowSpectrum = idx % 2 == 1,
+                        thumbnailKickerText = "Fan Lyric Edit",
+                    ),
+                ),
+                previewTimeMs = 4_000L,
+                typefaceCache = typefaceCache,
+            )
+            assertEquals(1280, bmp.width)
+            assertEquals(720, bmp.height)
+            bmp.recycle()
+        }
+
+        // Export audio & timeline validation helpers
+        val emptyFile = java.io.File(appContext.cacheDir, "empty_probe_test.m4a").apply { writeText("too_short") }
+        assertTrue(!com.metrolist.music.clip.export.ClipAudioExtractor.isValidAudioFile(emptyFile))
+        emptyFile.delete()
+
+        val sparseTimeline = com.metrolist.music.clip.model.ClipAudioTimeline(
+            startMs = 0L,
+            stepMs = 1000,
+            estimatedBpm = 120f,
+            trackEnergyBias = 0.5f,
+            samples = listOf(
+                com.metrolist.music.clip.model.ClipAudioSample(0L, 0.5f, 0.5f, 0.5f, 0.5f, 0.2f, 0.2f, FloatArray(8) { 0.5f }),
+                com.metrolist.music.clip.model.ClipAudioSample(5_000L, 0.5f, 0.5f, 0.5f, 0.5f, 0.2f, 0.2f, FloatArray(8) { 0.5f }),
+                com.metrolist.music.clip.model.ClipAudioSample(10_000L, 0.5f, 0.5f, 0.5f, 0.5f, 0.2f, 0.2f, FloatArray(8) { 0.5f }),
+                com.metrolist.music.clip.model.ClipAudioSample(15_000L, 0.5f, 0.5f, 0.5f, 0.5f, 0.2f, 0.2f, FloatArray(8) { 0.5f }),
+            ),
+        )
+        assertTrue(com.metrolist.music.clip.export.ClipVideoExporter.timelineCoversClip(sparseTimeline, 0L, 15_000L))
+        assertTrue(!com.metrolist.music.clip.export.ClipVideoExporter.timelineCoversClip(sparseTimeline, 0L, 30_000L))
+
+        vibrantCover.recycle()
     }
 
     @Test

@@ -119,8 +119,8 @@ class ClipAudioReactiveTest {
     }
 
     @Test
-    fun `all 130 themes map to distinct aesthetic audio profiles and pixel themes quantize cleanly`() {
-        assertEquals(130, ClipFrameStyle.entries.size)
+    fun `all 142 themes map to distinct aesthetic audio profiles and pixel themes quantize cleanly`() {
+        assertEquals(142, ClipFrameStyle.entries.size)
         val modesSeen = mutableSetOf<AudioReactivityMode>()
         ClipFrameStyle.entries.forEach { style ->
             val profile = ClipThemeAudioProfileRegistry.profileFor(style)
@@ -199,7 +199,7 @@ class ClipAudioReactiveTest {
     }
 
     @Test
-    fun `all 130 themes render with audio timeline across quiet and beat peaks in lyric and instrumental modes`() {
+    fun `all 142 themes render with audio timeline across quiet and beat peaks in lyric and instrumental modes`() {
         val appContext = ApplicationProvider.getApplicationContext<Application>()
         val typefaceCache = ClipTypefaceCache(appContext)
         val timeline = syntheticTimeline()
@@ -310,13 +310,13 @@ class ClipAudioReactiveTest {
         cover.recycle()
 
         assertEquals(
-            "Expected all 130 themes in lyric mode to change canvas output with audio reactivity",
-            130,
+            "Expected all 142 themes in lyric mode to change canvas output with audio reactivity",
+            142,
             themesWithReactiveLyricDrawDelta,
         )
         assertEquals(
-            "Expected all 130 themes in instrumental mode to change canvas output with audio reactivity",
-            130,
+            "Expected all 142 themes in instrumental mode to change canvas output with audio reactivity",
+            142,
             themesWithReactiveInstrumentalDrawDelta,
         )
     }

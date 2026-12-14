@@ -35,9 +35,11 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -64,6 +66,7 @@ import com.metrolist.music.clip.export.ClipThumbnailGenerator
 import com.metrolist.music.clip.model.AspectRatioOption
 import com.metrolist.music.clip.model.ClipRenderInput
 import com.metrolist.music.clip.model.ClipThumbnailModeLabel
+import com.metrolist.music.clip.model.ClipThumbnailPaletteMode
 import com.metrolist.music.clip.model.ClipThumbnailStyle
 import com.metrolist.music.clip.model.ExportState
 import com.metrolist.music.clip.model.ThumbnailState
@@ -90,6 +93,10 @@ fun ClipExportSection(
     onShareThumbnail: (Uri) -> Unit,
     onThumbnailStyleChange: (ClipThumbnailStyle) -> Unit,
     onThumbnailModeLabelChange: (ClipThumbnailModeLabel) -> Unit,
+    onThumbnailPaletteModeChange: (ClipThumbnailPaletteMode) -> Unit,
+    onThumbnailShowPlayCtaChange: (Boolean) -> Unit,
+    onThumbnailShowSpectrumChange: (Boolean) -> Unit,
+    onThumbnailKickerTextChange: (String) -> Unit,
     onResetStatus: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -436,6 +443,10 @@ fun ClipExportSection(
             thumbnailState = thumbnailState,
             onThumbnailStyleChange = onThumbnailStyleChange,
             onThumbnailModeLabelChange = onThumbnailModeLabelChange,
+            onThumbnailPaletteModeChange = onThumbnailPaletteModeChange,
+            onThumbnailShowPlayCtaChange = onThumbnailShowPlayCtaChange,
+            onThumbnailShowSpectrumChange = onThumbnailShowSpectrumChange,
+            onThumbnailKickerTextChange = onThumbnailKickerTextChange,
             onSaveThumbnail = onSaveThumbnail,
             onShareThumbnail = onShareThumbnail,
         )
@@ -509,6 +520,10 @@ private fun YouTubeThumbnailCard(
     thumbnailState: ThumbnailState,
     onThumbnailStyleChange: (ClipThumbnailStyle) -> Unit,
     onThumbnailModeLabelChange: (ClipThumbnailModeLabel) -> Unit,
+    onThumbnailPaletteModeChange: (ClipThumbnailPaletteMode) -> Unit,
+    onThumbnailShowPlayCtaChange: (Boolean) -> Unit,
+    onThumbnailShowSpectrumChange: (Boolean) -> Unit,
+    onThumbnailKickerTextChange: (String) -> Unit,
     onSaveThumbnail: () -> Unit,
     onShareThumbnail: (Uri) -> Unit,
 ) {
@@ -518,6 +533,10 @@ private fun YouTubeThumbnailCard(
     val channelLabel = renderInput.branding.effectiveChannelLabel.ifBlank { "Metrolist Music" }
     val selectedThumbStyle = renderInput.customization.thumbnailStyle
     val selectedModeLabel = renderInput.customization.thumbnailModeLabel
+    val selectedPaletteMode = renderInput.customization.thumbnailPaletteMode
+    val showPlayCta = renderInput.customization.thumbnailShowPlayCta
+    val showSpectrum = renderInput.customization.thumbnailShowSpectrum
+    val kickerText = renderInput.customization.thumbnailKickerText
     val styleListState = rememberLazyListState()
     val badgeModeListState = rememberLazyListState()
 
@@ -666,6 +685,123 @@ private fun YouTubeThumbnailCard(
                 )
             }
         }
+
+        Text(
+            text = stringResource(R.string.clip_thumbnail_palette_mode_label),
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(vertical = 2.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            itemsIndexed(ClipThumbnailPaletteMode.entries, key = { _, mode -> mode.name }) { _, mode ->
+                val isSelected = selectedPaletteMode == mode
+                val interactionSource = remember { MutableInteractionSource() }
+                FilterChip(
+                    selected = isSelected,
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onThumbnailPaletteModeChange(mode)
+                    },
+                    label = {
+                        Text(
+                            text = mode.label,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        )
+                    },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                        selectedLabelColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                    ),
+                    border = FilterChipDefaults.filterChipBorder(
+                        enabled = true,
+                        selected = isSelected,
+                        borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                        selectedBorderColor = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.7f),
+                    ),
+                    interactionSource = interactionSource,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .clipPressScale(interactionSource)
+                        .testTag("clip_thumb_palette_${mode.name.lowercase()}"),
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            val playInteraction = remember { MutableInteractionSource() }
+            FilterChip(
+                selected = showPlayCta,
+                onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onThumbnailShowPlayCtaChange(!showPlayCta)
+                },
+                label = {
+                    Text(
+                        text = stringResource(R.string.clip_thumbnail_play_cta_toggle),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (showPlayCta) FontWeight.Bold else FontWeight.Medium,
+                    )
+                },
+                interactionSource = playInteraction,
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .clipPressScale(playInteraction)
+                    .testTag("clip_thumb_toggle_play_cta"),
+            )
+            val waveInteraction = remember { MutableInteractionSource() }
+            FilterChip(
+                selected = showSpectrum,
+                onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onThumbnailShowSpectrumChange(!showSpectrum)
+                },
+                label = {
+                    Text(
+                        text = stringResource(R.string.clip_thumbnail_spectrum_toggle),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (showSpectrum) FontWeight.Bold else FontWeight.Medium,
+                    )
+                },
+                interactionSource = waveInteraction,
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .clipPressScale(waveInteraction)
+                    .testTag("clip_thumb_toggle_spectrum"),
+            )
+        }
+
+        OutlinedTextField(
+            value = kickerText,
+            onValueChange = { onThumbnailKickerTextChange(it) },
+            label = { Text(stringResource(R.string.clip_thumbnail_kicker_label)) },
+            placeholder = { Text(stringResource(R.string.clip_thumbnail_kicker_hint)) },
+            singleLine = true,
+            shape = RoundedCornerShape(14.dp),
+            trailingIcon = if (kickerText.isNotEmpty()) {
+                {
+                    IconButton(onClick = { onThumbnailKickerTextChange("") }) {
+                        Icon(
+                            painter = painterResource(R.drawable.close),
+                            contentDescription = stringResource(R.string.clip_render_cancel),
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+            } else {
+                null
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("clip_thumb_kicker_input"),
+        )
 
         AnimatedContent(
             targetState = thumbnailState,

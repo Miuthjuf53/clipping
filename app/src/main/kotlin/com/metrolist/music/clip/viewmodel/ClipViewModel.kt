@@ -34,6 +34,7 @@ import com.metrolist.music.clip.model.ClipLyricLine
 import com.metrolist.music.clip.model.ClipLyricsProcessor
 import com.metrolist.music.clip.model.ClipRenderInput
 import com.metrolist.music.clip.model.ClipThumbnailModeLabel
+import com.metrolist.music.clip.model.ClipThumbnailPaletteMode
 import com.metrolist.music.clip.model.ClipThumbnailStyle
 import com.metrolist.music.clip.model.ExportState
 import com.metrolist.music.clip.model.LyricAnimationStyle
@@ -120,18 +121,31 @@ data class ClipStudioUiState(
         val cleanArtist = artist.trim().ifBlank { "Metrolist" }
         val cleanAlbum = albumTitle?.trim().orEmpty()
         val channel = effectiveChannelName
+        val formatLabel = if (lyrics.isNotEmpty()) "Lyric Video" else "Audio Visualizer"
         val totalSec = (songDurationMs / 1000L).coerceAtLeast(1L)
         val durationStr = "%d:%02d".format(totalSec / 60L, totalSec % 60L)
+        val clipStartSec = (clipStartMs / 1000L).coerceAtLeast(0L)
+        val clipEndSec = (clipEndMs / 1000L).coerceAtLeast(clipStartSec + 1L)
+        val clipRangeStr = "%d:%02d - %d:%02d".format(
+            clipStartSec / 60L,
+            clipStartSec % 60L,
+            clipEndSec / 60L,
+            clipEndSec % 60L,
+        )
 
         val lines = mutableListOf<String>()
-        lines.add("Track: $cleanTitle")
-        lines.add("Artist: $cleanArtist")
-        if (cleanAlbum.isNotEmpty()) lines.add("Album: $cleanAlbum")
-        if (channel.isNotEmpty()) lines.add("Channel: $channel")
-        lines.add("Duration: $durationStr")
+        lines.add("$cleanTitle — $cleanArtist ($formatLabel)")
+        lines.add("")
+        lines.add("Credits & Details")
+        lines.add("• Track: $cleanTitle")
+        lines.add("• Artist: $cleanArtist")
+        if (cleanAlbum.isNotEmpty()) lines.add("• Album: $cleanAlbum")
+        if (channel.isNotEmpty()) lines.add("• Channel: $channel")
+        lines.add("• Format: $formatLabel")
+        lines.add(if (isFullMusic) "• Edition: Full Track ($durationStr)" else "• Highlight Clip: $clipRangeStr (Full track: $durationStr)")
         lines.add("")
         if (channel.isNotEmpty()) {
-            lines.add("Presented by $channel")
+            lines.add("Curated & edited for fans by $channel — subscribe for more lyric edits and audio-reactive visuals.")
             lines.add("")
         }
         val tagTitle = cleanTitle.replace(Regex("[^a-zA-Z0-9]+"), "")
@@ -139,7 +153,7 @@ data class ClipStudioUiState(
         val tags = buildList {
             if (tagTitle.isNotEmpty()) add("#$tagTitle")
             if (tagArtist.isNotEmpty()) add("#$tagArtist")
-            add(if (lyrics.isNotEmpty()) "#LyricVideo" else "#MusicVideo")
+            add(if (lyrics.isNotEmpty()) "#LyricVideo" else "#AudioVisualizer")
             add("#Music")
         }
         lines.add(tags.joinToString(" "))
@@ -689,6 +703,10 @@ class ClipViewModel @Inject constructor(
     fun setWordByWordOverride(enabled: Boolean?) = updateCustomization { it.copy(wordByWordOverride = enabled) }
     fun setThumbnailStyle(style: ClipThumbnailStyle) = updateCustomization { it.copy(thumbnailStyle = style) }
     fun setThumbnailModeLabel(mode: ClipThumbnailModeLabel) = updateCustomization { it.copy(thumbnailModeLabel = mode) }
+    fun setThumbnailPaletteMode(mode: ClipThumbnailPaletteMode) = updateCustomization { it.copy(thumbnailPaletteMode = mode) }
+    fun setThumbnailShowPlayCta(enabled: Boolean) = updateCustomization { it.copy(thumbnailShowPlayCta = enabled) }
+    fun setThumbnailShowSpectrum(enabled: Boolean) = updateCustomization { it.copy(thumbnailShowSpectrum = enabled) }
+    fun setThumbnailKickerText(text: String) = updateCustomization { it.copy(thumbnailKickerText = text.take(24)) }
     fun setAudioReactivity(level: AudioReactivityLevel) = updateCustomization { it.copy(audioReactivity = level) }
 
     fun updateTrackTitle(newTitle: String) {

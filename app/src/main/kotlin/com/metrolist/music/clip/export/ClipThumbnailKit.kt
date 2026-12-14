@@ -29,6 +29,7 @@ internal data class ThumbnailPosterSpec(
     val coverFilter: ClipCoverFilter,
     val motif: ThumbnailBackdropMotif,
     val ornament: ThumbnailCornerOrnament,
+    val coverPalette: CoverPalette,
 )
 
 internal object ClipThumbnailKit {
@@ -45,8 +46,9 @@ internal object ClipThumbnailKit {
         spec: ThumbnailPosterSpec,
         withPlayBadge: Boolean = false,
     ) {
-        val haloRadius = coverRect.width() * 0.78f
-        val haloRgb = spec.accent and 0x00FFFFFF
+        val haloRadius = coverRect.width() * 0.84f
+        val haloRgb = spec.coverPalette.vibrant and 0x00FFFFFF
+        val accentRgb = spec.accent and 0x00FFFFFF
         canvas.drawCircle(
             coverRect.centerX(),
             coverRect.centerY(),
@@ -56,13 +58,13 @@ internal object ClipThumbnailKit {
                     coverRect.centerX(),
                     coverRect.centerY(),
                     haloRadius,
-                    intArrayOf((haloRgb) or 0x62000000, (haloRgb) or 0x1A000000, 0x00000000),
-                    floatArrayOf(0.24f, 0.68f, 1f),
+                    intArrayOf(accentRgb or 0x76000000, haloRgb or 0x26000000, 0x00000000),
+                    floatArrayOf(0.20f, 0.65f, 1f),
                     Shader.TileMode.CLAMP,
                 )
             },
         )
-        ClipDepth3dEffects.drawLayeredDropShadow(canvas, coverRect, cornerRadius, 9f * scale, 15f * scale, 0xA6000000.toInt())
+        ClipDepth3dEffects.drawLayeredDropShadow(canvas, coverRect, cornerRadius, 9f * scale, 16f * scale, 0xBA000000.toInt())
         ClipRenderPrimitives.drawCoverBitmapStyled(
             canvas = canvas,
             bitmap = input.coverArt,
@@ -80,19 +82,175 @@ internal object ClipThumbnailKit {
                 rect = coverRect,
                 cornerRadius = cornerRadius,
                 sweepFrac = 0.28f,
-                alpha = 40,
+                alpha = 44,
             )
         }
-        if (withPlayBadge) {
+        if (withPlayBadge && input.customization.thumbnailShowPlayCta) {
             ClipThumbnailThemeDecorator.drawPlayAccentBadge(
                 canvas = canvas,
                 cx = coverRect.right - 22f * scale,
                 cy = coverRect.bottom - 22f * scale,
-                radius = 24f * scale,
+                radius = 27f * scale,
                 scale = scale,
                 spec = spec,
             )
         }
+    }
+
+    fun drawHookKickerBadge(
+        canvas: Canvas,
+        leftX: Float,
+        topY: Float,
+        maxW: Float,
+        scale: Float,
+        input: ClipRenderInput,
+        spec: ThumbnailPosterSpec,
+        typeface: Typeface,
+        centered: Boolean = false,
+    ): Float {
+        val kicker = resolveKickerLabel(input)
+        val pillH = 36f * scale
+        val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = 18f * scale
+            this.typeface = Typeface.create(typeface, Typeface.BOLD)
+            letterSpacing = 0.09f
+        }
+        val dotSlot = 16f * scale
+        val padX = 16f * scale
+        val availTextW = (maxW - padX * 2f - dotSlot).coerceAtLeast(48f * scale)
+        val drawn = ClipRenderPrimitives.ellipsizeText(kicker, textPaint, availTextW)
+        val pillW = minOf(maxW, padX * 2f + dotSlot + textPaint.measureText(drawn))
+        val pillLeft = if (centered) leftX + (maxW - pillW) * 0.5f else leftX
+        val rect = RectF(pillLeft, topY, pillLeft + pillW, topY + pillH)
+
+        canvas.drawRoundRect(
+            RectF(rect.left, rect.top + 3f * scale, rect.right, rect.bottom + 3f * scale),
+            pillH * 0.5f,
+            pillH * 0.5f,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x55000000 },
+        )
+        canvas.drawRoundRect(
+            rect,
+            pillH * 0.5f,
+            pillH * 0.5f,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = spec.accent },
+        )
+        val ink = if (isColorLight(spec.accent)) 0xFF0F172A.toInt() else Color.WHITE
+        canvas.drawCircle(
+            rect.left + padX * 0.85f,
+            rect.centerY(),
+            4.5f * scale,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ink },
+        )
+        textPaint.color = ink
+        val fm = textPaint.fontMetrics
+        canvas.drawText(
+            drawn,
+            rect.left + padX * 0.85f + dotSlot,
+            rect.centerY() - (fm.ascent + fm.descent) * 0.5f,
+            textPaint,
+        )
+        return rect.bottom
+    }
+
+    fun drawYouTubePlayCta(
+        canvas: Canvas,
+        leftX: Float,
+        topY: Float,
+        scale: Float,
+        spec: ThumbnailPosterSpec,
+        typeface: Typeface,
+        label: String = "LISTEN NOW",
+        centeredInWidth: Float? = null,
+    ): Float {
+        val h = 44f * scale
+        val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = 19f * scale
+            this.typeface = Typeface.create(typeface, Typeface.BOLD)
+            letterSpacing = 0.08f
+        }
+        val iconW = 22f * scale
+        val padX = 18f * scale
+        val w = padX * 2f + iconW + 8f * scale + textPaint.measureText(label)
+        val x = if (centeredInWidth != null) leftX + (centeredInWidth - w) * 0.5f else leftX
+        val rect = RectF(x, topY, x + w, topY + h)
+
+        canvas.drawRoundRect(
+            RectF(rect.left, rect.top + 4f * scale, rect.right, rect.bottom + 4f * scale),
+            h * 0.5f,
+            h * 0.5f,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x66000000 },
+        )
+        canvas.drawRoundRect(
+            rect,
+            h * 0.5f,
+            h * 0.5f,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = spec.accent },
+        )
+        canvas.drawRoundRect(
+            rect,
+            h * 0.5f,
+            h * 0.5f,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0x99FFFFFF.toInt()
+                style = Paint.Style.STROKE
+                strokeWidth = 1.6f * scale
+            },
+        )
+        val ink = if (isColorLight(spec.accent)) 0xFF0F172A.toInt() else Color.WHITE
+        val triCx = rect.left + padX + 7f * scale
+        val triCy = rect.centerY()
+        val tri = Path().apply {
+            moveTo(triCx - 5f * scale, triCy - 7.5f * scale)
+            lineTo(triCx + 8f * scale, triCy)
+            lineTo(triCx - 5f * scale, triCy + 7.5f * scale)
+            close()
+        }
+        canvas.drawPath(tri, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ink })
+        textPaint.color = ink
+        val fm = textPaint.fontMetrics
+        canvas.drawText(
+            label,
+            rect.left + padX + iconW,
+            rect.centerY() - (fm.ascent + fm.descent) * 0.5f,
+            textPaint,
+        )
+        return rect.bottom
+    }
+
+    fun drawDurationCornerChip(
+        canvas: Canvas,
+        rightX: Float,
+        topY: Float,
+        scale: Float,
+        durationMs: Long,
+        spec: ThumbnailPosterSpec,
+        typeface: Typeface,
+    ) {
+        val label = formatDurationLabel(durationMs)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textSize = 20f * scale
+            this.typeface = Typeface.create(typeface, Typeface.BOLD)
+            letterSpacing = 0.04f
+        }
+        val chipH = 36f * scale
+        val chipW = p.measureText(label) + 26f * scale
+        val rect = RectF(rightX - chipW, topY, rightX, topY + chipH)
+        canvas.drawRoundRect(rect, 9f * scale, 9f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xCC06080F.toInt() })
+        canvas.drawRoundRect(
+            rect,
+            9f * scale,
+            9f * scale,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = spec.accent
+                alpha = 180
+                style = Paint.Style.STROKE
+                strokeWidth = 1.6f * scale
+            },
+        )
+        val fm = p.fontMetrics
+        canvas.drawText(label, rect.left + 13f * scale, rect.centerY() - (fm.ascent + fm.descent) * 0.5f, p)
     }
 
     fun drawChannelSignatureHeader(
@@ -128,14 +286,14 @@ internal object ClipThumbnailKit {
             RectF(pillRect.left, pillRect.top + 3f * scale, pillRect.right, pillRect.bottom + 3f * scale),
             pillH * 0.5f,
             pillH * 0.5f,
-            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x3A000000 },
+            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x42000000 },
         )
         canvas.drawRoundRect(
             pillRect,
             pillH * 0.5f,
             pillH * 0.5f,
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = if (spec.isLightCanvas) 0x1E000000 else 0x6E000000
+                color = if (spec.isLightCanvas) 0x20000000 else 0x8206080F.toInt()
             },
         )
         canvas.drawRoundRect(
@@ -196,17 +354,13 @@ internal object ClipThumbnailKit {
     ): Float {
         val rawTitle = input.title.ifBlank { "Metrolist Track" }
         var sizePx = startSizeSp * scale
+        val boldFace = Typeface.create(typeface, Typeface.BOLD)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = spec.inkPrimary
             textSize = sizePx
             textAlign = align
-            this.typeface = Typeface.create(typeface, Typeface.BOLD)
-            letterSpacing = -0.015f
-            if (!spec.isLightCanvas) {
-                setShadowLayer(16f * scale, 0f, 5f * scale, 0xDF000000.toInt())
-            } else {
-                setShadowLayer(4f * scale, 0f, 2f * scale, 0x22000000)
-            }
+            this.typeface = boldFace
+            letterSpacing = -0.02f
         }
         var lines = wrapText(rawTitle, paint, maxW, maxLines)
         while ((lines.size > maxLines || lines.any { paint.measureText(it) > maxW }) && sizePx > 38f * scale) {
@@ -219,10 +373,31 @@ internal object ClipThumbnailKit {
             Paint.Align.RIGHT -> leftX + maxW
             Paint.Align.LEFT -> leftX
         }
-        val lineH = sizePx * 1.07f
+        val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (spec.isLightCanvas) 0x33FFFFFF else 0xDA04060B.toInt()
+            textSize = sizePx
+            textAlign = align
+            this.typeface = boldFace
+            letterSpacing = -0.02f
+            style = Paint.Style.STROKE
+            strokeWidth = if (spec.isLightCanvas) 3.5f * scale else 7.2f * scale
+            strokeJoin = Paint.Join.ROUND
+        }
+        val lineH = sizePx * 1.05f
         lines.forEachIndexed { idx, line ->
             val y = topY + sizePx * 0.88f + idx * lineH
-            canvas.drawText(ClipRenderPrimitives.ellipsizeText(line, paint, maxW), anchorX, y, paint)
+            val drawn = ClipRenderPrimitives.ellipsizeText(line, paint, maxW)
+            canvas.drawText(drawn, anchorX, y, strokePaint)
+            ClipRenderPrimitives.drawTextWithFastShadow(
+                canvas = canvas,
+                text = drawn,
+                x = anchorX,
+                y = y,
+                paint = paint,
+                shadowColor = if (spec.isLightCanvas) 0x26000000 else 0xC8000000.toInt(),
+                dyPx = 4.2f * scale,
+                dxPx = 0f,
+            )
         }
         return topY + lines.size * lineH
     }
@@ -245,19 +420,21 @@ internal object ClipThumbnailKit {
         }
         val artistPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = spec.accent
-            textSize = 34f * scale
+            textSize = 35f * scale
             textAlign = align
             this.typeface = Typeface.create(typeface, Typeface.BOLD)
-            if (!spec.isLightCanvas) {
-                setShadowLayer(8f * scale, 0f, 2f * scale, 0x99000000.toInt())
-            }
+            letterSpacing = 0.01f
         }
-        val artistStr = input.artist.ifBlank { "Metrolist Artist" }
-        canvas.drawText(
-            ClipRenderPrimitives.ellipsizeText(artistStr, artistPaint, maxW),
-            anchorX,
-            topY + 30f * scale,
-            artistPaint,
+        val artistStr = ClipRenderPrimitives.ellipsizeText(input.artist.ifBlank { "Metrolist Artist" }, artistPaint, maxW)
+        ClipRenderPrimitives.drawTextWithFastShadow(
+            canvas = canvas,
+            text = artistStr,
+            x = anchorX,
+            y = topY + 30f * scale,
+            paint = artistPaint,
+            shadowColor = if (spec.isLightCanvas) 0x20000000 else 0xAA000000.toInt(),
+            dyPx = 2.4f * scale,
+            dxPx = 0f,
         )
 
         val album = input.albumTitle?.trim().orEmpty()
@@ -458,6 +635,18 @@ internal object ClipThumbnailKit {
     fun resolvedChannelLabel(input: ClipRenderInput): String =
         input.branding.effectiveChannelLabel.ifBlank { "Metrolist Music" }
 
+    fun resolveKickerLabel(input: ClipRenderInput): String {
+        val custom = input.customization.thumbnailKickerText
+            .replace(Regex("\\bofficial\\b", RegexOption.IGNORE_CASE), "")
+            .trim()
+            .replace(Regex("\\s+"), " ")
+        return if (custom.isNotEmpty()) {
+            custom.uppercase()
+        } else {
+            formatModeTag(input)
+        }
+    }
+
     fun formatModeTag(input: ClipRenderInput): String =
         input.customization.thumbnailModeLabel.resolveBadgeText(hasLyrics = input.lyrics.isNotEmpty())
 
@@ -471,7 +660,7 @@ internal object ClipThumbnailKit {
         return "%d:%02d".format(mins, secs)
     }
 
-    private fun wrapText(
+    fun wrapText(
         text: String,
         paint: Paint,
         maxWidth: Float,

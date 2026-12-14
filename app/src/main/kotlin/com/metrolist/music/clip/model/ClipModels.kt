@@ -272,6 +272,19 @@ enum class ClipFrameStyle {
     VAPOR_PALM_RESORT,
     CHROME_STADIUM_JUMBO,
     STORM_LIGHTNING_MONO,
+    // Avant-Garde, Architectural, Tactile Print & Analog Hi-Fi Expansion (12 -> 142 total)
+    OBSIDIAN_ECLIPSE_RING,
+    KINETIC_SWISS_TYPE_RED,
+    CYBER_MECHA_COCKPIT_V2,
+    LIQUID_AMBER_LAVA,
+    AURORA_CRYSTAL_CATHEDRAL,
+    RISO_PUNK_COLLAGE,
+    ANALOG_VU_CONSOLE,
+    TOKYO_MIDNIGHT_RAIN_CAR,
+    VELVET_OPERA_STAGE,
+    HOLO_SPHERE_MATRIX,
+    BOTANICAL_GOLD_PRESS,
+    RETRO_CASSETTE_DECK_HI_FI,
 }
 
 enum class ClipThumbnailStyle(val label: String) {
@@ -292,6 +305,16 @@ enum class ClipThumbnailStyle(val label: String) {
     CYBER_HUD_BROADCAST("Player Broadcast"),
     COLLAGE_DIAGONAL_STRIP("Diagonal Collage"),
     MINIMAL_LUXE_GALLERY("Studio Minimal"),
+    FULL_BLEED_CINEMA("Full-Bleed Stage"),
+    DUOTONE_COVER_SPLIT("Duotone Split"),
+    VINYL_PEEK_CLOSEUP("Big Turntable"),
+    LYRIC_QUOTE_POSTER("Lyric Hook"),
+}
+
+enum class ClipThumbnailPaletteMode(val label: String) {
+    THEME_MATCHED("Theme Match"),
+    COVER_ADAPTIVE("Cover Glow"),
+    CINEMA_CONTRAST("Stage Pop"),
 }
 
 enum class ClipThumbnailModeLabel(
@@ -344,6 +367,10 @@ data class ClipCustomization(
     val wordByWordOverride: Boolean? = null,
     val thumbnailStyle: ClipThumbnailStyle = ClipThumbnailStyle.AUTO,
     val thumbnailModeLabel: ClipThumbnailModeLabel = ClipThumbnailModeLabel.AUTO,
+    val thumbnailPaletteMode: ClipThumbnailPaletteMode = ClipThumbnailPaletteMode.THEME_MATCHED,
+    val thumbnailShowPlayCta: Boolean = true,
+    val thumbnailShowSpectrum: Boolean = true,
+    val thumbnailKickerText: String = "",
     val audioReactivity: AudioReactivityLevel = AudioReactivityLevel.AUTO,
 ) {
     val isCustomized: Boolean

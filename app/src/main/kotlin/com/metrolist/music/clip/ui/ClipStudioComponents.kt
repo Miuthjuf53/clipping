@@ -16,6 +16,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -59,6 +60,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -90,6 +92,7 @@ fun ClipPreviewStage(
     onTogglePlay: () -> Unit,
     modifier: Modifier = Modifier,
     onReplayFromStart: (() -> Unit)? = null,
+    onEnterFullScreen: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
@@ -166,6 +169,22 @@ fun ClipPreviewStage(
             Canvas(
                 modifier = Modifier
                     .fillMaxSize()
+                    .pointerInput(onEnterFullScreen, onTogglePlay) {
+                        detectTapGestures(
+                            onTap = {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onTogglePlay()
+                            },
+                            onDoubleTap = if (onEnterFullScreen != null) {
+                                {
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    onEnterFullScreen()
+                                }
+                            } else {
+                                null
+                            },
+                        )
+                    }
                     .testTag("clip_preview_canvas"),
             ) {
                 drawIntoCanvas { canvas ->
@@ -257,6 +276,35 @@ fun ClipPreviewStage(
                         style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                         fontWeight = FontWeight.SemiBold,
                         color = Color.White.copy(alpha = 0.95f),
+                    )
+                }
+            }
+        }
+
+        if (onEnterFullScreen != null) {
+            Surface(
+                color = Color(0xC40D1017),
+                contentColor = Color.White,
+                shape = CircleShape,
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
+                tonalElevation = 4.dp,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(4.dp)
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .clickable {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onEnterFullScreen()
+                    }
+                    .testTag("clip_preview_fullscreen_button"),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        painter = painterResource(R.drawable.fullscreen),
+                        contentDescription = stringResource(R.string.clip_preview_fullscreen_enter),
+                        tint = Color.White,
+                        modifier = Modifier.size(22.dp),
                     )
                 }
             }

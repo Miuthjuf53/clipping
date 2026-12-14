@@ -132,6 +132,18 @@ object ClipThemes {
         VaporPalmResortTheme,
         ChromeStadiumJumboTheme,
         StormLightningMonoTheme,
+        ObsidianEclipseRingTheme,
+        KineticSwissTypeRedTheme,
+        CyberMechaCockpitV2Theme,
+        LiquidAmberLavaTheme,
+        AuroraCrystalCathedralTheme,
+        RisoPunkCollageTheme,
+        AnalogVuConsoleTheme,
+        TokyoMidnightRainCarTheme,
+        VelvetOperaStageTheme,
+        HoloSphereMatrixTheme,
+        BotanicalGoldPressTheme,
+        RetroCassetteDeckHiFiTheme,
     )
 
     fun byId(id: String): ClipThemeConfig =

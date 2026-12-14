@@ -455,18 +455,20 @@ internal object ClipLyricTextRenderer {
                 textSize = (fontSize * 0.70f).coerceAtLeast(18f * scale)
                 this.typeface = typeface
                 textAlign = align
-                palette.shadowColor?.let { setShadowLayer(6f * scale, 0f, 2f * scale, it) }
             }
             val px = when (align) {
                 Paint.Align.LEFT -> bounds.left + horizPad * 0.4f
                 Paint.Align.RIGHT -> bounds.right - horizPad * 0.4f
                 else -> bounds.centerX()
             }
-            canvas.drawText(
-                ClipRenderPrimitives.ellipsizeText(prevLine.text, ctxPaint, maxLineW),
-                px,
-                activeStartY - rowHeight * 1.05f,
-                ctxPaint,
+            ClipRenderPrimitives.drawTextWithFastShadow(
+                canvas = canvas,
+                text = ClipRenderPrimitives.ellipsizeText(prevLine.text, ctxPaint, maxLineW),
+                x = px,
+                y = activeStartY - rowHeight * 1.05f,
+                paint = ctxPaint,
+                shadowColor = palette.shadowColor,
+                dyPx = 2f * scale,
             )
         }
 
@@ -609,8 +611,10 @@ internal object ClipLyricTextRenderer {
                     } else {
                         activePaint.color = activeColor
                         activePaint.alpha = (255 * activeAlphaScale).toInt()
-                        applyGlowIfAppropriate(activePaint, scale, input, anim, surfaceStyle, true, palette.shadowColor, reactive.accentPulse)
-                        canvas.drawText(word.text, cursorX, baselineY, activePaint)
+                        drawTextWithLyricStyle(
+                            canvas, word.text, cursorX, baselineY, activePaint,
+                            scale, input, anim, surfaceStyle, true, palette.shadowColor, reactive.accentPulse,
+                        )
                     }
                 } else {
                     when {
@@ -625,16 +629,23 @@ internal object ClipLyricTextRenderer {
                         isWordReached -> {
                             activePaint.color = activeColor
                             activePaint.alpha = if (isWordActive) (255 * activeAlphaScale).toInt() else (242 * activeAlphaScale).toInt()
-                            applyGlowIfAppropriate(activePaint, scale, input, anim, surfaceStyle, isWordActive, palette.shadowColor, reactive.accentPulse)
-                            canvas.drawText(word.text, cursorX, baselineY, activePaint)
+                            drawTextWithLyricStyle(
+                                canvas, word.text, cursorX, baselineY, activePaint,
+                                scale, input, anim, surfaceStyle, isWordActive, palette.shadowColor, reactive.accentPulse,
+                            )
                         }
                         else -> {
-                            palette.shadowColor?.let {
-                                activePaint.setShadowLayer(7f * scale, 0f, 2f * scale, it)
-                            } ?: activePaint.clearShadowLayer()
                             activePaint.color = inactiveColor
                             activePaint.alpha = 198
-                            canvas.drawText(word.text, cursorX, baselineY, activePaint)
+                            ClipRenderPrimitives.drawTextWithFastShadow(
+                                canvas = canvas,
+                                text = word.text,
+                                x = cursorX,
+                                y = baselineY,
+                                paint = activePaint,
+                                shadowColor = palette.shadowColor,
+                                dyPx = 2f * scale,
+                            )
                         }
                     }
                 }
@@ -652,23 +663,29 @@ internal object ClipLyricTextRenderer {
                 textSize = (fontSize * 0.70f).coerceAtLeast(18f * scale)
                 this.typeface = typeface
                 textAlign = align
-                palette.shadowColor?.let { setShadowLayer(6f * scale, 0f, 2f * scale, it) }
             }
             val nx = when (align) {
                 Paint.Align.LEFT -> bounds.left + horizPad * 0.4f
                 Paint.Align.RIGHT -> bounds.right - horizPad * 0.4f
                 else -> bounds.centerX()
             }
-            canvas.drawText(
-                ClipRenderPrimitives.ellipsizeText(nextLine.text, ctxPaint, maxLineW),
-                nx,
-                afterActiveY,
-                ctxPaint,
+            ClipRenderPrimitives.drawTextWithFastShadow(
+                canvas = canvas,
+                text = ClipRenderPrimitives.ellipsizeText(nextLine.text, ctxPaint, maxLineW),
+                x = nx,
+                y = afterActiveY,
+                paint = ctxPaint,
+                shadowColor = palette.shadowColor,
+                dyPx = 2f * scale,
             )
         }
     }
 
-    private fun applyGlowIfAppropriate(
+    private fun drawTextWithLyricStyle(
+        canvas: Canvas,
+        text: String,
+        x: Float,
+        baselineY: Float,
         paint: Paint,
         scale: Float,
         input: ClipRenderInput,
@@ -679,20 +696,38 @@ internal object ClipLyricTextRenderer {
         audioAccentPulse: Float = 0f,
     ) {
         if (surfaceStyle == ClipLyricSurfaceStyle.MONOCHROME_PIXEL) {
-            paint.clearShadowLayer()
+            canvas.drawText(text, x, baselineY, paint)
             return
         }
-        if (isActiveWord && (anim == LyricAnimationStyle.FADE_GLOW ||
-                surfaceStyle == ClipLyricSurfaceStyle.CRT_GLOW ||
-                surfaceStyle == ClipLyricSurfaceStyle.MATRIX_PHOSPHOR ||
-                surfaceStyle == ClipLyricSurfaceStyle.ROMANTIC_SERIF_GLOW ||
-                audioAccentPulse > 0.45f)
-        ) {
-            paint.setShadowLayer((12f + 10f * audioAccentPulse) * scale, 0f, 0f, input.effectiveAccentColor)
+        val useGlow = isActiveWord && (anim == LyricAnimationStyle.FADE_GLOW ||
+            surfaceStyle == ClipLyricSurfaceStyle.CRT_GLOW ||
+            surfaceStyle == ClipLyricSurfaceStyle.MATRIX_PHOSPHOR ||
+            surfaceStyle == ClipLyricSurfaceStyle.ROMANTIC_SERIF_GLOW ||
+            audioAccentPulse > 0.45f)
+        if (useGlow) {
+            ClipRenderPrimitives.drawTextWithFastShadow(
+                canvas = canvas,
+                text = text,
+                x = x,
+                y = baselineY,
+                paint = paint,
+                shadowColor = customShadowColor,
+                dyPx = 2f * scale,
+                glowColor = input.effectiveAccentColor,
+                glowRadiusPx = (10f + 9f * audioAccentPulse) * scale,
+            )
         } else if (customShadowColor != null || surfaceStyle == ClipLyricSurfaceStyle.SCENIC_SCRIM) {
-            paint.setShadowLayer(10f * scale, 0f, 3f * scale, customShadowColor ?: 0xAA000000.toInt())
+            ClipRenderPrimitives.drawTextWithFastShadow(
+                canvas = canvas,
+                text = text,
+                x = x,
+                y = baselineY,
+                paint = paint,
+                shadowColor = customShadowColor ?: 0xAA000000.toInt(),
+                dyPx = 3f * scale,
+            )
         } else {
-            paint.clearShadowLayer()
+            canvas.drawText(text, x, baselineY, paint)
         }
     }
 
@@ -709,14 +744,17 @@ internal object ClipLyricTextRenderer {
         shadowColor: Int? = null,
         scale: Float = 1f,
     ) {
-        if (shadowColor != null) {
-            paint.setShadowLayer(8f * scale, 0f, 2f * scale, shadowColor)
-        } else {
-            paint.clearShadowLayer()
-        }
         paint.color = baseColor
         paint.alpha = 198
-        canvas.drawText(text, x, baselineY, paint)
+        ClipRenderPrimitives.drawTextWithFastShadow(
+            canvas = canvas,
+            text = text,
+            x = x,
+            y = baselineY,
+            paint = paint,
+            shadowColor = shadowColor,
+            dyPx = 2f * scale,
+        )
 
         val w = paint.measureText(text)
         val save = canvas.save()

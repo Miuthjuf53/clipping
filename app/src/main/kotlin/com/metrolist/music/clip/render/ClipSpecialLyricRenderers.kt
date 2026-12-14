@@ -203,8 +203,15 @@ internal object ClipSpecialLyricRenderers {
             canvas.drawText(activeWord.text, 0f, textBaseline, strokePaint)
         }
         heroPaint.color = palette.highlight
-        (palette.shadowColor ?: region.lyricTextShadowColor)?.let { heroPaint.setShadowLayer(12f * scale, 0f, 3f * scale, it) }
-        canvas.drawText(activeWord.text, 0f, textBaseline, heroPaint)
+        ClipRenderPrimitives.drawTextWithFastShadow(
+            canvas = canvas,
+            text = activeWord.text,
+            x = 0f,
+            y = textBaseline,
+            paint = heroPaint,
+            shadowColor = palette.shadowColor ?: region.lyricTextShadowColor,
+            dyPx = 3f * scale,
+        )
         canvas.restore()
 
         val phraseSize = (heroSize * 0.44f).coerceIn(23f * scale, 31f * scale)
@@ -214,22 +221,32 @@ internal object ClipSpecialLyricRenderers {
             textSize = phraseSize
             this.typeface = typeface
             textAlign = Paint.Align.CENTER
-            palette.shadowColor?.let { setShadowLayer(7f * scale, 0f, 2f * scale, it) }
         }
         val phraseRows = wrapLine(activeLine.text, phrasePaint, maxW).take(2)
         val phraseY = (cy + heroSize * 0.78f).coerceAtMost(bounds.bottom - phraseRows.size * phraseSize * 1.25f)
         phraseRows.forEachIndexed { idx, row ->
-            canvas.drawText(row, bounds.centerX(), phraseY + idx * (phraseSize * 1.22f), phrasePaint)
+            ClipRenderPrimitives.drawTextWithFastShadow(
+                canvas = canvas,
+                text = row,
+                x = bounds.centerX(),
+                y = phraseY + idx * (phraseSize * 1.22f),
+                paint = phrasePaint,
+                shadowColor = palette.shadowColor,
+                dyPx = 2f * scale,
+            )
         }
         val nextY = phraseY + phraseRows.size * (phraseSize * 1.22f) + 6f * scale
         if (nextLine != null && nextY < bounds.bottom - 6f * scale) {
             phrasePaint.alpha = 165
             phrasePaint.textSize = (phraseSize * 0.84f).coerceAtLeast(18f * scale)
-            canvas.drawText(
-                ClipRenderPrimitives.ellipsizeText(nextLine.text, phrasePaint, maxW * 0.88f),
-                bounds.centerX(),
-                nextY,
-                phrasePaint,
+            ClipRenderPrimitives.drawTextWithFastShadow(
+                canvas = canvas,
+                text = ClipRenderPrimitives.ellipsizeText(nextLine.text, phrasePaint, maxW * 0.88f),
+                x = bounds.centerX(),
+                y = nextY,
+                paint = phrasePaint,
+                shadowColor = palette.shadowColor,
+                dyPx = 2f * scale,
             )
         }
     }
@@ -330,10 +347,17 @@ internal object ClipSpecialLyricRenderers {
             textSize = 15f * scale
             this.typeface = typeface
             textAlign = Paint.Align.RIGHT
-            palette.shadowColor?.let { setShadowLayer(5f * scale, 0f, 1.5f * scale, it) }
         }
         val blinkDot = if ((timeMs / 400L) % 2L == 0L) "•••" else "✓✓ Read"
-        canvas.drawText(blinkDot, bounds.right - 10f * scale, (cursorY + 6f * scale).coerceAtMost(bounds.bottom - 4f * scale), metaPaint)
+        ClipRenderPrimitives.drawTextWithFastShadow(
+            canvas = canvas,
+            text = blinkDot,
+            x = bounds.right - 10f * scale,
+            y = (cursorY + 6f * scale).coerceAtMost(bounds.bottom - 4f * scale),
+            paint = metaPaint,
+            shadowColor = palette.shadowColor,
+            dyPx = 1.5f * scale,
+        )
     }
 
     private fun drawTerminalStream(
@@ -385,14 +409,15 @@ internal object ClipSpecialLyricRenderers {
             val stampW = tagPaint.measureText(stamp)
             textPaint.color = palette.primary
             textPaint.alpha = 168
-            palette.shadowColor?.let { textPaint.setShadowLayer(6f * scale, 0f, 2f * scale, it) }
-            canvas.drawText(
-                ClipRenderPrimitives.ellipsizeText(prevLine.text, textPaint, maxW - stampW),
-                xStart + stampW,
-                py,
-                textPaint,
+            ClipRenderPrimitives.drawTextWithFastShadow(
+                canvas = canvas,
+                text = ClipRenderPrimitives.ellipsizeText(prevLine.text, textPaint, maxW - stampW),
+                x = xStart + stampW,
+                y = py,
+                paint = textPaint,
+                shadowColor = palette.shadowColor,
+                dyPx = 2f * scale,
             )
-            textPaint.clearShadowLayer()
         }
 
         val blockH = activeRows.size * lineH + 10f * scale
@@ -415,6 +440,7 @@ internal object ClipSpecialLyricRenderers {
         tagPaint.alpha = 255
         canvas.drawText(">", xStart, y, tagPaint)
 
+        val cursorPaint = Paint().apply { color = palette.accent }
         activeRows.forEachIndexed { rIdx, words ->
             val rowY = y + rIdx * lineH
             var cx = xStart + 24f * scale
@@ -423,13 +449,17 @@ internal object ClipSpecialLyricRenderers {
                 val active = timeMs in w.startMs..w.endMs
                 textPaint.color = if (reached) palette.highlight else palette.primary
                 textPaint.alpha = if (reached) 255 else 198
-                if (active) {
-                    textPaint.setShadowLayer(8f * scale, 0f, 0f, palette.accent)
-                } else {
-                    palette.shadowColor?.let { textPaint.setShadowLayer(7f * scale, 0f, 2f * scale, it) }
-                        ?: textPaint.clearShadowLayer()
-                }
-                canvas.drawText(w.text, cx, rowY, textPaint)
+                ClipRenderPrimitives.drawTextWithFastShadow(
+                    canvas = canvas,
+                    text = w.text,
+                    x = cx,
+                    y = rowY,
+                    paint = textPaint,
+                    shadowColor = if (active) null else palette.shadowColor,
+                    dyPx = 2f * scale,
+                    glowColor = if (active) palette.accent else null,
+                    glowRadiusPx = if (active) 8f * scale else 0f,
+                )
                 val wordW = textPaint.measureText(w.text)
                 if (active && (timeMs / 250L) % 2L == 0L) {
                     canvas.drawRect(
@@ -437,13 +467,12 @@ internal object ClipSpecialLyricRenderers {
                         rowY - fontSize * 0.78f,
                         cx + wordW + 10f * scale,
                         rowY + 3f * scale,
-                        Paint().apply { color = palette.accent },
+                        cursorPaint,
                     )
                 }
                 cx += textPaint.measureText(if (w.hasTrailingSpace) "${w.text} " else w.text)
             }
         }
-        textPaint.clearShadowLayer()
         val afterY = y + activeRows.size * lineH + 16f * scale
 
         if (nextLine != null && afterY < bounds.bottom - 6f * scale) {
@@ -453,14 +482,15 @@ internal object ClipSpecialLyricRenderers {
             val sw = tagPaint.measureText(stamp)
             textPaint.color = palette.primary
             textPaint.alpha = 165
-            palette.shadowColor?.let { textPaint.setShadowLayer(6f * scale, 0f, 2f * scale, it) }
-            canvas.drawText(
-                ClipRenderPrimitives.ellipsizeText(nextLine.text, textPaint, maxW - sw),
-                xStart + sw,
-                afterY,
-                textPaint,
+            ClipRenderPrimitives.drawTextWithFastShadow(
+                canvas = canvas,
+                text = ClipRenderPrimitives.ellipsizeText(nextLine.text, textPaint, maxW - sw),
+                x = xStart + sw,
+                y = afterY,
+                paint = textPaint,
+                shadowColor = palette.shadowColor,
+                dyPx = 2f * scale,
             )
-            textPaint.clearShadowLayer()
         }
     }
 
@@ -590,7 +620,6 @@ internal object ClipSpecialLyricRenderers {
             Paint().apply { color = palette.accent; strokeWidth = 3f * scale },
         )
 
-        palette.shadowColor?.let { p.setShadowLayer(8f * scale, 0f, 2f * scale, it) }
         rows.forEachIndexed { idx, rowWords ->
             var cx = textLeft
             val y = startY + idx * lineH
@@ -598,11 +627,18 @@ internal object ClipSpecialLyricRenderers {
                 val reached = !input.effectiveWordByWord || timeMs >= w.startMs
                 p.color = if (reached) palette.highlight else palette.primary
                 p.alpha = if (reached) 255 else 198
-                canvas.drawText(w.text, cx, y, p)
+                ClipRenderPrimitives.drawTextWithFastShadow(
+                    canvas = canvas,
+                    text = w.text,
+                    x = cx,
+                    y = y,
+                    paint = p,
+                    shadowColor = palette.shadowColor,
+                    dyPx = 2f * scale,
+                )
                 cx += p.measureText(if (w.hasTrailingSpace) "${w.text} " else w.text)
             }
         }
-        p.clearShadowLayer()
 
         if (nextLine != null && startY + rows.size * lineH + 22f * scale < bounds.bottom) {
             val nextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -611,13 +647,15 @@ internal object ClipSpecialLyricRenderers {
                 textSize = (fontSize * 0.64f).coerceAtLeast(18f * scale)
                 this.typeface = Typeface.create(typeface, Typeface.ITALIC)
                 textAlign = Paint.Align.RIGHT
-                palette.shadowColor?.let { setShadowLayer(6f * scale, 0f, 2f * scale, it) }
             }
-            canvas.drawText(
-                "— ${ClipRenderPrimitives.ellipsizeText(nextLine.text, nextPaint, maxW * 0.85f)}",
-                bounds.right - 10f * scale,
-                startY + rows.size * lineH + 18f * scale,
-                nextPaint,
+            ClipRenderPrimitives.drawTextWithFastShadow(
+                canvas = canvas,
+                text = "— ${ClipRenderPrimitives.ellipsizeText(nextLine.text, nextPaint, maxW * 0.85f)}",
+                x = bounds.right - 10f * scale,
+                y = startY + rows.size * lineH + 18f * scale,
+                paint = nextPaint,
+                shadowColor = palette.shadowColor,
+                dyPx = 2f * scale,
             )
         }
     }
@@ -682,33 +720,51 @@ internal object ClipSpecialLyricRenderers {
                 val reached = !input.effectiveWordByWord || timeMs >= w.startMs
                 p.color = if (reached) palette.highlight else palette.primary
                 p.alpha = if (active) 255 else if (reached) 240 else 198
-                if (active) {
-                    p.setShadowLayer((9f + 9f * reactive.accentPulse) * scale, 0f, 0f, palette.accent)
-                } else {
-                    palette.shadowColor?.let { p.setShadowLayer(7f * scale, 0f, 2f * scale, it) }
-                        ?: p.clearShadowLayer()
-                }
-                canvas.drawText(w.text, cx, y, p)
+                ClipRenderPrimitives.drawTextWithFastShadow(
+                    canvas = canvas,
+                    text = w.text,
+                    x = cx,
+                    y = y,
+                    paint = p,
+                    shadowColor = if (active) null else palette.shadowColor,
+                    dyPx = 2f * scale,
+                    glowColor = if (active) palette.accent else null,
+                    glowRadiusPx = if (active) (9f + 9f * reactive.accentPulse) * scale else 0f,
+                )
                 cx += p.measureText(if (w.hasTrailingSpace) "${w.text} " else w.text)
             }
             y += lineH
         }
-        p.clearShadowLayer()
 
         val microP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = palette.accent
             textSize = (fontSize * 0.58f).coerceAtLeast(16f * scale)
             this.typeface = typeface
-            palette.shadowColor?.let { setShadowLayer(5f * scale, 0f, 1.5f * scale, it) }
         }
         if (prevLine != null && box.top - 16f * scale > bounds.top) {
             microP.alpha = 185
-            canvas.drawText("▲ ${ClipRenderPrimitives.ellipsizeText(prevLine.text, microP, box.width() * 0.85f)}", box.left + 8f * scale, box.top - 10f * scale, microP)
+            ClipRenderPrimitives.drawTextWithFastShadow(
+                canvas = canvas,
+                text = "▲ ${ClipRenderPrimitives.ellipsizeText(prevLine.text, microP, box.width() * 0.85f)}",
+                x = box.left + 8f * scale,
+                y = box.top - 10f * scale,
+                paint = microP,
+                shadowColor = palette.shadowColor,
+                dyPx = 1.5f * scale,
+            )
         }
         if (nextLine != null && box.bottom + 20f * scale < bounds.bottom) {
             microP.alpha = 185
             microP.textAlign = Paint.Align.RIGHT
-            canvas.drawText("${ClipRenderPrimitives.ellipsizeText(nextLine.text, microP, box.width() * 0.85f)} ▼", box.right - 8f * scale, box.bottom + 18f * scale, microP)
+            ClipRenderPrimitives.drawTextWithFastShadow(
+                canvas = canvas,
+                text = "${ClipRenderPrimitives.ellipsizeText(nextLine.text, microP, box.width() * 0.85f)} ▼",
+                x = box.right - 8f * scale,
+                y = box.bottom + 18f * scale,
+                paint = microP,
+                shadowColor = palette.shadowColor,
+                dyPx = 1.5f * scale,
+            )
         }
     }
 
@@ -743,11 +799,20 @@ internal object ClipSpecialLyricRenderers {
             textSize = 20f * scale
             this.typeface = Typeface.create(typeface, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
-            setShadowLayer((8f + 9f * reactive.accentPulse) * scale, 0f, 0f, palette.accent)
         }
+        val chGlowRadius = (8f + 9f * reactive.accentPulse) * scale
         val step = (vertRect.height() - 24f * scale) / chars.length.coerceAtLeast(1)
         chars.forEachIndexed { idx, ch ->
-            canvas.drawText(ch.toString(), vertRect.centerX(), vertRect.top + 28f * scale + idx * min(step, 30f * scale), chPaint)
+            ClipRenderPrimitives.drawTextWithFastShadow(
+                canvas = canvas,
+                text = ch.toString(),
+                x = vertRect.centerX(),
+                y = vertRect.top + 28f * scale + idx * min(step, 30f * scale),
+                paint = chPaint,
+                shadowColor = null,
+                glowColor = palette.accent,
+                glowRadiusPx = chGlowRadius,
+            )
         }
 
         canvas.save()
@@ -776,24 +841,34 @@ internal object ClipSpecialLyricRenderers {
                 val reached = !input.effectiveWordByWord || timeMs >= w.startMs
                 p.color = if (reached) palette.highlight else palette.primary
                 p.alpha = if (reached) 255 else 198
-                p.setShadowLayer(
-                    if (active) 14f * scale else 7f * scale,
-                    0f,
-                    if (active) 0f else 2f * scale,
-                    if (active) palette.accent else (palette.shadowColor ?: palette.accent),
+                ClipRenderPrimitives.drawTextWithFastShadow(
+                    canvas = canvas,
+                    text = w.text,
+                    x = cx,
+                    y = y,
+                    paint = p,
+                    shadowColor = if (active) null else (palette.shadowColor ?: palette.accent),
+                    dyPx = if (active) 0f else 2f * scale,
+                    glowColor = if (active) palette.accent else null,
+                    glowRadiusPx = if (active) 14f * scale else 0f,
                 )
-                canvas.drawText(w.text, cx, y, p)
                 cx += p.measureText(if (w.hasTrailingSpace) "${w.text} " else w.text)
             }
             y += lineH
         }
         if (nextLine != null && y + 18f * scale < mainRect.bottom) {
-            p.clearShadowLayer()
             p.textSize = (fontSize * 0.64f).coerceAtLeast(18f * scale)
             p.color = palette.primary
             p.alpha = 165
-            palette.shadowColor?.let { p.setShadowLayer(6f * scale, 0f, 2f * scale, it) }
-            canvas.drawText(ClipRenderPrimitives.ellipsizeText(nextLine.text, p, mainRect.width() - 16f * scale), mainRect.left + 8f * scale, y + 10f * scale, p)
+            ClipRenderPrimitives.drawTextWithFastShadow(
+                canvas = canvas,
+                text = ClipRenderPrimitives.ellipsizeText(nextLine.text, p, mainRect.width() - 16f * scale),
+                x = mainRect.left + 8f * scale,
+                y = y + 10f * scale,
+                paint = p,
+                shadowColor = palette.shadowColor,
+                dyPx = 2f * scale,
+            )
         }
         canvas.restore()
     }
@@ -853,12 +928,20 @@ internal object ClipSpecialLyricRenderers {
                     canvas.restoreToCount(save)
 
                     val ballX = cx + ww * prog
-                    val bounceArc = abs(sin(prog * PI)).toFloat() * (17f + 8f * ClipAudioReactiveEngine.sampleForTheme(input, timeMs).beatPulse) * scale
-                    val ballY = y - fontSize * 1.02f - bounceArc
                     val ballBeat = ClipAudioReactiveEngine.sampleForTheme(input, timeMs).beatPulse
-                    canvas.drawCircle(ballX, ballY, (6.5f + 2.5f * ballBeat) * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    val bounceArc = abs(sin(prog * PI)).toFloat() * (17f + 8f * ballBeat) * scale
+                    val ballY = y - fontSize * 1.02f - bounceArc
+                    val ballRadius = (6.5f + 2.5f * ballBeat) * scale
+                    canvas.drawCircle(ballX, ballY, ballRadius * 2.15f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
                         color = palette.accent
-                        setShadowLayer((10f + 8f * ballBeat) * scale, 0f, 0f, palette.accent)
+                        alpha = 52
+                    })
+                    canvas.drawCircle(ballX, ballY, ballRadius * 1.45f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = palette.accent
+                        alpha = 105
+                    })
+                    canvas.drawCircle(ballX, ballY, ballRadius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = palette.accent
                     })
                 } else {
                     p.color = if (reached) palette.highlight else palette.primary
@@ -876,13 +959,15 @@ internal object ClipSpecialLyricRenderers {
                 textSize = (fontSize * 0.64f).coerceAtLeast(18f * scale)
                 this.typeface = typeface
                 textAlign = Paint.Align.CENTER
-                palette.shadowColor?.let { setShadowLayer(6f * scale, 0f, 2f * scale, it) }
             }
-            canvas.drawText(
-                ClipRenderPrimitives.ellipsizeText(nextLine.text, nextP, bounds.width() - 24f * scale),
-                bounds.centerX(),
-                (startY + rows.size * lineH + 10f * scale).coerceAtMost(bounds.bottom - 6f * scale),
-                nextP,
+            ClipRenderPrimitives.drawTextWithFastShadow(
+                canvas = canvas,
+                text = ClipRenderPrimitives.ellipsizeText(nextLine.text, nextP, bounds.width() - 24f * scale),
+                x = bounds.centerX(),
+                y = (startY + rows.size * lineH + 10f * scale).coerceAtMost(bounds.bottom - 6f * scale),
+                paint = nextP,
+                shadowColor = palette.shadowColor,
+                dyPx = 2f * scale,
             )
         }
     }
@@ -904,7 +989,6 @@ internal object ClipSpecialLyricRenderers {
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             textSize = fontSize
             this.typeface = typeface
-            palette.shadowColor?.let { setShadowLayer(6f * scale, 0f, 2f * scale, it) }
         }
         val rowH = (fontSize * 1.70f).coerceAtMost(bounds.height() / 3.4f)
         val items = listOfNotNull(prevLine, activeLine, nextLine)
@@ -928,14 +1012,25 @@ internal object ClipSpecialLyricRenderers {
             p.textAlign = Paint.Align.LEFT
             val timeW = p.measureText(timeTag) + 12f * scale
             val textW = (bounds.width() - 20f * scale - timeW).coerceAtLeast(40f * scale)
-            canvas.drawText(
-                ClipRenderPrimitives.ellipsizeText("$qty  ${line.text.uppercase()}", p, textW),
-                bounds.left + 8f * scale,
-                y,
-                p,
+            ClipRenderPrimitives.drawTextWithFastShadow(
+                canvas = canvas,
+                text = ClipRenderPrimitives.ellipsizeText("$qty  ${line.text.uppercase()}", p, textW),
+                x = bounds.left + 8f * scale,
+                y = y,
+                paint = p,
+                shadowColor = palette.shadowColor,
+                dyPx = 2f * scale,
             )
             p.textAlign = Paint.Align.RIGHT
-            canvas.drawText(timeTag, bounds.right - 8f * scale, y, p)
+            ClipRenderPrimitives.drawTextWithFastShadow(
+                canvas = canvas,
+                text = timeTag,
+                x = bounds.right - 8f * scale,
+                y = y,
+                paint = p,
+                shadowColor = palette.shadowColor,
+                dyPx = 2f * scale,
+            )
             y += rowH
         }
     }
@@ -977,21 +1072,22 @@ internal object ClipSpecialLyricRenderers {
                 alpha = 165
                 textSize = (fontSize * 0.68f).coerceAtLeast(18f * scale)
                 textAlign = Paint.Align.CENTER
-                palette.shadowColor?.let { setShadowLayer(6f * scale, 0f, 2f * scale, it) }
             }
             canvas.save()
             canvas.rotate(-1.0f, bounds.centerX(), startY - lineH)
-            canvas.drawText(
-                ClipRenderPrimitives.ellipsizeText(prevLine.text, prevP, bounds.width() * 0.84f),
-                bounds.centerX(),
-                startY - lineH,
-                prevP,
+            ClipRenderPrimitives.drawTextWithFastShadow(
+                canvas = canvas,
+                text = ClipRenderPrimitives.ellipsizeText(prevLine.text, prevP, bounds.width() * 0.84f),
+                x = bounds.centerX(),
+                y = startY - lineH,
+                paint = prevP,
+                shadowColor = palette.shadowColor,
+                dyPx = 2f * scale,
             )
             canvas.restore()
         }
 
         // Cohesive center-anchored organic stagger instead of scattered opposite-edge jumps
-        palette.shadowColor?.let { p.setShadowLayer(7f * scale, 0f, 2f * scale, it) }
         rows.forEachIndexed { rIdx, rowWords ->
             val y = startY + rIdx * lineH
             val rowTilt = if (rIdx % 2 == 0) -1.1f else 0.9f
@@ -1019,12 +1115,19 @@ internal object ClipSpecialLyricRenderers {
                 val reached = !input.effectiveWordByWord || timeMs >= w.startMs
                 p.color = if (reached) palette.highlight else palette.primary
                 p.alpha = if (reached) 255 else 198
-                canvas.drawText(w.text, cx, y, p)
+                ClipRenderPrimitives.drawTextWithFastShadow(
+                    canvas = canvas,
+                    text = w.text,
+                    x = cx,
+                    y = y,
+                    paint = p,
+                    shadowColor = palette.shadowColor,
+                    dyPx = 2f * scale,
+                )
                 cx += p.measureText(if (w.hasTrailingSpace) "${w.text} " else w.text)
             }
             canvas.restore()
         }
-        p.clearShadowLayer()
 
         if (nextLine != null && startY + rows.size * lineH + 10f * scale < bounds.bottom) {
             val nextP = Paint(p).apply {
@@ -1032,13 +1135,15 @@ internal object ClipSpecialLyricRenderers {
                 alpha = 165
                 textSize = (fontSize * 0.68f).coerceAtLeast(18f * scale)
                 textAlign = Paint.Align.CENTER
-                palette.shadowColor?.let { setShadowLayer(6f * scale, 0f, 2f * scale, it) }
             }
-            canvas.drawText(
-                ClipRenderPrimitives.ellipsizeText(nextLine.text, nextP, bounds.width() * 0.84f),
-                bounds.centerX(),
-                startY + rows.size * lineH + 10f * scale,
-                nextP,
+            ClipRenderPrimitives.drawTextWithFastShadow(
+                canvas = canvas,
+                text = ClipRenderPrimitives.ellipsizeText(nextLine.text, nextP, bounds.width() * 0.84f),
+                x = bounds.centerX(),
+                y = startY + rows.size * lineH + 10f * scale,
+                paint = nextP,
+                shadowColor = palette.shadowColor,
+                dyPx = 2f * scale,
             )
         }
     }
@@ -1085,10 +1190,17 @@ internal object ClipSpecialLyricRenderers {
                 textSize = (fontSize * 0.68f).coerceAtLeast(18f * scale)
                 this.typeface = typeface
                 textAlign = align
-                palette.shadowColor?.let { setShadowLayer(6f * scale, 0f, 2f * scale, it) }
             }
             val px = alignedX(bounds, align, 14f * scale)
-            canvas.drawText(ClipRenderPrimitives.ellipsizeText(prevLine.text, subP, bounds.width() - 28f * scale), px, baseY - lineH * 0.95f, subP)
+            ClipRenderPrimitives.drawTextWithFastShadow(
+                canvas = canvas,
+                text = ClipRenderPrimitives.ellipsizeText(prevLine.text, subP, bounds.width() - 28f * scale),
+                x = px,
+                y = baseY - lineH * 0.95f,
+                paint = subP,
+                shadowColor = palette.shadowColor,
+                dyPx = 2f * scale,
+            )
         }
 
         rows.forEachIndexed { rIdx, rowWords ->
@@ -1104,13 +1216,20 @@ internal object ClipSpecialLyricRenderers {
                 val reached = !input.effectiveWordByWord || timeMs >= w.startMs
                 p.color = if (reached) palette.highlight else palette.primary
                 p.alpha = if (active) 255 else if (reached) 242 else 198
-                val sh = if (active) palette.accent else palette.shadowColor
-                if (sh != null) p.setShadowLayer(if (active) 12f * scale else 8f * scale, 0f, 2f * scale, sh) else p.clearShadowLayer()
-                canvas.drawText(w.text, cx, y, p)
+                ClipRenderPrimitives.drawTextWithFastShadow(
+                    canvas = canvas,
+                    text = w.text,
+                    x = cx,
+                    y = y,
+                    paint = p,
+                    shadowColor = if (active) null else palette.shadowColor,
+                    dyPx = 2f * scale,
+                    glowColor = if (active) palette.accent else null,
+                    glowRadiusPx = if (active) 12f * scale else 0f,
+                )
                 cx += p.measureText(if (w.hasTrailingSpace) "${w.text} " else w.text)
             }
         }
-        p.clearShadowLayer()
 
         if (nextLine != null && baseY + blockH + 14f * scale < bounds.bottom) {
             val subP = Paint(p).apply {
@@ -1119,10 +1238,17 @@ internal object ClipSpecialLyricRenderers {
                 textSize = (fontSize * 0.68f).coerceAtLeast(18f * scale)
                 this.typeface = typeface
                 textAlign = align
-                palette.shadowColor?.let { setShadowLayer(6f * scale, 0f, 2f * scale, it) }
             }
             val nx = alignedX(bounds, align, 14f * scale)
-            canvas.drawText(ClipRenderPrimitives.ellipsizeText(nextLine.text, subP, bounds.width() - 28f * scale), nx, baseY + blockH + 8f * scale, subP)
+            ClipRenderPrimitives.drawTextWithFastShadow(
+                canvas = canvas,
+                text = ClipRenderPrimitives.ellipsizeText(nextLine.text, subP, bounds.width() - 28f * scale),
+                x = nx,
+                y = baseY + blockH + 8f * scale,
+                paint = subP,
+                shadowColor = palette.shadowColor,
+                dyPx = 2f * scale,
+            )
         }
     }
 
@@ -1216,9 +1342,16 @@ internal object ClipSpecialLyricRenderers {
                 alpha = 165
                 textSize = (fontSize * 0.66f).coerceAtLeast(18f * scale)
                 textAlign = Paint.Align.CENTER
-                palette.shadowColor?.let { setShadowLayer(6f * scale, 0f, 2f * scale, it) }
             }
-            canvas.drawText(ClipRenderPrimitives.ellipsizeText(prevLine.text, ghostP, bounds.width() * 0.85f), bounds.centerX() - slideX, bounds.centerY() - fontSize * 1.45f, ghostP)
+            ClipRenderPrimitives.drawTextWithFastShadow(
+                canvas = canvas,
+                text = ClipRenderPrimitives.ellipsizeText(prevLine.text, ghostP, bounds.width() * 0.85f),
+                x = bounds.centerX() - slideX,
+                y = bounds.centerY() - fontSize * 1.45f,
+                paint = ghostP,
+                shadowColor = palette.shadowColor,
+                dyPx = 2f * scale,
+            )
         }
 
         val lineH = fontSize * 1.26f
@@ -1231,7 +1364,6 @@ internal object ClipSpecialLyricRenderers {
             Paint(Paint.ANTI_ALIAS_FLAG).apply { color = palette.accent; alpha = (34 + (38 * reactive.energy).toInt()).coerceIn(28, 86) },
         )
 
-        palette.shadowColor?.let { p.setShadowLayer(8f * scale, 0f, 2f * scale, it) }
         rows.forEach { rowWords ->
             val rowW = rowWords.sumOf { p.measureText(if (it.hasTrailingSpace) "${it.text} " else it.text).toDouble() }.toFloat()
             var cx = bounds.centerX() - rowW / 2f + slideX
@@ -1239,12 +1371,19 @@ internal object ClipSpecialLyricRenderers {
                 val reached = !input.effectiveWordByWord || timeMs >= w.startMs
                 p.color = if (reached) palette.highlight else palette.primary
                 p.alpha = if (reached) 255 else 198
-                canvas.drawText(w.text, cx, y, p)
+                ClipRenderPrimitives.drawTextWithFastShadow(
+                    canvas = canvas,
+                    text = w.text,
+                    x = cx,
+                    y = y,
+                    paint = p,
+                    shadowColor = palette.shadowColor,
+                    dyPx = 2f * scale,
+                )
                 cx += p.measureText(if (w.hasTrailingSpace) "${w.text} " else w.text)
             }
             y += lineH
         }
-        p.clearShadowLayer()
 
         if (nextLine != null && bounds.height() > 110f * scale) {
             val ghostP = Paint(p).apply {
@@ -1252,9 +1391,16 @@ internal object ClipSpecialLyricRenderers {
                 alpha = 165
                 textSize = (fontSize * 0.66f).coerceAtLeast(18f * scale)
                 textAlign = Paint.Align.CENTER
-                palette.shadowColor?.let { setShadowLayer(6f * scale, 0f, 2f * scale, it) }
             }
-            canvas.drawText(ClipRenderPrimitives.ellipsizeText(nextLine.text, ghostP, bounds.width() * 0.85f), bounds.centerX() + slideX, y + fontSize * 0.4f, ghostP)
+            ClipRenderPrimitives.drawTextWithFastShadow(
+                canvas = canvas,
+                text = ClipRenderPrimitives.ellipsizeText(nextLine.text, ghostP, bounds.width() * 0.85f),
+                x = bounds.centerX() + slideX,
+                y = y + fontSize * 0.4f,
+                paint = ghostP,
+                shadowColor = palette.shadowColor,
+                dyPx = 2f * scale,
+            )
         }
         canvas.restore()
     }
@@ -1298,12 +1444,19 @@ internal object ClipSpecialLyricRenderers {
                 textSize = (fontSize * 0.66f).coerceAtLeast(18f * scale)
                 this.typeface = typeface
                 textAlign = align
-                palette.shadowColor?.let { setShadowLayer(6f * scale, 0f, 2f * scale, it) }
             }
-            canvas.drawText(ClipRenderPrimitives.ellipsizeText(prevLine.text, subP, bounds.width() - 24f * scale), alignedX(bounds, align, 12f * scale), startY - lineH, subP)
+            ClipRenderPrimitives.drawTextWithFastShadow(
+                canvas = canvas,
+                text = ClipRenderPrimitives.ellipsizeText(prevLine.text, subP, bounds.width() - 24f * scale),
+                x = alignedX(bounds, align, 12f * scale),
+                y = startY - lineH,
+                paint = subP,
+                shadowColor = palette.shadowColor,
+                dyPx = 2f * scale,
+            )
         }
 
-        palette.shadowColor?.let { p.setShadowLayer(8f * scale, 0f, 2f * scale, it) }
+        val activeBgPaint = Paint().apply { color = palette.accent; alpha = 52 }
         rows.forEachIndexed { idx, rowWords ->
             val y = startY + idx * lineH
             val rowW = rowWords.sumOf { p.measureText(if (it.hasTrailingSpace) "${it.text} " else it.text).toDouble() }.toFloat()
@@ -1320,16 +1473,23 @@ internal object ClipSpecialLyricRenderers {
                     canvas.drawRoundRect(
                         RectF(cx - 4f * scale, y - fontSize * 0.82f, cx + ww + 4f * scale, y + fontSize * 0.18f),
                         4f * scale, 4f * scale,
-                        Paint().apply { color = palette.accent; alpha = 52 },
+                        activeBgPaint,
                     )
                 }
                 p.color = if (reached) palette.highlight else palette.primary
                 p.alpha = if (reached) 255 else 198
-                canvas.drawText(w.text, cx, y, p)
+                ClipRenderPrimitives.drawTextWithFastShadow(
+                    canvas = canvas,
+                    text = w.text,
+                    x = cx,
+                    y = y,
+                    paint = p,
+                    shadowColor = palette.shadowColor,
+                    dyPx = 2f * scale,
+                )
                 cx += p.measureText(if (w.hasTrailingSpace) "${w.text} " else w.text)
             }
         }
-        p.clearShadowLayer()
 
         if (nextLine != null && startY + rows.size * lineH + 12f * scale < bounds.bottom) {
             val subP = Paint(p).apply {
@@ -1338,9 +1498,16 @@ internal object ClipSpecialLyricRenderers {
                 textSize = (fontSize * 0.66f).coerceAtLeast(18f * scale)
                 this.typeface = typeface
                 textAlign = align
-                palette.shadowColor?.let { setShadowLayer(6f * scale, 0f, 2f * scale, it) }
             }
-            canvas.drawText(ClipRenderPrimitives.ellipsizeText(nextLine.text, subP, bounds.width() - 24f * scale), alignedX(bounds, align, 12f * scale), startY + rows.size * lineH + 8f * scale, subP)
+            ClipRenderPrimitives.drawTextWithFastShadow(
+                canvas = canvas,
+                text = ClipRenderPrimitives.ellipsizeText(nextLine.text, subP, bounds.width() - 24f * scale),
+                x = alignedX(bounds, align, 12f * scale),
+                y = startY + rows.size * lineH + 8f * scale,
+                paint = subP,
+                shadowColor = palette.shadowColor,
+                dyPx = 2f * scale,
+            )
         }
     }
 

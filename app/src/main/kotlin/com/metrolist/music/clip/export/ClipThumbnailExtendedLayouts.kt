@@ -37,6 +37,7 @@ internal object ClipThumbnailExtendedLayouts {
             spec = spec,
             barCount = 42,
             alphaBoost = 215,
+            enabled = input.customization.thumbnailShowSpectrum,
         )
 
         val coverSize = h * 0.56f
@@ -261,14 +262,16 @@ internal object ClipThumbnailExtendedLayouts {
             accentColor = spec.accent,
             centerBitmap = input.coverArt,
         )
-        ClipThumbnailThemeDecorator.drawPlayAccentBadge(
-            canvas = canvas,
-            cx = discCx + discR * 0.72f,
-            cy = discCy + discR * 0.68f,
-            radius = 24f * scale,
-            scale = scale,
-            spec = spec,
-        )
+        if (input.customization.thumbnailShowPlayCta) {
+            ClipThumbnailThemeDecorator.drawPlayAccentBadge(
+                canvas = canvas,
+                cx = discCx + discR * 0.72f,
+                cy = discCy + discR * 0.68f,
+                radius = 26f * scale,
+                scale = scale,
+                spec = spec,
+            )
+        }
 
         // Subtle dark readability scrim at bottom for centered headline
         canvas.drawRect(
@@ -518,6 +521,7 @@ internal object ClipThumbnailExtendedLayouts {
             spec = spec,
             barCount = 14,
             alphaBoost = 195,
+            enabled = input.customization.thumbnailShowSpectrum,
         )
     }
 }

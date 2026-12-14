@@ -59,11 +59,15 @@ internal object ClipThumbnailThemeDecorator {
         frameStyle: ClipFrameStyle,
         mood: ClipThemeMood,
     ): ClipThumbnailStyle = when (frameStyle) {
-        ClipFrameStyle.VINYL_TURNTABLE, ClipFrameStyle.JUKEBOX_NEON_CHROME ->
+        ClipFrameStyle.VINYL_TURNTABLE, ClipFrameStyle.OBSIDIAN_VINYL_GALLERY,
+        ClipFrameStyle.MIDNIGHT_JAZZ_CLUB, ClipFrameStyle.AMBER_TAPE_REEL_70S ->
+            ClipThumbnailStyle.VINYL_PEEK_CLOSEUP
+
+        ClipFrameStyle.JUKEBOX_NEON_CHROME ->
             ClipThumbnailStyle.MONUMENTAL_CENTER_DISC
 
         ClipFrameStyle.FM_BROADCAST_DECK, ClipFrameStyle.RETRO_RADIO,
-        ClipFrameStyle.MP3_CLICK_WHEEL, ClipFrameStyle.CHALKBOARD_CAFE ->
+        ClipFrameStyle.MP3_CLICK_WHEEL ->
             ClipThumbnailStyle.VINYL_DISC_SHOWCASE
 
         ClipFrameStyle.CASSETTE_TAPE, ClipFrameStyle.CASSETTE_WALKMAN_CHROME ->
@@ -79,39 +83,47 @@ internal object ClipThumbnailThemeDecorator {
             ClipThumbnailStyle.SWISS_GRID_POSTER
 
         ClipFrameStyle.ART_DECO_GOLD, ClipFrameStyle.CANDLELIGHT_DINNER,
-        ClipFrameStyle.LOVE_LETTER_WAX, ClipFrameStyle.TAROT_MYSTIC,
-        ClipFrameStyle.STAINED_GLASS, ClipFrameStyle.VINTAGE_FILM,
-        ClipFrameStyle.MONOLITH_OBSIDIAN_GOLD ->
+        ClipFrameStyle.TAROT_MYSTIC, ClipFrameStyle.STAINED_GLASS,
+        ClipFrameStyle.VINTAGE_FILM, ClipFrameStyle.MONOLITH_OBSIDIAN_GOLD ->
             ClipThumbnailStyle.ART_DECO_MARQUEE
 
         ClipFrameStyle.UKIYO_WOODBLOCK, ClipFrameStyle.BOTANICAL_HERBARIUM,
         ClipFrameStyle.MANGA_SPEED_PANEL, ClipFrameStyle.CYBER_BILLBOARD_TOKYO,
-        ClipFrameStyle.TYPEWRITER_PAPER, ClipFrameStyle.ORIGAMI_FOLDED ->
+        ClipFrameStyle.ORIGAMI_FOLDED ->
             ClipThumbnailStyle.OBI_SLEEVE_EDITORIAL
 
+        ClipFrameStyle.MOVIE_SUBTITLE, ClipFrameStyle.LOVE_LETTER_WAX,
+        ClipFrameStyle.RAINY_WINDOW_BLUES, ClipFrameStyle.PARISIAN_CAFE_JOURNAL,
+        ClipFrameStyle.FADED_MEMORY_ASH, ClipFrameStyle.TYPEWRITER_PAPER,
+        ClipFrameStyle.CHALKBOARD_CAFE, ClipFrameStyle.NOTEBOOK_DOODLES ->
+            ClipThumbnailStyle.LYRIC_QUOTE_POSTER
+
         ClipFrameStyle.POLAROID_WALL, ClipFrameStyle.PAPER_COLLAGE_CUTOUT,
-        ClipFrameStyle.BRUTAL_CONCRETE_TAPE, ClipFrameStyle.EMBROIDERED_DENIM,
-        ClipFrameStyle.NOTEBOOK_DOODLES ->
+        ClipFrameStyle.BRUTAL_CONCRETE_TAPE, ClipFrameStyle.EMBROIDERED_DENIM ->
             ClipThumbnailStyle.COLLAGE_DIAGONAL_STRIP
 
-        ClipFrameStyle.FROSTED_GLASS_PRISM, ClipFrameStyle.AURORA_BOREALIS,
-        ClipFrameStyle.CHERRY_BLOSSOM_SPRING, ClipFrameStyle.WATERCOLOR_WASH,
-        ClipFrameStyle.OPAL_AURORA_PEARL, ClipFrameStyle.PRISM_CAUSTIC_GLASS,
-        ClipFrameStyle.PASTEL_CLOUDS_DAYDREAM, ClipFrameStyle.FROSTED_WINTER_GLASS ->
+        ClipFrameStyle.FROSTED_GLASS_PRISM, ClipFrameStyle.CHERRY_BLOSSOM_SPRING,
+        ClipFrameStyle.WATERCOLOR_WASH, ClipFrameStyle.OPAL_AURORA_PEARL,
+        ClipFrameStyle.PRISM_CAUSTIC_GLASS, ClipFrameStyle.PASTEL_CLOUDS_DAYDREAM,
+        ClipFrameStyle.FROSTED_WINTER_GLASS ->
             ClipThumbnailStyle.GLASS_AURORA_CARD
 
         ClipFrameStyle.MINIMAL_CLEAN, ClipFrameStyle.ALABASTER_GALLERY_PLINTH,
         ClipFrameStyle.TOPOGRAPHIC_GOLD_CONTOUR ->
             ClipThumbnailStyle.MINIMAL_LUXE_GALLERY
 
-        ClipFrameStyle.RISOGRAPH_DUOTONE, ClipFrameStyle.COMIC_POP,
-        ClipFrameStyle.PUNK_ZINE_RANSOM, ClipFrameStyle.GLITCH_DATAMOSH,
-        ClipFrameStyle.KINETIC_OP_ART_WAVE ->
+        ClipFrameStyle.COMIC_POP, ClipFrameStyle.PUNK_ZINE_RANSOM,
+        ClipFrameStyle.GLITCH_DATAMOSH, ClipFrameStyle.KINETIC_OP_ART_WAVE ->
             ClipThumbnailStyle.POSTER_TYPOGRAPHY_HERO
 
-        ClipFrameStyle.SYNTH_OSCILLOSCOPE, ClipFrameStyle.KARAOKE_BAR,
-        ClipFrameStyle.NEON_BAR_SIGN, ClipFrameStyle.DISCO_MIRROR_BALL,
+        ClipFrameStyle.NEON_SYNTHWAVE, ClipFrameStyle.RISOGRAPH_DUOTONE,
+        ClipFrameStyle.THERMAL_INFRARED, ClipFrameStyle.CYBER_KATANA_SLASH,
+        ClipFrameStyle.LASER_CHAMBER_VIOLET, ClipFrameStyle.HYPER_POP_CAPSULE,
         ClipFrameStyle.ACID_RAVE_STROBE ->
+            ClipThumbnailStyle.DUOTONE_COVER_SPLIT
+
+        ClipFrameStyle.SYNTH_OSCILLOSCOPE, ClipFrameStyle.KARAOKE_BAR,
+        ClipFrameStyle.NEON_BAR_SIGN, ClipFrameStyle.DISCO_MIRROR_BALL ->
             ClipThumbnailStyle.WAVEFORM_STAGE_BANNER
 
         ClipFrameStyle.TERMINAL_HACKER, ClipFrameStyle.MATRIX_MAINFRAME,
@@ -123,38 +135,37 @@ internal object ClipThumbnailThemeDecorator {
         ClipFrameStyle.SPLIT_FLAP ->
             ClipThumbnailStyle.CYBER_HUD_BROADCAST
 
-        ClipFrameStyle.CINEMATIC_CITY, ClipFrameStyle.MOVIE_SUBTITLE,
-        ClipFrameStyle.CAR_DASHBOARD_NIGHT, ClipFrameStyle.GALAXY_NEBULA,
-        ClipFrameStyle.FIREWATCH_TOPO, ClipFrameStyle.VELVET_STAGE_SPOTLIGHT,
-        ClipFrameStyle.LANTERN_RIVER_NIGHT, ClipFrameStyle.MOONLIT_TIDEPOOL,
+        ClipFrameStyle.CINEMATIC_CITY, ClipFrameStyle.GALAXY_NEBULA,
+        ClipFrameStyle.FIREWATCH_TOPO, ClipFrameStyle.STARLIGHT_SERENADE,
+        ClipFrameStyle.AURORA_BOREALIS, ClipFrameStyle.GOLDEN_HOUR_DREAM,
+        ClipFrameStyle.VELVET_STAGE_SPOTLIGHT, ClipFrameStyle.LANTERN_RIVER_NIGHT ->
+            ClipThumbnailStyle.FULL_BLEED_CINEMA
+
+        ClipFrameStyle.CAR_DASHBOARD_NIGHT, ClipFrameStyle.MOONLIT_TIDEPOOL,
         ClipFrameStyle.ANALOG_DARKROOM_RED, ClipFrameStyle.RAINY_SUBWAY_REFLECTION,
         ClipFrameStyle.VELVET_MIDNIGHT_RAIN, ClipFrameStyle.FILM_NOIR,
         ClipFrameStyle.VHS_CAMCORDER ->
             ClipThumbnailStyle.CINEMA_WIDESCREEN_STAGE
 
-        ClipFrameStyle.NEON_SYNTHWAVE, ClipFrameStyle.VAPORWAVE,
-        ClipFrameStyle.THERMAL_INFRARED, ClipFrameStyle.BROKEN_NEON_HEART,
+        ClipFrameStyle.VAPORWAVE, ClipFrameStyle.BROKEN_NEON_HEART,
         ClipFrameStyle.CYBER_HEX_SWARM, ClipFrameStyle.NEON_RAIN_PUDDLE,
         ClipFrameStyle.AMBER_LASER_GRID, ClipFrameStyle.QUANTUM_WIREFRAME_VOID,
         ClipFrameStyle.HOLO_PRISM_SHATTER ->
             ClipThumbnailStyle.NEON_SPLIT_POSTER
 
         ClipFrameStyle.SOLAR_HALO_CORONA, ClipFrameStyle.SOLAR_ECLIPSE,
-        ClipFrameStyle.GOLDEN_HOUR_DREAM, ClipFrameStyle.DESERT_MIRAGE_HEAT,
-        ClipFrameStyle.FIREFLY_MEADOW_DUSK, ClipFrameStyle.TERRACOTTA_SUN_VILLA,
-        ClipFrameStyle.PRISM_ORBITAL_RING, ClipFrameStyle.CELESTIAL_ORRERY_BLUE ->
+        ClipFrameStyle.DESERT_MIRAGE_HEAT, ClipFrameStyle.FIREFLY_MEADOW_DUSK,
+        ClipFrameStyle.TERRACOTTA_SUN_VILLA, ClipFrameStyle.PRISM_ORBITAL_RING,
+        ClipFrameStyle.CELESTIAL_ORRERY_BLUE ->
             ClipThumbnailStyle.SPOTLIGHT_HALO_CENTER
-
-        ClipFrameStyle.OBSIDIAN_VINYL_GALLERY ->
-            ClipThumbnailStyle.MONUMENTAL_CENTER_DISC
 
         ClipFrameStyle.SWISS_KINETIC_POSTER, ClipFrameStyle.MONOCHROME_ZINE_PRESS ->
             ClipThumbnailStyle.SWISS_GRID_POSTER
 
-        ClipFrameStyle.PARISIAN_CAFE_JOURNAL, ClipFrameStyle.INDIGO_INK_SCROLL ->
+        ClipFrameStyle.INDIGO_INK_SCROLL ->
             ClipThumbnailStyle.OBI_SLEEVE_EDITORIAL
 
-        ClipFrameStyle.MIDNIGHT_JAZZ_CLUB, ClipFrameStyle.BROADWAY_MARQUEE_GOLD,
+        ClipFrameStyle.BROADWAY_MARQUEE_GOLD,
         ClipFrameStyle.CRIMSON_VELVET_THEATER ->
             ClipThumbnailStyle.ART_DECO_MARQUEE
 
@@ -165,12 +176,8 @@ internal object ClipThumbnailThemeDecorator {
         ClipFrameStyle.VAPOR_PALM_RESORT ->
             ClipThumbnailStyle.CINEMA_WIDESCREEN_STAGE
 
-        ClipFrameStyle.COPPER_STUDIO_MIXER, ClipFrameStyle.AMBER_TAPE_REEL_70S ->
+        ClipFrameStyle.COPPER_STUDIO_MIXER ->
             ClipThumbnailStyle.CASSETTE_TAPE_FEATURE
-
-        ClipFrameStyle.CYBER_KATANA_SLASH, ClipFrameStyle.LASER_CHAMBER_VIOLET,
-        ClipFrameStyle.HYPER_POP_CAPSULE ->
-            ClipThumbnailStyle.NEON_SPLIT_POSTER
 
         ClipFrameStyle.COBALT_SIGNAL_TOWER, ClipFrameStyle.HOLO_GRID_SCANNER ->
             ClipThumbnailStyle.CYBER_HUD_BROADCAST
@@ -181,12 +188,48 @@ internal object ClipThumbnailThemeDecorator {
         ClipFrameStyle.CHROME_STADIUM_JUMBO ->
             ClipThumbnailStyle.WAVEFORM_STAGE_BANNER
 
+        ClipFrameStyle.OBSIDIAN_ECLIPSE_RING ->
+            ClipThumbnailStyle.SPOTLIGHT_HALO_CENTER
+
+        ClipFrameStyle.KINETIC_SWISS_TYPE_RED ->
+            ClipThumbnailStyle.SWISS_GRID_POSTER
+
+        ClipFrameStyle.CYBER_MECHA_COCKPIT_V2 ->
+            ClipThumbnailStyle.CYBER_HUD_BROADCAST
+
+        ClipFrameStyle.LIQUID_AMBER_LAVA ->
+            ClipThumbnailStyle.FULL_BLEED_CINEMA
+
+        ClipFrameStyle.AURORA_CRYSTAL_CATHEDRAL ->
+            ClipThumbnailStyle.GLASS_AURORA_CARD
+
+        ClipFrameStyle.RISO_PUNK_COLLAGE ->
+            ClipThumbnailStyle.DUOTONE_COVER_SPLIT
+
+        ClipFrameStyle.ANALOG_VU_CONSOLE ->
+            ClipThumbnailStyle.VINYL_PEEK_CLOSEUP
+
+        ClipFrameStyle.TOKYO_MIDNIGHT_RAIN_CAR ->
+            ClipThumbnailStyle.CINEMA_WIDESCREEN_STAGE
+
+        ClipFrameStyle.VELVET_OPERA_STAGE ->
+            ClipThumbnailStyle.ART_DECO_MARQUEE
+
+        ClipFrameStyle.HOLO_SPHERE_MATRIX ->
+            ClipThumbnailStyle.NEON_SPLIT_POSTER
+
+        ClipFrameStyle.BOTANICAL_GOLD_PRESS ->
+            ClipThumbnailStyle.OBI_SLEEVE_EDITORIAL
+
+        ClipFrameStyle.RETRO_CASSETTE_DECK_HI_FI ->
+            ClipThumbnailStyle.CASSETTE_TAPE_FEATURE
+
         else -> when (mood) {
-            ClipThemeMood.ROMANTIC -> ClipThumbnailStyle.ART_DECO_MARQUEE
-            ClipThemeMood.SAD -> ClipThumbnailStyle.CINEMA_WIDESCREEN_STAGE
+            ClipThemeMood.ROMANTIC -> ClipThumbnailStyle.LYRIC_QUOTE_POSTER
+            ClipThemeMood.SAD -> ClipThumbnailStyle.FULL_BLEED_CINEMA
             ClipThemeMood.CHILL -> ClipThumbnailStyle.GLASS_AURORA_CARD
-            ClipThemeMood.HYPE -> ClipThumbnailStyle.WAVEFORM_STAGE_BANNER
-            ClipThemeMood.RETRO -> ClipThumbnailStyle.CASSETTE_TAPE_FEATURE
+            ClipThemeMood.HYPE -> ClipThumbnailStyle.DUOTONE_COVER_SPLIT
+            ClipThemeMood.RETRO -> ClipThumbnailStyle.VINYL_PEEK_CLOSEUP
             ClipThemeMood.WILD, ClipThemeMood.ALL -> ClipThumbnailStyle.NEON_SPLIT_POSTER
         }
     }
@@ -198,7 +241,8 @@ internal object ClipThumbnailThemeDecorator {
         ClipFrameStyle.SOLAR_HALO_CORONA, ClipFrameStyle.ABYSSAL_SONAR_RADAR,
         ClipFrameStyle.CHROMATIC_LIQUID_MERCURY, ClipFrameStyle.PASTEL_CLOUDS_DAYDREAM,
         ClipFrameStyle.COBALT_SIGNAL_TOWER, ClipFrameStyle.AMBER_TAPE_REEL_70S,
-        ClipFrameStyle.CELESTIAL_ORRERY_BLUE -> ClipCoverShape.CIRCLE
+        ClipFrameStyle.CELESTIAL_ORRERY_BLUE, ClipFrameStyle.OBSIDIAN_ECLIPSE_RING,
+        ClipFrameStyle.HOLO_SPHERE_MATRIX -> ClipCoverShape.CIRCLE
 
         ClipFrameStyle.LOVE_LETTER_WAX, ClipFrameStyle.ROSE_PETAL_VELVET,
         ClipFrameStyle.BROKEN_NEON_HEART, ClipFrameStyle.HYPER_POP_CAPSULE -> ClipCoverShape.HEART
@@ -209,7 +253,8 @@ internal object ClipThumbnailThemeDecorator {
         ClipFrameStyle.VELVET_MIDNIGHT_RAIN, ClipFrameStyle.FIREFLY_MEADOW_DUSK,
         ClipFrameStyle.JUKEBOX_NEON_CHROME, ClipFrameStyle.MIDNIGHT_JAZZ_CLUB,
         ClipFrameStyle.TERRACOTTA_SUN_VILLA, ClipFrameStyle.CRIMSON_VELVET_THEATER,
-        ClipFrameStyle.EMERALD_GLASS_ATRIUM -> ClipCoverShape.ARCH
+        ClipFrameStyle.EMERALD_GLASS_ATRIUM, ClipFrameStyle.AURORA_CRYSTAL_CATHEDRAL,
+        ClipFrameStyle.VELVET_OPERA_STAGE, ClipFrameStyle.BOTANICAL_GOLD_PRESS -> ClipCoverShape.ARCH
 
         ClipFrameStyle.ART_DECO_GOLD, ClipFrameStyle.RISOGRAPH_DUOTONE,
         ClipFrameStyle.KALEIDOSCOPE_PRISM, ClipFrameStyle.PRISM_CAUSTIC_GLASS,
@@ -219,12 +264,13 @@ internal object ClipThumbnailThemeDecorator {
 
         ClipFrameStyle.AMBER_LASER_GRID, ClipFrameStyle.CYBER_HEX_SWARM,
         ClipFrameStyle.NEURAL_SYNAPSE_WEB, ClipFrameStyle.TOPOGRAPHIC_GOLD_CONTOUR,
-        ClipFrameStyle.PRISM_ORBITAL_RING -> ClipCoverShape.HEXAGON
+        ClipFrameStyle.PRISM_ORBITAL_RING, ClipFrameStyle.CYBER_MECHA_COCKPIT_V2 -> ClipCoverShape.HEXAGON
 
         ClipFrameStyle.POLAROID_WALL, ClipFrameStyle.UKIYO_WOODBLOCK,
         ClipFrameStyle.PUNK_ZINE_RANSOM, ClipFrameStyle.ANALOG_DARKROOM_RED,
         ClipFrameStyle.STAINED_OIL_IMPRESSION, ClipFrameStyle.PAPER_COLLAGE_CUTOUT,
-        ClipFrameStyle.PARISIAN_CAFE_JOURNAL, ClipFrameStyle.INDIGO_INK_SCROLL -> ClipCoverShape.STAMP
+        ClipFrameStyle.PARISIAN_CAFE_JOURNAL, ClipFrameStyle.INDIGO_INK_SCROLL,
+        ClipFrameStyle.RISO_PUNK_COLLAGE -> ClipCoverShape.STAMP
 
         else -> ClipCoverShape.ROUNDED_RECT
     }
@@ -251,37 +297,39 @@ internal object ClipThumbnailThemeDecorator {
         ClipFrameStyle.BLUEPRINT, ClipFrameStyle.BAUHAUS_KINETIC_PRIMARY,
         ClipFrameStyle.MONOLITH_OBSIDIAN_GOLD, ClipFrameStyle.ALABASTER_GALLERY_PLINTH,
         ClipFrameStyle.OBSIDIAN_VINYL_GALLERY, ClipFrameStyle.SWISS_KINETIC_POSTER,
-        ClipFrameStyle.SCANDI_FROST_STUDIO -> ThumbnailBackdropMotif.SWISS_ARCHITECT
+        ClipFrameStyle.SCANDI_FROST_STUDIO, ClipFrameStyle.KINETIC_SWISS_TYPE_RED -> ThumbnailBackdropMotif.SWISS_ARCHITECT
 
         ClipFrameStyle.ART_DECO_GOLD, ClipFrameStyle.GOLDEN_HOUR_DREAM,
         ClipFrameStyle.SOLAR_ECLIPSE, ClipFrameStyle.CANDLELIGHT_DINNER,
         ClipFrameStyle.SOLAR_HALO_CORONA, ClipFrameStyle.VELVET_STAGE_SPOTLIGHT,
         ClipFrameStyle.JUKEBOX_NEON_CHROME, ClipFrameStyle.DESERT_MIRAGE_HEAT,
         ClipFrameStyle.MIDNIGHT_JAZZ_CLUB, ClipFrameStyle.TERRACOTTA_SUN_VILLA,
-        ClipFrameStyle.BROADWAY_MARQUEE_GOLD, ClipFrameStyle.CRIMSON_VELVET_THEATER -> ThumbnailBackdropMotif.SUNBURST_DECO
+        ClipFrameStyle.BROADWAY_MARQUEE_GOLD, ClipFrameStyle.CRIMSON_VELVET_THEATER,
+        ClipFrameStyle.OBSIDIAN_ECLIPSE_RING, ClipFrameStyle.VELVET_OPERA_STAGE -> ThumbnailBackdropMotif.SUNBURST_DECO
 
         ClipFrameStyle.RISOGRAPH_DUOTONE, ClipFrameStyle.COMIC_POP,
         ClipFrameStyle.MANGA_SPEED_PANEL, ClipFrameStyle.PUNK_ZINE_RANSOM,
-        ClipFrameStyle.KINETIC_OP_ART_WAVE, ClipFrameStyle.MONOCHROME_ZINE_PRESS -> ThumbnailBackdropMotif.RISO_HALFTONE
+        ClipFrameStyle.KINETIC_OP_ART_WAVE, ClipFrameStyle.MONOCHROME_ZINE_PRESS,
+        ClipFrameStyle.RISO_PUNK_COLLAGE -> ThumbnailBackdropMotif.RISO_HALFTONE
 
         ClipFrameStyle.NEON_SYNTHWAVE, ClipFrameStyle.CYBER_BILLBOARD_TOKYO,
         ClipFrameStyle.VAPORWAVE, ClipFrameStyle.DISCO_MIRROR_BALL,
         ClipFrameStyle.CAR_DASHBOARD_NIGHT, ClipFrameStyle.AMBER_LASER_GRID,
         ClipFrameStyle.QUANTUM_WIREFRAME_VOID, ClipFrameStyle.ACID_RAVE_STROBE,
         ClipFrameStyle.LASER_CHAMBER_VIOLET, ClipFrameStyle.VAPOR_PALM_RESORT,
-        ClipFrameStyle.CHROME_STADIUM_JUMBO -> ThumbnailBackdropMotif.NEON_HORIZON
+        ClipFrameStyle.CHROME_STADIUM_JUMBO, ClipFrameStyle.HOLO_SPHERE_MATRIX -> ThumbnailBackdropMotif.NEON_HORIZON
 
         ClipFrameStyle.GALAXY_NEBULA, ClipFrameStyle.AURORA_BOREALIS,
         ClipFrameStyle.STARLIGHT_SERENADE, ClipFrameStyle.BIOLUMINESCENT_ABYSS,
         ClipFrameStyle.LANTERN_RIVER_NIGHT, ClipFrameStyle.MOONLIT_TIDEPOOL,
         ClipFrameStyle.OPAL_AURORA_PEARL, ClipFrameStyle.FIREFLY_MEADOW_DUSK,
-        ClipFrameStyle.CELESTIAL_ORRERY_BLUE -> ThumbnailBackdropMotif.AURORA_STARS
+        ClipFrameStyle.CELESTIAL_ORRERY_BLUE, ClipFrameStyle.AURORA_CRYSTAL_CATHEDRAL -> ThumbnailBackdropMotif.AURORA_STARS
 
         ClipFrameStyle.BOTANICAL_HERBARIUM, ClipFrameStyle.UKIYO_WOODBLOCK,
         ClipFrameStyle.TYPEWRITER_PAPER, ClipFrameStyle.NEWSPAPER,
         ClipFrameStyle.CHERRY_BLOSSOM_SPRING, ClipFrameStyle.TOPOGRAPHIC_GOLD_CONTOUR,
         ClipFrameStyle.PARISIAN_CAFE_JOURNAL, ClipFrameStyle.INDIGO_INK_SCROLL,
-        ClipFrameStyle.EMERALD_GLASS_ATRIUM -> ThumbnailBackdropMotif.BOTANICAL_PRESSED
+        ClipFrameStyle.EMERALD_GLASS_ATRIUM, ClipFrameStyle.BOTANICAL_GOLD_PRESS -> ThumbnailBackdropMotif.BOTANICAL_PRESSED
 
         ClipFrameStyle.VINTAGE_FILM, ClipFrameStyle.FILM_NOIR,
         ClipFrameStyle.VHS_CAMCORDER, ClipFrameStyle.ANALOG_DARKROOM_RED,
@@ -292,25 +340,27 @@ internal object ClipThumbnailThemeDecorator {
         ClipFrameStyle.CASSETTE_TAPE, ClipFrameStyle.CASSETTE_WALKMAN_CHROME,
         ClipFrameStyle.RETRO_RADIO, ClipFrameStyle.FM_BROADCAST_DECK,
         ClipFrameStyle.RETRO_ARCADE, ClipFrameStyle.SPLIT_FLAP,
-        ClipFrameStyle.COPPER_STUDIO_MIXER, ClipFrameStyle.AMBER_TAPE_REEL_70S -> ThumbnailBackdropMotif.HARDWARE_BEZEL
+        ClipFrameStyle.COPPER_STUDIO_MIXER, ClipFrameStyle.AMBER_TAPE_REEL_70S,
+        ClipFrameStyle.ANALOG_VU_CONSOLE, ClipFrameStyle.RETRO_CASSETTE_DECK_HI_FI -> ThumbnailBackdropMotif.HARDWARE_BEZEL
 
         ClipFrameStyle.TERMINAL_HACKER, ClipFrameStyle.MATRIX_MAINFRAME,
         ClipFrameStyle.MISSION_CONTROL, ClipFrameStyle.ANIME_MECHA_HUD,
         ClipFrameStyle.CYBER_HEX_SWARM, ClipFrameStyle.NEURAL_SYNAPSE_WEB,
         ClipFrameStyle.CYBER_KATANA_SLASH, ClipFrameStyle.COBALT_SIGNAL_TOWER,
-        ClipFrameStyle.HOLO_GRID_SCANNER -> ThumbnailBackdropMotif.CYBER_HUD_GRID
+        ClipFrameStyle.HOLO_GRID_SCANNER, ClipFrameStyle.CYBER_MECHA_COCKPIT_V2 -> ThumbnailBackdropMotif.CYBER_HUD_GRID
 
         ClipFrameStyle.LIQUID_CHROME_Y3K, ClipFrameStyle.CHROMATIC_LIQUID_MERCURY,
         ClipFrameStyle.HOLOGRAPHIC_CD, ClipFrameStyle.HYPER_POP_CAPSULE -> ThumbnailBackdropMotif.LIQUID_CHROME_RIBBON
 
         ClipFrameStyle.WATERCOLOR_WASH, ClipFrameStyle.PASTEL_CLOUDS_DAYDREAM,
-        ClipFrameStyle.STAINED_OIL_IMPRESSION, ClipFrameStyle.FROSTED_WINTER_GLASS -> ThumbnailBackdropMotif.WATERCOLOR_BLOOM
+        ClipFrameStyle.STAINED_OIL_IMPRESSION, ClipFrameStyle.FROSTED_WINTER_GLASS,
+        ClipFrameStyle.LIQUID_AMBER_LAVA -> ThumbnailBackdropMotif.WATERCOLOR_BLOOM
 
         ClipFrameStyle.BROADCAST_TELETEXT_90S, ClipFrameStyle.GLITCH_DATAMOSH -> ThumbnailBackdropMotif.TELETEXT_MOSAIC
 
         ClipFrameStyle.NEON_RAIN_PUDDLE, ClipFrameStyle.RAINY_WINDOW_BLUES,
         ClipFrameStyle.RAINY_SUBWAY_REFLECTION, ClipFrameStyle.VELVET_MIDNIGHT_RAIN,
-        ClipFrameStyle.STORM_LIGHTNING_MONO -> ThumbnailBackdropMotif.RAIN_PUDDLE_NEON
+        ClipFrameStyle.STORM_LIGHTNING_MONO, ClipFrameStyle.TOKYO_MIDNIGHT_RAIN_CAR -> ThumbnailBackdropMotif.RAIN_PUDDLE_NEON
 
         ClipFrameStyle.ABYSSAL_SONAR_RADAR -> ThumbnailBackdropMotif.SONAR_RADAR
 
@@ -328,25 +378,28 @@ internal object ClipThumbnailThemeDecorator {
         ClipFrameStyle.ART_DECO_GOLD, ClipFrameStyle.MONOLITH_OBSIDIAN_GOLD,
         ClipFrameStyle.TAROT_MYSTIC, ClipFrameStyle.CANDLELIGHT_DINNER,
         ClipFrameStyle.OBSIDIAN_VINYL_GALLERY, ClipFrameStyle.BROADWAY_MARQUEE_GOLD,
-        ClipFrameStyle.CELESTIAL_ORRERY_BLUE -> ThumbnailCornerOrnament.DECO_CORNERS
+        ClipFrameStyle.CELESTIAL_ORRERY_BLUE, ClipFrameStyle.OBSIDIAN_ECLIPSE_RING,
+        ClipFrameStyle.VELVET_OPERA_STAGE -> ThumbnailCornerOrnament.DECO_CORNERS
         ClipFrameStyle.ANIME_MECHA_HUD, ClipFrameStyle.MISSION_CONTROL,
         ClipFrameStyle.CYBER_HEX_SWARM, ClipFrameStyle.TERMINAL_HACKER,
         ClipFrameStyle.NEURAL_SYNAPSE_WEB, ClipFrameStyle.ABYSSAL_SONAR_RADAR,
         ClipFrameStyle.CYBER_KATANA_SLASH, ClipFrameStyle.COBALT_SIGNAL_TOWER,
-        ClipFrameStyle.HOLO_GRID_SCANNER, ClipFrameStyle.CHROME_STADIUM_JUMBO -> ThumbnailCornerOrnament.HUD_BRACKETS
+        ClipFrameStyle.HOLO_GRID_SCANNER, ClipFrameStyle.CHROME_STADIUM_JUMBO,
+        ClipFrameStyle.CYBER_MECHA_COCKPIT_V2, ClipFrameStyle.HOLO_SPHERE_MATRIX -> ThumbnailCornerOrnament.HUD_BRACKETS
         ClipFrameStyle.NOKIA_LCD, ClipFrameStyle.GAME_BOY,
         ClipFrameStyle.RETRO_ARCADE, ClipFrameStyle.BROADCAST_TELETEXT_90S -> ThumbnailCornerOrnament.PIXEL_CORNERS
         ClipFrameStyle.PAPER_COLLAGE_CUTOUT, ClipFrameStyle.BRUTAL_CONCRETE_TAPE,
         ClipFrameStyle.POLAROID_WALL, ClipFrameStyle.PUNK_ZINE_RANSOM,
-        ClipFrameStyle.MONOCHROME_ZINE_PRESS -> ThumbnailCornerOrnament.TAPE_STRIPS
+        ClipFrameStyle.MONOCHROME_ZINE_PRESS, ClipFrameStyle.RISO_PUNK_COLLAGE -> ThumbnailCornerOrnament.TAPE_STRIPS
         ClipFrameStyle.VINTAGE_FILM, ClipFrameStyle.VHS_CAMCORDER,
         ClipFrameStyle.ANALOG_DARKROOM_RED, ClipFrameStyle.FILM_NOIR,
-        ClipFrameStyle.SILVER_GELATIN_CONTACT -> ThumbnailCornerOrnament.FILM_TICKS
+        ClipFrameStyle.SILVER_GELATIN_CONTACT, ClipFrameStyle.TOKYO_MIDNIGHT_RAIN_CAR -> ThumbnailCornerOrnament.FILM_TICKS
         ClipFrameStyle.UKIYO_WOODBLOCK, ClipFrameStyle.BOTANICAL_HERBARIUM,
-        ClipFrameStyle.INDIGO_INK_SCROLL -> ThumbnailCornerOrnament.HANKO_STAMP
+        ClipFrameStyle.INDIGO_INK_SCROLL, ClipFrameStyle.BOTANICAL_GOLD_PRESS -> ThumbnailCornerOrnament.HANKO_STAMP
         ClipFrameStyle.CASSETTE_WALKMAN_CHROME, ClipFrameStyle.LIQUID_CHROME_Y3K,
         ClipFrameStyle.CHROMATIC_LIQUID_MERCURY, ClipFrameStyle.FM_BROADCAST_DECK,
-        ClipFrameStyle.COPPER_STUDIO_MIXER, ClipFrameStyle.AMBER_TAPE_REEL_70S -> ThumbnailCornerOrnament.CHROME_RIVETS
+        ClipFrameStyle.COPPER_STUDIO_MIXER, ClipFrameStyle.AMBER_TAPE_REEL_70S,
+        ClipFrameStyle.ANALOG_VU_CONSOLE, ClipFrameStyle.RETRO_CASSETTE_DECK_HI_FI -> ThumbnailCornerOrnament.CHROME_RIVETS
         else -> ThumbnailCornerOrnament.NONE
     }
 
@@ -733,10 +786,14 @@ internal object ClipThumbnailThemeDecorator {
         spec: ThumbnailPosterSpec,
         barCount: Int = 26,
         alphaBoost: Int = 220,
+        enabled: Boolean = true,
     ) {
-        if (rect.width() <= 0f || rect.height() <= 0f) return
+        if (!enabled || rect.width() <= 0f || rect.height() <= 0f) return
         val gap = (rect.width() * 0.24f) / barCount.coerceAtLeast(1)
         val barW = ((rect.width() - gap * (barCount - 1)) / barCount.coerceAtLeast(1)).coerceAtLeast(3f * scale)
+        val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = (spec.accent and 0x00FFFFFF) or 0x42000000
+        }
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = LinearGradient(
                 rect.left, rect.bottom, rect.left, rect.top,
@@ -750,17 +807,24 @@ internal object ClipThumbnailThemeDecorator {
             val harmonic = 0.42f + 0.58f * abs(sin(i * 0.85 + 0.6).toFloat())
             val bh = (rect.height() * (0.16f + 0.84f * arch * harmonic)).coerceIn(6f * scale, rect.height())
             val bx = rect.left + i * (barW + gap)
+            val barR = min(barW * 0.5f, 4f * scale)
+            canvas.drawRoundRect(
+                RectF(bx - 1.5f * scale, rect.bottom - bh - 2f * scale, bx + barW + 1.5f * scale, rect.bottom + 1f * scale),
+                barR + 1.5f * scale,
+                barR + 1.5f * scale,
+                glowPaint,
+            )
             canvas.drawRoundRect(
                 RectF(bx, rect.bottom - bh, bx + barW, rect.bottom),
-                min(barW * 0.5f, 4f * scale),
-                min(barW * 0.5f, 4f * scale),
+                barR,
+                barR,
                 p,
             )
         }
     }
 
     /**
-     * Crisp YouTube-style play badge overlaid cleanly near or on hero cover artwork so viewers
+     * Radiant multi-ring YouTube Play trigger overlaid near or on hero cover artwork so viewers
      * immediately recognize clickable music content.
      */
     fun drawPlayAccentBadge(
@@ -771,23 +835,26 @@ internal object ClipThumbnailThemeDecorator {
         scale: Float,
         spec: ThumbnailPosterSpec,
     ) {
-        canvas.drawCircle(cx, cy + 4f * scale, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x66000000 })
+        val accentRgb = spec.accent and 0x00FFFFFF
+        canvas.drawCircle(cx, cy, radius * 1.48f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accentRgb or 0x36000000 })
+        canvas.drawCircle(cx, cy, radius * 1.24f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accentRgb or 0x58000000 })
+        canvas.drawCircle(cx, cy + 4f * scale, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x7A000000 })
         canvas.drawCircle(cx, cy, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = spec.accent })
         canvas.drawCircle(
             cx,
             cy,
             radius,
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = 0xCCFFFFFF.toInt()
+                color = 0xDDFFFFFF.toInt()
                 style = Paint.Style.STROKE
-                strokeWidth = 2.4f * scale
+                strokeWidth = 2.6f * scale
             },
         )
         val triInk = if (ClipRenderPrimitives.isColorLight(spec.accent)) 0xFF0F172A.toInt() else Color.WHITE
         val tri = Path().apply {
-            moveTo(cx - radius * 0.24f, cy - radius * 0.38f)
-            lineTo(cx + radius * 0.44f, cy)
-            lineTo(cx - radius * 0.24f, cy + radius * 0.38f)
+            moveTo(cx - radius * 0.24f, cy - radius * 0.39f)
+            lineTo(cx + radius * 0.45f, cy)
+            lineTo(cx - radius * 0.24f, cy + radius * 0.39f)
             close()
         }
         canvas.drawPath(tri, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = triInk })

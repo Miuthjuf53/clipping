@@ -6,6 +6,8 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
@@ -82,6 +84,7 @@ fun ClipStudioScreen(
     val currentMetadata = playerConnection?.mediaMetadata?.collectAsState()?.value
     val uiState by viewModel.uiState.collectAsState()
     var selectedTab by rememberSaveable { mutableStateOf(ClipStudioTab.TIMING) }
+    var isFullScreenPreview by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(currentMetadata?.id) {
         viewModel.bindSong(currentMetadata, playerConnection)
@@ -93,16 +96,17 @@ fun ClipStudioScreen(
         }
     }
 
-    BackHandler {
+    BackHandler(enabled = !isFullScreenPreview) {
         viewModel.pausePreview(playerConnection)
         navController.popBackStack()
     }
 
     val headerArt = remember(uiState.coverArt) { uiState.coverArt?.asImageBitmap() }
 
-    Scaffold(
-        contentWindowInsets = WindowInsets.safeDrawing,
-        containerColor = MaterialTheme.colorScheme.surface,
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
+            contentWindowInsets = WindowInsets.safeDrawing,
+            containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
             TopAppBar(
                 title = {
@@ -257,6 +261,7 @@ fun ClipStudioScreen(
                                     isPlaying = uiState.isPreviewPlaying,
                                     onTogglePlay = { viewModel.togglePreviewPlayback(playerConnection) },
                                     onReplayFromStart = { viewModel.replayFromClipStart(playerConnection) },
+                                    onEnterFullScreen = { isFullScreenPreview = true },
                                     modifier = Modifier.fillMaxSize(),
                                 )
                             }
@@ -317,6 +322,7 @@ fun ClipStudioScreen(
                                 isPlaying = uiState.isPreviewPlaying,
                                 onTogglePlay = { viewModel.togglePreviewPlayback(playerConnection) },
                                 onReplayFromStart = { viewModel.replayFromClipStart(playerConnection) },
+                                onEnterFullScreen = { isFullScreenPreview = true },
                                 modifier = Modifier.fillMaxSize(),
                             )
                         }
@@ -364,6 +370,28 @@ fun ClipStudioScreen(
                     }
                 }
             }
+        }
+    }
+
+        AnimatedVisibility(
+            visible = isFullScreenPreview && uiState.hasSong,
+            enter = fadeIn(tween(220)) + scaleIn(initialScale = 0.96f, animationSpec = tween(220)),
+            exit = fadeOut(tween(180)) + scaleOut(targetScale = 0.96f, animationSpec = tween(180)),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            ClipFullScreenPreviewOverlay(
+                renderInput = uiState.toRenderInput(),
+                previewTimeMs = uiState.previewPositionMs,
+                isPlaying = uiState.isPreviewPlaying,
+                qualityLabel = uiState.quality.label,
+                onTogglePlay = { viewModel.togglePreviewPlayback(playerConnection) },
+                onReplayFromStart = { viewModel.replayFromClipStart(playerConnection) },
+                onScrubPlayhead = { posMs, isDragging ->
+                    viewModel.scrubPlayhead(posMs, isDragging, playerConnection)
+                },
+                onSelectAspectRatio = viewModel::setAspectRatio,
+                onExit = { isFullScreenPreview = false },
+            )
         }
     }
 }
@@ -482,6 +510,10 @@ private fun StudioTabBody(
                     onShareThumbnail = onShareThumbnailUri,
                     onThumbnailStyleChange = viewModel::setThumbnailStyle,
                     onThumbnailModeLabelChange = viewModel::setThumbnailModeLabel,
+                    onThumbnailPaletteModeChange = viewModel::setThumbnailPaletteMode,
+                    onThumbnailShowPlayCtaChange = viewModel::setThumbnailShowPlayCta,
+                    onThumbnailShowSpectrumChange = viewModel::setThumbnailShowSpectrum,
+                    onThumbnailKickerTextChange = viewModel::setThumbnailKickerText,
                     onResetStatus = viewModel::dismissExportStatus,
                 )
             }

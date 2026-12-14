@@ -32,7 +32,32 @@ object ClipAudioAnalyzer {
         clipEndMs: Long,
     ): ClipAudioTimeline? {
         if (!sourceAudioFile.exists() || sourceAudioFile.length() < 512L) return null
+        val seekPass = decodeTimelinePass(
+            sourceAudioFile = sourceAudioFile,
+            clipStartMs = clipStartMs,
+            clipEndMs = clipEndMs,
+            useSeek = true,
+        )
+        if (seekPass != null && seekPass.samples.isNotEmpty()) return seekPass
+        // Fallback: sparse sync tables (Opus/WebM/VBR M4A) can cause seekTo() to overshoot; decode linearly from 0
+        return if (clipStartMs > 450L) {
+            decodeTimelinePass(
+                sourceAudioFile = sourceAudioFile,
+                clipStartMs = clipStartMs,
+                clipEndMs = clipEndMs,
+                useSeek = false,
+            )
+        } else {
+            seekPass
+        }
+    }
 
+    private suspend fun decodeTimelinePass(
+        sourceAudioFile: File,
+        clipStartMs: Long,
+        clipEndMs: Long,
+        useSeek: Boolean,
+    ): ClipAudioTimeline? {
         val extractor = MediaExtractor()
         var decoder: MediaCodec? = null
         return try {
@@ -51,12 +76,21 @@ object ClipAudioAnalyzer {
             if (audioTrackIndex < 0 || inputFormat == null) return null
 
             extractor.selectTrack(audioTrackIndex)
-            val safeStartMs = clipStartMs.coerceAtLeast(0L)
-            val safeEndMs = clipEndMs.coerceAtLeast(safeStartMs + 1_000L)
+            val containerDurMs = if (inputFormat.containsKey(MediaFormat.KEY_DURATION)) {
+                (inputFormat.getLong(MediaFormat.KEY_DURATION) / 1000L).coerceAtLeast(1_000L)
+            } else {
+                Long.MAX_VALUE
+            }
+            val safeStartMs = clipStartMs.coerceIn(0L, max(0L, containerDurMs - 1_000L))
+            val safeEndMs = clipEndMs.coerceAtLeast(safeStartMs + 1_000L).coerceAtMost(containerDurMs)
             val clipStartUs = safeStartMs * 1000L
             val clipEndUs = safeEndMs * 1000L
-            val seekUs = max(0L, clipStartUs - 450_000L)
-            extractor.seekTo(seekUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+            if (useSeek) {
+                val seekUs = max(0L, clipStartUs - 450_000L)
+                extractor.seekTo(seekUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+            } else {
+                extractor.seekTo(0L, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+            }
 
             val mime = inputFormat.getString(MediaFormat.KEY_MIME) ?: return null
             var sampleRate = if (inputFormat.containsKey(MediaFormat.KEY_SAMPLE_RATE)) {
@@ -174,8 +208,10 @@ object ClipAudioAnalyzer {
                 }
             }
 
-            val timeline = accumulator.finish()
+            val timeline = accumulator.finish(flushTrailingPartial = true)
             if (timeline.samples.isEmpty()) null else timeline
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (_: Exception) {
             null
         } finally {
@@ -244,6 +280,9 @@ object ClipAudioAnalyzer {
         }
 
         private val rawWindows = mutableListOf<RawWindowMetrics>()
+        private val bandCount = BAND_FREQS_HZ.size
+        private val sPrev1 = FloatArray(bandCount)
+        private val sPrev2 = FloatArray(bandCount)
 
         fun pushSample(sample: Float) {
             hopBuffer[hopPos++] = sample.coerceIn(-1.5f, 1.5f)
@@ -276,9 +315,8 @@ object ClipAudioAnalyzer {
             var sumTrebleSq = 0.0
             var sumTotalSq = 0.0
 
-            val bandCount = BAND_FREQS_HZ.size
-            val sPrev1 = FloatArray(bandCount)
-            val sPrev2 = FloatArray(bandCount)
+            sPrev1.fill(0f)
+            sPrev2.fill(0f)
 
             for (n in 0 until len) {
                 val x = hopBuffer[n]

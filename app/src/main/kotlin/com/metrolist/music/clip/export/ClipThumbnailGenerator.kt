@@ -71,6 +71,7 @@ object ClipThumbnailGenerator {
             scale = scale,
             input = thumbInput,
             typeface = typeface,
+            previewTimeMs = previewTimeMs,
         )
     }
 

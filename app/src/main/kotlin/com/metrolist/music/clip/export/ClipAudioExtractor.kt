@@ -20,8 +20,11 @@ import com.metrolist.music.constants.AudioQualityKey
 import com.metrolist.music.db.MusicDatabase
 import com.metrolist.music.utils.InnerTubeXPlayer
 import com.metrolist.music.utils.enumPreference
+import java.nio.ByteBuffer
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -31,8 +34,15 @@ import java.io.FileOutputStream
 class ClipExportException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
 object ClipAudioExtractor {
+    private const val MAX_STREAM_ATTEMPTS = 3
+
     private val httpClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(25, TimeUnit.SECONDS)
+            .writeTimeout(25, TimeUnit.SECONDS)
+            .callTimeout(90, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(true)
             .proxy(YouTube.proxy)
             .proxyAuthenticator { _, response ->
                 YouTube.proxyAuth?.let { auth ->
@@ -58,10 +68,10 @@ object ClipAudioExtractor {
         }
         outputFile.delete()
 
-        if (tryCopyFullyCached(downloadCache, songId, outputFile)) {
+        if (tryCopyFullyCached(downloadCache, songId, workDir, outputFile)) {
             return@withContext outputFile
         }
-        if (tryCopyFullyCached(playerCache, songId, outputFile)) {
+        if (tryCopyFullyCached(playerCache, songId, workDir, outputFile)) {
             return@withContext outputFile
         }
         null
@@ -75,6 +85,9 @@ object ClipAudioExtractor {
         playerCache: Cache,
         workDir: File,
     ): File = withContext(Dispatchers.IO) {
+        if (songId.isBlank()) {
+            throw ClipExportException("No track selected for audio extraction.")
+        }
         workDir.mkdirs()
         val outputFile = File(workDir, "clip_audio_src_$songId.bin")
         if (outputFile.exists() && isValidAudioFile(outputFile)) {
@@ -83,130 +96,163 @@ object ClipAudioExtractor {
         outputFile.delete()
 
         // 1. Try offline download cache first
-        if (tryCopyFullyCached(downloadCache, songId, outputFile)) {
+        if (tryCopyFullyCached(downloadCache, songId, workDir, outputFile)) {
             return@withContext outputFile
         }
 
         // 2. Try fully cached entry in player cache
-        if (tryCopyFullyCached(playerCache, songId, outputFile)) {
+        if (tryCopyFullyCached(playerCache, songId, workDir, outputFile)) {
             return@withContext outputFile
         }
 
-        // 3. Read via player cache backed by InnerTubeX streaming upstream fallback
+        // 3. Stream via InnerTubeX with automatic stream-client fallback and atomic .part writes
         val connectivityManager = context.getSystemService<ConnectivityManager>()
             ?: throw ClipExportException("Network service is unavailable on this device.")
         val audioQuality by enumPreference(context, AudioQualityKey, AudioQuality.AUTO)
+        val partFile = File(workDir, "clip_audio_src_${songId}.part")
 
-        val resolvedPlayback = AtomicReference<InnerTubeXPlayer.PlaybackData?>(null)
+        var lastError: Throwable? = null
+        for (attempt in 0 until MAX_STREAM_ATTEMPTS) {
+            partFile.delete()
+            val resolvedPlayback = AtomicReference<InnerTubeXPlayer.PlaybackData?>(null)
 
-        val upstreamFactory = OkHttpDataSource.Factory(httpClient)
-        val cacheDataSourceFactory = CacheDataSource.Factory()
-            .setCache(playerCache)
-            .setCacheWriteDataSinkFactory(null)
-            .setUpstreamDataSourceFactory(upstreamFactory)
+            val upstreamFactory = OkHttpDataSource.Factory(httpClient)
+            val cacheDataSourceFactory = CacheDataSource.Factory()
+                .setCache(playerCache)
+                .setCacheWriteDataSinkFactory(null)
+                .setUpstreamDataSourceFactory(upstreamFactory)
 
-        val resolvingFactory = ResolvingDataSource.Factory(cacheDataSourceFactory) { dataSpec ->
-            val key = dataSpec.key ?: songId
-            val reqLength = if (dataSpec.length >= 0L) dataSpec.length else 1L
-            if (playerCache.isCached(key, dataSpec.position, reqLength)) {
-                return@Factory dataSpec
-            }
-
-            val playback = resolvedPlayback.get() ?: runBlocking(Dispatchers.IO) {
-                val song = database.songEntity(key)
-                InnerTubeXPlayer.playerResponseForPlayback(
-                    videoId = key,
-                    audioQuality = audioQuality,
-                    connectivityManager = connectivityManager,
-                    contentHints = ContentHints(
-                        isExplicit = song?.explicit,
-                        isUploaded = song?.isUploaded,
-                    ),
-                    allowBoundedRange = false,
-                ).getOrElse { err ->
-                    throw ClipExportException(
-                        "Unable to load audio for this track. Download the song or check your connection.",
-                        err,
-                    )
+            val resolvingFactory = ResolvingDataSource.Factory(cacheDataSourceFactory) { dataSpec ->
+                val key = dataSpec.key ?: songId
+                val reqLength = if (dataSpec.length >= 0L) dataSpec.length else 1L
+                if (playerCache.isCached(key, dataSpec.position, reqLength)) {
+                    return@Factory dataSpec
                 }
-            }.also { resolvedPlayback.set(it) }
 
-            val withHeaders = dataSpec
-                .withUri(playback.streamUrl.toUri())
-                .withRequestHeaders(dataSpec.httpRequestHeaders + playback.streamHeaders)
+                val playback = resolvedPlayback.get() ?: runBlocking(Dispatchers.IO) {
+                    val song = database.songEntity(key)
+                    InnerTubeXPlayer.playerResponseForPlayback(
+                        videoId = key,
+                        audioQuality = audioQuality,
+                        connectivityManager = connectivityManager,
+                        contentHints = ContentHints(
+                            isExplicit = song?.explicit,
+                            isUploaded = song?.isUploaded,
+                        ),
+                        allowBoundedRange = false,
+                    ).getOrElse { err ->
+                        throw ClipExportException(
+                            "Unable to resolve audio stream. Download the track or check your connection.",
+                            err,
+                        )
+                    }
+                }.also { resolvedPlayback.set(it) }
 
-            if ((!playback.requireBoundedRange && !playback.useRangeChunks) ||
-                playback.rangeChunkSizeBytes <= 0L
-            ) {
-                withHeaders
-            } else {
-                val boundedLength = if (withHeaders.length == C.LENGTH_UNSET.toLong()) {
-                    playback.rangeChunkSizeBytes
+                val withHeaders = dataSpec
+                    .withUri(playback.streamUrl.toUri())
+                    .withRequestHeaders(dataSpec.httpRequestHeaders + playback.streamHeaders)
+
+                if ((!playback.requireBoundedRange && !playback.useRangeChunks) ||
+                    playback.rangeChunkSizeBytes <= 0L
+                ) {
+                    withHeaders
                 } else {
-                    minOf(withHeaders.length, playback.rangeChunkSizeBytes)
+                    val boundedLength = if (withHeaders.length == C.LENGTH_UNSET.toLong()) {
+                        playback.rangeChunkSizeBytes
+                    } else {
+                        minOf(withHeaders.length, playback.rangeChunkSizeBytes)
+                    }
+                    withHeaders.subrange(0, boundedLength)
                 }
-                withHeaders.subrange(0, boundedLength)
             }
-        }
 
-        val dataSource = resolvingFactory.createDataSource()
-        try {
-            val expectedLength = ContentMetadata.getContentLength(playerCache.getContentMetadata(songId))
-                .takeIf { it > 0L }
-                ?: resolvedPlayback.get()?.format?.contentLength?.takeIf { it > 0L }
+            val dataSource = resolvingFactory.createDataSource()
+            try {
+                FileOutputStream(partFile).use { fos ->
+                    val buffer = ByteArray(64 * 1024)
+                    var offset = 0L
+                    var expectedLength: Long? = ContentMetadata
+                        .getContentLength(playerCache.getContentMetadata(songId))
+                        .takeIf { it > 0L }
 
-            FileOutputStream(outputFile).use { fos ->
-                val buffer = ByteArray(64 * 1024)
-                var offset = 0L
-                while (true) {
-                    val spec = DataSpec.Builder()
-                        .setUri(songId.toUri())
-                        .setKey(songId)
-                        .setPosition(offset)
-                        .setLength(C.LENGTH_UNSET.toLong())
-                        .build()
-                    val openedLen = dataSource.open(spec)
-                    try {
-                        var readInChunk = 0L
-                        while (true) {
-                            val read = dataSource.read(buffer, 0, buffer.size)
-                            if (read == C.RESULT_END_OF_INPUT) break
-                            if (read > 0) {
-                                fos.write(buffer, 0, read)
-                                offset += read
-                                readInChunk += read
+                    while (true) {
+                        val spec = DataSpec.Builder()
+                            .setUri(songId.toUri())
+                            .setKey(songId)
+                            .setPosition(offset)
+                            .setLength(C.LENGTH_UNSET.toLong())
+                            .build()
+                        val openedLen = dataSource.open(spec)
+                        if (expectedLength == null) {
+                            expectedLength = resolvedPlayback.get()?.format?.contentLength?.takeIf { it > 0L }
+                        }
+                        try {
+                            var readInChunk = 0L
+                            while (true) {
+                                val read = dataSource.read(buffer, 0, buffer.size)
+                                if (read == C.RESULT_END_OF_INPUT) break
+                                if (read > 0) {
+                                    fos.write(buffer, 0, read)
+                                    offset += read
+                                    readInChunk += read
+                                }
                             }
+                            if (readInChunk == 0L) break
+                            if (expectedLength != null && offset >= expectedLength) break
+                            if (openedLen != C.LENGTH_UNSET.toLong() && readInChunk >= openedLen && expectedLength == null) {
+                                break
+                            }
+                        } finally {
+                            runCatching { dataSource.close() }
                         }
-                        if (readInChunk == 0L) break
-                        if (expectedLength != null && offset >= expectedLength) break
-                        if (openedLen != C.LENGTH_UNSET.toLong() && readInChunk >= openedLen && expectedLength == null) {
-                            break
-                        }
-                    } finally {
-                        runCatching { dataSource.close() }
+                    }
+                    fos.flush()
+                }
+
+                if (isValidAudioFile(partFile)) {
+                    outputFile.delete()
+                    if (partFile.renameTo(outputFile)) {
+                        return@withContext outputFile
+                    }
+                    partFile.copyTo(outputFile, overwrite = true)
+                    partFile.delete()
+                    if (isValidAudioFile(outputFile)) {
+                        return@withContext outputFile
                     }
                 }
-                fos.flush()
+                lastError = ClipExportException("Downloaded audio stream was incomplete or unreadable.")
+            } catch (e: Throwable) {
+                lastError = e
+            } finally {
+                runCatching { dataSource.close() }
+                partFile.delete()
             }
-        } catch (e: ClipExportException) {
-            outputFile.delete()
-            throw e
-        } catch (e: Exception) {
-            outputFile.delete()
-            throw ClipExportException(
-                "Could not read the song audio. Make sure the track is downloaded or online.",
-                e,
-            )
+
+            val failedPlayback = resolvedPlayback.get()
+            if (failedPlayback != null && attempt < MAX_STREAM_ATTEMPTS - 1) {
+                InnerTubeXPlayer.markStreamClientFailed(songId, failedPlayback.streamClient)
+                runCatching { InnerTubeXPlayer.refreshAfterStreamRejection() }
+            }
+            if (attempt < MAX_STREAM_ATTEMPTS - 1) {
+                delay(220L * (attempt + 1))
+            }
         }
 
-        if (!isValidAudioFile(outputFile)) {
-            outputFile.delete()
-            throw ClipExportException("This track's audio stream is incomplete or unreadable.")
-        }
-        outputFile
+        outputFile.delete()
+        val finalErr = lastError
+        if (finalErr is ClipExportException) throw finalErr
+        throw ClipExportException(
+            "Could not load track audio after retrying. Download the song offline or check your connection.",
+            finalErr,
+        )
     }
 
-    private fun tryCopyFullyCached(cache: Cache, songId: String, outputFile: File): Boolean {
+    private fun tryCopyFullyCached(
+        cache: Cache,
+        songId: String,
+        workDir: File,
+        outputFile: File,
+    ): Boolean {
         val cachedBytes = runCatching { cache.getCachedBytes(songId, 0, Long.MAX_VALUE) }.getOrDefault(0L)
         if (cachedBytes <= 0L) return false
 
@@ -222,13 +268,15 @@ object ClipAudioExtractor {
             .setUpstreamDataSourceFactory(null)
             .createDataSource()
 
+        val partFile = File(workDir, "clip_cache_${songId}.part")
         return try {
+            partFile.delete()
             val spec = DataSpec.Builder()
                 .setUri(songId.toUri())
                 .setKey(songId)
                 .build()
             dataSource.open(spec)
-            FileOutputStream(outputFile).use { fos ->
+            FileOutputStream(partFile).use { fos ->
                 val buffer = ByteArray(64 * 1024)
                 while (true) {
                     val read = dataSource.read(buffer, 0, buffer.size)
@@ -239,34 +287,44 @@ object ClipAudioExtractor {
                 }
                 fos.flush()
             }
-            if (isValidAudioFile(outputFile)) {
-                true
-            } else {
+            if (isValidAudioFile(partFile)) {
                 outputFile.delete()
+                if (partFile.renameTo(outputFile)) {
+                    true
+                } else {
+                    partFile.copyTo(outputFile, overwrite = true)
+                    partFile.delete()
+                    isValidAudioFile(outputFile)
+                }
+            } else {
+                partFile.delete()
                 false
             }
         } catch (_: Exception) {
-            outputFile.delete()
+            partFile.delete()
             false
         } finally {
             runCatching { dataSource.close() }
         }
     }
 
-    private fun isValidAudioFile(file: File): Boolean {
+    internal fun isValidAudioFile(file: File): Boolean {
         if (!file.exists() || file.length() < 1024L) return false
         val extractor = MediaExtractor()
         return try {
             extractor.setDataSource(file.absolutePath)
-            var hasAudio = false
+            var audioTrack = -1
             for (i in 0 until extractor.trackCount) {
                 val mime = extractor.getTrackFormat(i).getString(MediaFormat.KEY_MIME) ?: continue
                 if (mime.startsWith("audio/")) {
-                    hasAudio = true
+                    audioTrack = i
                     break
                 }
             }
-            hasAudio
+            if (audioTrack < 0) return false
+            extractor.selectTrack(audioTrack)
+            val probeBuffer = ByteBuffer.allocate(64 * 1024)
+            extractor.readSampleData(probeBuffer, 0) > 0
         } catch (_: Exception) {
             false
         } finally {

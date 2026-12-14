@@ -5,7 +5,7 @@ import com.metrolist.music.clip.model.ClipFrameStyle
 import com.metrolist.music.clip.model.ClipThemeAudioProfile
 
 /**
- * Exhaustive theme-to-audio mapping ensuring all 82 Clip Studio themes retain their authentic
+ * Exhaustive theme-to-audio mapping ensuring all 142 Clip Studio themes retain their authentic
  * aesthetic temperament while reacting naturally to bass, vocals/mids, treble, and beat transients.
  */
 internal object ClipThemeAudioProfileRegistry {
@@ -156,6 +156,20 @@ internal object ClipThemeAudioProfileRegistry {
         ClipFrameStyle.VAPOR_PALM_RESORT -> luminous(bass = 1.08f, mid = 1.04f, treble = 1.12f, punch = 1.04f, glow = 1.18f, motion = 0.98f)
         ClipFrameStyle.CHROME_STADIUM_JUMBO -> luminous(bass = 1.28f, mid = 1.06f, treble = 1.22f, punch = 1.30f, glow = 1.24f, motion = 1.16f)
         ClipFrameStyle.STORM_LIGHTNING_MONO -> atmosphericDrift(bass = 1.10f, mid = 1.04f, treble = 1.26f, punch = 1.22f, glow = 1.18f, motion = 1.04f)
+
+        // ── New 12 Avant-Garde, Architectural, Print & Analog Hi-Fi Themes (131..142) ──────────
+        ClipFrameStyle.OBSIDIAN_ECLIPSE_RING -> luminous(bass = 1.24f, mid = 1.06f, treble = 1.14f, punch = 1.20f, glow = 1.26f, motion = 1.06f)
+        ClipFrameStyle.KINETIC_SWISS_TYPE_RED -> editorialTactile(bass = 1.14f, mid = 1.04f, treble = 1.02f, punch = 1.24f, glow = 0.56f, motion = 1.10f)
+        ClipFrameStyle.CYBER_MECHA_COCKPIT_V2 -> luminous(bass = 1.18f, mid = 1.10f, treble = 1.24f, punch = 1.22f, glow = 1.18f, motion = 1.10f)
+        ClipFrameStyle.LIQUID_AMBER_LAVA -> warmBreathe(bass = 1.02f, mid = 1.14f, treble = 1.00f, punch = 0.90f, glow = 1.20f, motion = 0.94f)
+        ClipFrameStyle.AURORA_CRYSTAL_CATHEDRAL -> warmBreathe(bass = 0.90f, mid = 1.16f, treble = 1.18f, punch = 0.84f, glow = 1.22f, motion = 0.88f)
+        ClipFrameStyle.RISO_PUNK_COLLAGE -> editorialTactile(bass = 1.18f, mid = 1.06f, treble = 1.12f, punch = 1.26f, glow = 0.62f, motion = 1.08f)
+        ClipFrameStyle.ANALOG_VU_CONSOLE -> analogMechanical(bass = 1.16f, mid = 1.12f, treble = 1.02f, punch = 1.16f, glow = 1.04f, motion = 1.08f)
+        ClipFrameStyle.TOKYO_MIDNIGHT_RAIN_CAR -> atmosphericDrift(bass = 0.92f, mid = 1.10f, treble = 1.14f, punch = 0.86f, glow = 1.10f, motion = 0.84f)
+        ClipFrameStyle.VELVET_OPERA_STAGE -> warmBreathe(bass = 0.94f, mid = 1.18f, treble = 1.04f, punch = 0.90f, glow = 1.18f, motion = 0.86f)
+        ClipFrameStyle.HOLO_SPHERE_MATRIX -> luminous(bass = 1.20f, mid = 1.04f, treble = 1.28f, punch = 1.20f, glow = 1.24f, motion = 1.14f)
+        ClipFrameStyle.BOTANICAL_GOLD_PRESS -> editorialTactile(bass = 0.78f, mid = 1.08f, treble = 0.96f, punch = 0.76f, glow = 0.72f, motion = 0.78f)
+        ClipFrameStyle.RETRO_CASSETTE_DECK_HI_FI -> analogMechanical(bass = 1.12f, mid = 1.08f, treble = 1.00f, punch = 1.10f, glow = 0.98f, motion = 1.10f)
     }
 
     private fun luminous(

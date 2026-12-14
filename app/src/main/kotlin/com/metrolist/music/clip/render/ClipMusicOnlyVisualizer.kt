@@ -354,6 +354,31 @@ internal object ClipMusicOnlyVisualizer {
             },
         )
 
+        val barGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val barRect = RectF()
+        val glowRect = RectF()
+
+        // Drop-reactive radial pulse behind equalizer centerline
+        if (reactive.dropIntensity > 0.25f || reactive.beatPulse > 0.55f) {
+            val haloStrength = maxOf(reactive.dropIntensity, (reactive.beatPulse - 0.55f) * 1.4f).coerceIn(0f, 1f)
+            val haloR = maxVizW * (0.28f + 0.14f * haloStrength)
+            canvas.drawCircle(
+                bounds.centerX(),
+                centerAxisY,
+                haloR,
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    shader = RadialGradient(
+                        bounds.centerX(),
+                        centerAxisY,
+                        haloR,
+                        intArrayOf(withAlpha(accent, (36 * haloStrength).toInt().coerceIn(8, 52)), 0x00000000),
+                        null,
+                        Shader.TileMode.CLAMP,
+                    )
+                },
+            )
+        }
+
         for (i in 0 until barCount) {
             val norm = i.toFloat() / (barCount - 1).coerceAtLeast(1)
             val bandEnergy = sampleInterpolatedBand(reactive.bands, norm)
@@ -380,9 +405,11 @@ internal object ClipMusicOnlyVisualizer {
                 }
             } else {
                 if (isGlowStyle && isPlayed) {
-                    barPaint.setShadowLayer((8f + 6f * reactive.accentPulse) * scale, 0f, 0f, accent)
-                } else {
-                    barPaint.clearShadowLayer()
+                    val expand = (2.5f + 2.2f * reactive.accentPulse) * scale
+                    glowRect.set(bx - expand, centerAxisY - amplitude - expand, bx + barW + expand, centerAxisY + amplitude + expand)
+                    barGlowPaint.color = accent
+                    barGlowPaint.alpha = (44 + (38 * reactive.accentPulse).toInt()).coerceIn(24, 96)
+                    canvas.drawRoundRect(glowRect, (barW + expand) * 0.5f, (barW + expand) * 0.5f, barGlowPaint)
                 }
                 barPaint.shader = LinearGradient(
                     bx,
@@ -397,8 +424,8 @@ internal object ClipMusicOnlyVisualizer {
                     null,
                     Shader.TileMode.CLAMP,
                 )
-                val topRect = RectF(bx, centerAxisY - amplitude, bx + barW, centerAxisY + amplitude)
-                canvas.drawRoundRect(topRect, barW / 2f, barW / 2f, barPaint)
+                barRect.set(bx, centerAxisY - amplitude, bx + barW, centerAxisY + amplitude)
+                canvas.drawRoundRect(barRect, barW / 2f, barW / 2f, barPaint)
 
                 val peakGap = (4f + 6f * beat) * scale
                 val peakY = (centerAxisY - amplitude - peakGap).coerceAtLeast(cursorTop + 2f * scale)
@@ -408,7 +435,6 @@ internal object ClipMusicOnlyVisualizer {
             }
         }
         barPaint.shader = null
-        barPaint.clearShadowLayer()
 
         // 5. Sleek glowing progress bar + beat-synced playhead orb + clean timestamps
         val trackTop = (vizBottom + 10f * scale).coerceAtMost(bounds.bottom - 36f * scale)
@@ -451,10 +477,19 @@ internal object ClipMusicOnlyVisualizer {
         canvas.drawCircle(
             fillRight,
             orbCy,
-            orbR * (1.45f + 0.55f * beat),
+            orbR * (1.75f + 0.65f * beat),
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = accent
-                alpha = (68 + (65 * beat).toInt()).coerceIn(45, 160)
+                alpha = (46 + (48 * beat).toInt()).coerceIn(32, 125)
+            },
+        )
+        canvas.drawCircle(
+            fillRight,
+            orbCy,
+            orbR * (1.28f + 0.30f * beat),
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = accent
+                alpha = (95 + (75 * beat).toInt()).coerceIn(70, 190)
             },
         )
         canvas.drawCircle(
@@ -463,7 +498,6 @@ internal object ClipMusicOnlyVisualizer {
             orbR * (1f + 0.14f * beat),
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = highlight
-                if (!isPixel) setShadowLayer((8f + 6f * beat) * scale, 0f, 0f, accent)
             },
         )
 

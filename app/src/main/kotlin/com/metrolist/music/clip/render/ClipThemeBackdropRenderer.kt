@@ -162,6 +162,19 @@ internal object ClipThemeBackdropRenderer {
             ClipFrameStyle.VAPOR_PALM_RESORT -> ClipFutureKineticRenderers.drawVaporPalmResort(canvas, w, h, scale, input, timeMs, typeface)
             ClipFrameStyle.CHROME_STADIUM_JUMBO -> ClipFutureKineticRenderers.drawChromeStadiumJumbo(canvas, w, h, scale, input, timeMs, typeface)
             ClipFrameStyle.STORM_LIGHTNING_MONO -> ClipFutureKineticRenderers.drawStormLightningMono(canvas, w, h, scale, input, timeMs, typeface)
+
+            ClipFrameStyle.OBSIDIAN_ECLIPSE_RING -> ClipAvantGardeRenderers.drawObsidianEclipseRing(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.KINETIC_SWISS_TYPE_RED -> ClipAvantGardeRenderers.drawKineticSwissTypeRed(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.CYBER_MECHA_COCKPIT_V2 -> ClipAvantGardeRenderers.drawCyberMechaCockpitV2(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.LIQUID_AMBER_LAVA -> ClipAvantGardeRenderers.drawLiquidAmberLava(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.AURORA_CRYSTAL_CATHEDRAL -> ClipAvantGardeRenderers.drawAuroraCrystalCathedral(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.RISO_PUNK_COLLAGE -> ClipAvantGardeRenderers.drawRisoPunkCollage(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.ANALOG_VU_CONSOLE -> ClipAvantGardeRenderers.drawAnalogVuConsole(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.TOKYO_MIDNIGHT_RAIN_CAR -> ClipAvantGardeRenderers.drawTokyoMidnightRainCar(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.VELVET_OPERA_STAGE -> ClipAvantGardeRenderers.drawVelvetOperaStage(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.HOLO_SPHERE_MATRIX -> ClipAvantGardeRenderers.drawHoloSphereMatrix(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.BOTANICAL_GOLD_PRESS -> ClipAvantGardeRenderers.drawBotanicalGoldPress(canvas, w, h, scale, input, timeMs, typeface)
+            ClipFrameStyle.RETRO_CASSETTE_DECK_HI_FI -> ClipAvantGardeRenderers.drawRetroCassetteDeckHiFi(canvas, w, h, scale, input, timeMs, typeface)
         }
 
         drawThemeNativeAudioAtmosphere(
@@ -214,9 +227,25 @@ internal object ClipThemeBackdropRenderer {
                     )
                 }
                 canvas.drawCircle(cx, cy, radius, p)
+                if (reactive.dropIntensity > 0.2f || reactive.beatPulse > 0.45f) {
+                    val cornerAlpha = ((reactive.beatPulse * 48f + reactive.dropIntensity * 60f).toInt()).coerceIn(12, 95)
+                    val cornerP = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                        color = accent
+                        alpha = cornerAlpha
+                        style = android.graphics.Paint.Style.STROKE
+                        strokeWidth = 2.2f * scale
+                    }
+                    val pad = 10f * scale
+                    val arm = 18f * scale
+                    val cb = region.contentBounds
+                    canvas.drawLine(cb.left + pad, cb.top + pad + arm, cb.left + pad, cb.top + pad, cornerP)
+                    canvas.drawLine(cb.left + pad, cb.top + pad, cb.left + pad + arm, cb.top + pad, cornerP)
+                    canvas.drawLine(cb.right - pad - arm, cb.bottom - pad, cb.right - pad, cb.bottom - pad, cornerP)
+                    canvas.drawLine(cb.right - pad, cb.bottom - pad, cb.right - pad, cb.bottom - pad - arm, cornerP)
+                }
             }
             com.metrolist.music.clip.model.AudioReactivityMode.WARM_BREATHE -> {
-                // Soft vocal warmth aura that gently swells with sustained mids & presence
+                // Soft vocal warmth aura + gentle stage warmth gradient on dark stages
                 if (stageIsDark) {
                     val radius = maxOf(w, h) * (0.46f + 0.10f * reactive.mid + 0.06f * reactive.presence)
                     val alphaCenter = (12 + (26 * reactive.accentPulse).toInt() + (10 * reactive.sectionEnergy).toInt()).coerceIn(8, 52)
@@ -231,10 +260,20 @@ internal object ClipThemeBackdropRenderer {
                         )
                     }
                     canvas.drawCircle(cx, cy, radius, p)
+                    val stageTopAlpha = (8 + (18 * reactive.presence).toInt()).coerceIn(6, 30)
+                    val stageP = android.graphics.Paint().apply {
+                        shader = android.graphics.LinearGradient(
+                            0f, region.contentBounds.top, 0f, region.contentBounds.bottom,
+                            intArrayOf((accent and 0x00FFFFFF) or (stageTopAlpha shl 24), 0x00000000, (highlight and 0x00FFFFFF) or ((stageTopAlpha / 2) shl 24)),
+                            null,
+                            android.graphics.Shader.TileMode.CLAMP,
+                        )
+                    }
+                    canvas.drawRect(region.contentBounds, stageP)
                 }
             }
             com.metrolist.music.clip.model.AudioReactivityMode.ATMOSPHERIC_DRIFT -> {
-                // Delicate atmospheric shimmer around lyrics without overwhelming moody tones
+                // Delicate atmospheric shimmer + cool perimeter shimmer around lyric region on dark stages
                 if (stageIsDark) {
                     val radius = maxOf(w, h) * (0.40f + 0.08f * reactive.energy)
                     val alphaCenter = (10 + (20 * reactive.intensity).toInt()).coerceIn(8, 36)
@@ -249,10 +288,18 @@ internal object ClipThemeBackdropRenderer {
                         )
                     }
                     canvas.drawCircle(cx, cy, radius, p)
+                    val ringAlpha = (16 + (28 * reactive.brightness).toInt()).coerceIn(10, 48)
+                    val ringP = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                        color = highlight
+                        alpha = ringAlpha
+                        style = android.graphics.Paint.Style.STROKE
+                        strokeWidth = 1.4f * scale
+                    }
+                    canvas.drawCircle(cx, cy, minOf(region.contentBounds.width(), region.contentBounds.height()) * (0.36f + 0.04f * reactive.energy), ringP)
                 }
             }
             com.metrolist.music.clip.model.AudioReactivityMode.ANALOG_MECHANICAL -> {
-                // Subtle warm lamp/meter resonance bar along bottom of content region
+                // Warm lamp/meter stereo resonance rails along bottom of content region
                 val barW = region.contentBounds.width() * 0.42f
                 val activeW = barW * reactive.energy
                 val y = region.contentBounds.bottom - 3f * scale
@@ -266,6 +313,16 @@ internal object ClipThemeBackdropRenderer {
                 canvas.drawLine(x0, y, x0 + barW, y, trackP)
                 trackP.alpha = (110 + (120 * reactive.beatPulse).toInt()).coerceIn(80, 235)
                 canvas.drawLine(x0, y, x0 + activeW, y, trackP)
+                // Twin stereo calibration ticks
+                val tickP = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                    color = highlight
+                    alpha = (45 + (70 * reactive.treble).toInt()).coerceIn(35, 130)
+                    strokeWidth = 1.4f * scale
+                }
+                for (t in 0..4) {
+                    val tx = x0 + barW * (t / 4f)
+                    canvas.drawLine(tx, y - 4f * scale, tx, y + 4f * scale, tickP)
+                }
             }
             com.metrolist.music.clip.model.AudioReactivityMode.PIXEL_STEPPED -> {
                 // Crisp stepped LCD spectrum pips tucked cleanly along bottom content margin
@@ -285,15 +342,18 @@ internal object ClipThemeBackdropRenderer {
                 }
             }
             com.metrolist.music.clip.model.AudioReactivityMode.EDITORIAL_TACTILE -> {
-                // Editorial registration hairline rule pulsing delicately with vocal/beat cadence
+                // Twin opposing editorial registration hairline rules pulsing delicately with beat cadence
                 val halfSpan = region.contentBounds.width() * (0.12f + 0.16f * reactive.intensity)
-                val y = region.lyricBounds.bottom - 2f * scale
+                val yBottom = region.lyricBounds.bottom - 2f * scale
+                val yTop = region.lyricBounds.top + 2f * scale
                 val ruleP = android.graphics.Paint().apply {
                     color = accent
                     alpha = (60 + (90 * reactive.beatPulse).toInt()).coerceIn(40, 175)
                     strokeWidth = 2f * scale
                 }
-                canvas.drawLine(cx - halfSpan, y, cx + halfSpan, y, ruleP)
+                canvas.drawLine(cx - halfSpan, yBottom, cx + halfSpan, yBottom, ruleP)
+                ruleP.alpha = (ruleP.alpha * 0.55f).toInt().coerceIn(24, 110)
+                canvas.drawLine(cx - halfSpan * 0.6f, yTop, cx + halfSpan * 0.6f, yTop, ruleP)
             }
         }
     }

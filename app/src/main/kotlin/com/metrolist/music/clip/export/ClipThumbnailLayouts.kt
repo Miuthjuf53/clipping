@@ -11,6 +11,7 @@ import android.graphics.Shader
 import android.graphics.Typeface
 import com.metrolist.music.clip.model.ClipBackgroundStyle
 import com.metrolist.music.clip.model.ClipRenderInput
+import com.metrolist.music.clip.model.ClipThumbnailPaletteMode
 import com.metrolist.music.clip.model.ClipThumbnailStyle
 import com.metrolist.music.clip.render.ClipCoverShape
 import com.metrolist.music.clip.render.ClipDepth3dEffects
@@ -26,6 +27,7 @@ internal object ClipThumbnailLayouts {
         scale: Float,
         input: ClipRenderInput,
         typeface: Typeface,
+        previewTimeMs: Long = input.clipStartMs,
     ) {
         val spec = resolvePosterSpec(input)
         drawPromotionalBackdrop(canvas, w, h, scale, input, spec)
@@ -48,6 +50,10 @@ internal object ClipThumbnailLayouts {
             ClipThumbnailStyle.CYBER_HUD_BROADCAST -> ClipThumbnailExtendedLayouts.drawCyberHudBroadcast(canvas, w, h, scale, input, spec, typeface)
             ClipThumbnailStyle.COLLAGE_DIAGONAL_STRIP -> ClipThumbnailExtendedLayouts.drawCollageDiagonalStrip(canvas, w, h, scale, input, spec, typeface)
             ClipThumbnailStyle.MINIMAL_LUXE_GALLERY -> ClipThumbnailExtendedLayouts.drawMinimalLuxeGallery(canvas, w, h, scale, input, spec, typeface)
+            ClipThumbnailStyle.FULL_BLEED_CINEMA -> ClipThumbnailCinemaLayouts.drawFullBleedCinemaStage(canvas, w, h, scale, input, spec, typeface)
+            ClipThumbnailStyle.DUOTONE_COVER_SPLIT -> ClipThumbnailCinemaLayouts.drawDuotoneCoverSplit(canvas, w, h, scale, input, spec, typeface)
+            ClipThumbnailStyle.VINYL_PEEK_CLOSEUP -> ClipThumbnailCinemaLayouts.drawVinylPeekCloseup(canvas, w, h, scale, input, spec, typeface)
+            ClipThumbnailStyle.LYRIC_QUOTE_POSTER -> ClipThumbnailCinemaLayouts.drawLyricQuotePoster(canvas, w, h, scale, input, spec, typeface, previewTimeMs)
         }
 
         ClipThumbnailThemeDecorator.drawForegroundThemeFrame(canvas, w, h, scale, input, spec, typeface)
@@ -62,10 +68,39 @@ internal object ClipThumbnailLayouts {
             ClipThumbnailThemeDecorator.defaultThumbnailStyleFor(frameStyle, input.theme.mood)
         }
 
-        val bgPrimary = input.effectiveBgPrimary
-        val bgSecondary = input.effectiveBgSecondary
-        val rawAccent = input.effectiveAccentColor
-        val lightBg = ClipThumbnailKit.isColorLight(ClipThumbnailKit.blendColors(bgPrimary, bgSecondary, 0.5f)) &&
+        val themeBg1 = input.effectiveBgPrimary
+        val themeBg2 = input.effectiveBgSecondary
+        val themeAccent = input.effectiveAccentColor
+        val palette = ClipCoverPaletteExtractor.extract(
+            bitmap = input.coverArt,
+            fallbackAccent = themeAccent,
+            fallbackBgPrimary = themeBg1,
+            fallbackBgSecondary = themeBg2,
+        )
+
+        val bgPrimary: Int
+        val bgSecondary: Int
+        val rawAccent: Int
+        when (input.customization.thumbnailPaletteMode) {
+            ClipThumbnailPaletteMode.THEME_MATCHED -> {
+                bgPrimary = themeBg1
+                bgSecondary = themeBg2
+                rawAccent = themeAccent
+            }
+            ClipThumbnailPaletteMode.COVER_ADAPTIVE -> {
+                bgPrimary = ClipThumbnailKit.blendColors(themeBg1, palette.deepShadow, 0.56f)
+                bgSecondary = ClipThumbnailKit.blendColors(themeBg2, ClipCoverPaletteExtractor.darkenForStage(palette.dominant, 0.24f), 0.52f)
+                rawAccent = ClipThumbnailKit.blendColors(themeAccent, palette.vibrant, 0.68f)
+            }
+            ClipThumbnailPaletteMode.CINEMA_CONTRAST -> {
+                bgPrimary = ClipThumbnailKit.blendColors(0xFF060810.toInt(), palette.deepShadow, 0.40f)
+                bgSecondary = ClipThumbnailKit.blendColors(0xFF0E1426.toInt(), palette.dominant, 0.24f)
+                rawAccent = palette.vibrant
+            }
+        }
+
+        val lightBg = input.customization.thumbnailPaletteMode != ClipThumbnailPaletteMode.CINEMA_CONTRAST &&
+            ClipThumbnailKit.isColorLight(ClipThumbnailKit.blendColors(bgPrimary, bgSecondary, 0.5f)) &&
             input.customization.backgroundStyle != ClipBackgroundStyle.ALBUM_BLUR
 
         val inkPrimary = if (input.customization.customPrimaryTextColor != null) {
@@ -96,6 +131,7 @@ internal object ClipThumbnailLayouts {
             coverFilter = ClipThumbnailThemeDecorator.coverFilterFor(frameStyle),
             motif = ClipThumbnailThemeDecorator.motifFor(frameStyle),
             ornament = ClipThumbnailThemeDecorator.cornerOrnamentFor(frameStyle),
+            coverPalette = palette,
         )
     }
 
@@ -246,9 +282,10 @@ internal object ClipThumbnailLayouts {
         val textW = (w - marginX - textLeft).coerceAtLeast(220f * scale)
         var cursorY = 66f * scale
 
-        cursorY = ClipThumbnailKit.drawChannelSignatureHeader(canvas, textLeft, cursorY, textW, scale, input, spec, typeface) + 22f * scale
-        cursorY = ClipThumbnailKit.drawHeadlineTitleBlock(canvas, textLeft, cursorY, textW, scale, input, spec, typeface, maxLines = 2, startSizeSp = 74f) + 14f * scale
-        cursorY = ClipThumbnailKit.drawArtistAndAlbumBlock(canvas, textLeft, cursorY, textW, scale, input, spec, typeface) + 20f * scale
+        cursorY = ClipThumbnailKit.drawChannelSignatureHeader(canvas, textLeft, cursorY, textW, scale, input, spec, typeface) + 18f * scale
+        cursorY = ClipThumbnailKit.drawHookKickerBadge(canvas, textLeft, cursorY, textW, scale, input, spec, typeface) + 14f * scale
+        cursorY = ClipThumbnailKit.drawHeadlineTitleBlock(canvas, textLeft, cursorY, textW, scale, input, spec, typeface, maxLines = 2, startSizeSp = 74f) + 12f * scale
+        cursorY = ClipThumbnailKit.drawArtistAndAlbumBlock(canvas, textLeft, cursorY, textW, scale, input, spec, typeface) + 16f * scale
         ClipThumbnailKit.drawDetailBadgesRow(canvas, textLeft, cursorY, textW, scale, input, spec, typeface)
 
         ClipThumbnailThemeDecorator.drawThumbnailSpectrumStrip(
@@ -258,6 +295,7 @@ internal object ClipThumbnailLayouts {
             spec = spec,
             barCount = 22,
             alphaBoost = 190,
+            enabled = input.customization.thumbnailShowSpectrum,
         )
     }
 
@@ -396,6 +434,7 @@ internal object ClipThumbnailLayouts {
             spec = spec,
             barCount = 16,
             alphaBoost = 190,
+            enabled = input.customization.thumbnailShowSpectrum,
         )
     }
 
@@ -535,6 +574,7 @@ internal object ClipThumbnailLayouts {
             spec = spec,
             barCount = 14,
             alphaBoost = 200,
+            enabled = input.customization.thumbnailShowSpectrum,
         )
     }
 
@@ -766,6 +806,17 @@ internal object ClipThumbnailLayouts {
                 )
             },
         )
+        // Dual-pass crisp neon glow seam (zero CPU BlurMaskFilter)
+        canvas.drawLine(
+            splitTopX,
+            0f,
+            splitBotX,
+            h,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = (spec.accent and 0x00FFFFFF) or 0x52000000
+                strokeWidth = 14f * scale
+            },
+        )
         canvas.drawLine(
             splitTopX,
             0f,
@@ -774,7 +825,6 @@ internal object ClipThumbnailLayouts {
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = spec.accent
                 strokeWidth = 4.2f * scale
-                setShadowLayer(14f * scale, 0f, 0f, spec.accent)
             },
         )
 
@@ -800,10 +850,11 @@ internal object ClipThumbnailLayouts {
         )
 
         val textW = (splitBotX - marginX - 24f * scale).coerceAtLeast(240f * scale)
-        var cy = 66f * scale
-        cy = ClipThumbnailKit.drawChannelSignatureHeader(canvas, marginX, cy, textW, scale, input, spec, typeface) + 24f * scale
-        cy = ClipThumbnailKit.drawHeadlineTitleBlock(canvas, marginX, cy, textW, scale, input, spec, typeface, maxLines = 2, startSizeSp = 76f) + 16f * scale
-        cy = ClipThumbnailKit.drawArtistAndAlbumBlock(canvas, marginX, cy, textW, scale, input, spec, typeface) + 22f * scale
+        var cy = 62f * scale
+        cy = ClipThumbnailKit.drawChannelSignatureHeader(canvas, marginX, cy, textW, scale, input, spec, typeface) + 18f * scale
+        cy = ClipThumbnailKit.drawHookKickerBadge(canvas, marginX, cy, textW, scale, input, spec, typeface) + 14f * scale
+        cy = ClipThumbnailKit.drawHeadlineTitleBlock(canvas, marginX, cy, textW, scale, input, spec, typeface, maxLines = 2, startSizeSp = 76f) + 14f * scale
+        cy = ClipThumbnailKit.drawArtistAndAlbumBlock(canvas, marginX, cy, textW, scale, input, spec, typeface) + 18f * scale
         ClipThumbnailKit.drawDetailBadgesRow(canvas, marginX, cy, textW, scale, input, spec, typeface)
 
         ClipThumbnailThemeDecorator.drawThumbnailSpectrumStrip(
@@ -813,6 +864,7 @@ internal object ClipThumbnailLayouts {
             spec = spec,
             barCount = 18,
             alphaBoost = 210,
+            enabled = input.customization.thumbnailShowSpectrum,
         )
     }
 }

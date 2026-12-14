@@ -138,11 +138,49 @@ internal data class ClipContentRegion(
 
 internal object ClipRenderPrimitives {
 
+    internal class SharedExportAssets(
+        val blurBgKey: Long,
+        val blurBgBitmap: Bitmap?,
+    ) {
+        fun release() {
+            blurBgBitmap?.takeIf { !it.isRecycled }?.recycle()
+        }
+    }
+
+    fun prepareSharedExportAssets(
+        input: ClipRenderInput,
+        width: Int,
+        height: Int,
+    ): SharedExportAssets {
+        if (input.customization.backgroundStyle != ClipBackgroundStyle.ALBUM_BLUR) {
+            return SharedExportAssets(0L, null)
+        }
+        val bitmap = input.blurredCoverArt ?: input.coverArt
+        if (bitmap == null || bitmap.isRecycled || width <= 0 || height <= 0) {
+            return SharedExportAssets(0L, null)
+        }
+        val scrimAlpha = 148
+        val key = (System.identityHashCode(bitmap).toLong() shl 32) xor
+            ((width.toLong() and 0xFFFF) shl 16) xor (height.toLong() and 0xFFFF) xor scrimAlpha.toLong()
+        val baked = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val c = Canvas(baked)
+        drawBitmapCenterCropRaw(
+            c,
+            bitmap,
+            RectF(0f, 0f, width.toFloat(), height.toFloat()),
+            Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG),
+        )
+        c.drawColor(Color.argb(scrimAlpha, 10, 12, 18))
+        return SharedExportAssets(key, baked)
+    }
+
     /**
      * Thread-scoped pre-scaled bitmap & shader cache used during offline video export so
      * 1080p 60fps rendering avoids scaling large cover/blurred bitmaps 1,800+ times.
      */
-    internal class ExportRenderCache {
+    internal class ExportRenderCache(
+        private val sharedAssets: SharedExportAssets? = null,
+    ) {
         private var cachedBgKey: Long = 0L
         private var cachedBgBitmap: Bitmap? = null
         private val coverScaledCache = LinkedHashMap<String, Bitmap>(6, 0.75f, true)
@@ -156,6 +194,10 @@ internal object ClipRenderPrimitives {
             if (w <= 0 || h <= 0 || src.isRecycled) return null
             val key = (System.identityHashCode(src).toLong() shl 32) xor
                 ((w.toLong() and 0xFFFF) shl 16) xor (h.toLong() and 0xFFFF) xor scrimAlpha.toLong()
+            val shared = sharedAssets?.blurBgBitmap
+            if (shared != null && !shared.isRecycled && sharedAssets.blurBgKey == key) {
+                return shared
+            }
             val existing = cachedBgBitmap
             if (existing != null && !existing.isRecycled && cachedBgKey == key) {
                 return existing
@@ -211,10 +253,10 @@ internal object ClipRenderPrimitives {
     }
 
     private val activeExportCache = ThreadLocal<ExportRenderCache?>()
-    private val coverFilterCache = java.util.EnumMap<ClipCoverFilter, ColorMatrixColorFilter>(ClipCoverFilter::class.java)
+    private val coverFilterCache = java.util.concurrent.ConcurrentHashMap<ClipCoverFilter, ColorMatrixColorFilter>()
 
-    fun beginExportFrameCache(): ExportRenderCache {
-        val cache = ExportRenderCache()
+    fun beginExportFrameCache(sharedAssets: SharedExportAssets? = null): ExportRenderCache {
+        val cache = ExportRenderCache(sharedAssets)
         activeExportCache.set(cache)
         return cache
     }
@@ -222,6 +264,60 @@ internal object ClipRenderPrimitives {
     fun endExportFrameCache(cache: ExportRenderCache?) {
         activeExportCache.remove()
         cache?.clear()
+    }
+
+    /**
+     * Fast hardware- and software-friendly text shadow / neon bloom helper that avoids expensive
+     * CPU Skia Gaussian BlurMaskFilter passes during 60fps Canvas rendering.
+     */
+    fun drawTextWithFastShadow(
+        canvas: Canvas,
+        text: String,
+        x: Float,
+        y: Float,
+        paint: Paint,
+        shadowColor: Int?,
+        dyPx: Float = 0f,
+        dxPx: Float = 0f,
+        glowColor: Int? = null,
+        glowRadiusPx: Float = 0f,
+    ) {
+        val savedColor = paint.color
+        val savedAlpha = paint.alpha
+        val savedStyle = paint.style
+        val savedStroke = paint.strokeWidth
+        val savedJoin = paint.strokeJoin
+
+        if (glowColor != null && glowRadiusPx > 0.5f) {
+            val alphaFrac = savedAlpha / 255f
+            paint.style = Paint.Style.STROKE
+            paint.strokeJoin = Paint.Join.ROUND
+            paint.color = glowColor
+            paint.alpha = (46 * alphaFrac).toInt().coerceIn(8, 110)
+            paint.strokeWidth = glowRadiusPx * 0.55f
+            canvas.drawText(text, x, y, paint)
+
+            paint.alpha = (95 * alphaFrac).toInt().coerceIn(14, 155)
+            paint.strokeWidth = glowRadiusPx * 0.24f
+            canvas.drawText(text, x, y, paint)
+
+            paint.style = savedStyle
+            paint.strokeWidth = savedStroke
+            paint.strokeJoin = savedJoin
+            paint.color = savedColor
+            paint.alpha = savedAlpha
+        } else if (shadowColor != null) {
+            val baseAlpha = Color.alpha(shadowColor)
+            val scaledAlpha = ((baseAlpha * savedAlpha) / 255).coerceIn(18, 225)
+            paint.style = Paint.Style.FILL
+            paint.color = (shadowColor and 0x00FFFFFF) or (scaledAlpha shl 24)
+            canvas.drawText(text, x + dxPx, y + dyPx, paint)
+            paint.style = savedStyle
+            paint.color = savedColor
+            paint.alpha = savedAlpha
+        }
+
+        canvas.drawText(text, x, y, paint)
     }
 
     fun drawBackgroundBase(
@@ -334,7 +430,10 @@ internal object ClipRenderPrimitives {
         com.metrolist.music.clip.model.ClipFrameStyle.LOVE_LETTER_WAX,
         com.metrolist.music.clip.model.ClipFrameStyle.SWISS_KINETIC_POSTER,
         com.metrolist.music.clip.model.ClipFrameStyle.PARISIAN_CAFE_JOURNAL,
-        com.metrolist.music.clip.model.ClipFrameStyle.MONOCHROME_ZINE_PRESS -> false
+        com.metrolist.music.clip.model.ClipFrameStyle.MONOCHROME_ZINE_PRESS,
+        com.metrolist.music.clip.model.ClipFrameStyle.KINETIC_SWISS_TYPE_RED,
+        com.metrolist.music.clip.model.ClipFrameStyle.RISO_PUNK_COLLAGE,
+        com.metrolist.music.clip.model.ClipFrameStyle.BOTANICAL_GOLD_PRESS -> false
 
         // Themes rendering lyrics inside an opaque dark bezel / chassis / studio deck
         com.metrolist.music.clip.model.ClipFrameStyle.CRT_CABINET,
@@ -387,7 +486,16 @@ internal object ClipRenderPrimitives {
         com.metrolist.music.clip.model.ClipFrameStyle.AMBER_TAPE_REEL_70S,
         com.metrolist.music.clip.model.ClipFrameStyle.CELESTIAL_ORRERY_BLUE,
         com.metrolist.music.clip.model.ClipFrameStyle.CHROME_STADIUM_JUMBO,
-        com.metrolist.music.clip.model.ClipFrameStyle.STORM_LIGHTNING_MONO -> true
+        com.metrolist.music.clip.model.ClipFrameStyle.STORM_LIGHTNING_MONO,
+        com.metrolist.music.clip.model.ClipFrameStyle.OBSIDIAN_ECLIPSE_RING,
+        com.metrolist.music.clip.model.ClipFrameStyle.CYBER_MECHA_COCKPIT_V2,
+        com.metrolist.music.clip.model.ClipFrameStyle.LIQUID_AMBER_LAVA,
+        com.metrolist.music.clip.model.ClipFrameStyle.AURORA_CRYSTAL_CATHEDRAL,
+        com.metrolist.music.clip.model.ClipFrameStyle.ANALOG_VU_CONSOLE,
+        com.metrolist.music.clip.model.ClipFrameStyle.TOKYO_MIDNIGHT_RAIN_CAR,
+        com.metrolist.music.clip.model.ClipFrameStyle.VELVET_OPERA_STAGE,
+        com.metrolist.music.clip.model.ClipFrameStyle.HOLO_SPHERE_MATRIX,
+        com.metrolist.music.clip.model.ClipFrameStyle.RETRO_CASSETTE_DECK_HI_FI -> true
 
         // Borderless themes render directly over the chosen background
         else -> isBackgroundDark(input)
@@ -439,8 +547,8 @@ internal object ClipRenderPrimitives {
         if (filter == ClipCoverFilter.NONE) return null
         coverFilterCache[filter]?.let { return it }
         val built = buildCoverFilter(filter) ?: return null
-        coverFilterCache[filter] = built
-        return built
+        coverFilterCache.putIfAbsent(filter, built)
+        return coverFilterCache[filter] ?: built
     }
 
     private fun buildCoverFilter(filter: ClipCoverFilter): ColorMatrixColorFilter? {
