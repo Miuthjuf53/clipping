@@ -6,20 +6,25 @@ import android.graphics.Color
 import androidx.test.core.app.ApplicationProvider
 import com.metrolist.music.clip.model.AspectRatioOption
 import com.metrolist.music.clip.model.ClipBranding
+import com.metrolist.music.clip.model.ClipCreationMode
 import com.metrolist.music.clip.model.ClipCustomization
 import com.metrolist.music.clip.model.ClipLyricsProcessor
 import com.metrolist.music.clip.model.ClipRenderInput
 import com.metrolist.music.clip.model.ClipThemeMood
+import com.metrolist.music.clip.model.ClipThumbnailLightingStyle
 import com.metrolist.music.clip.model.ClipThumbnailModeLabel
 import com.metrolist.music.clip.model.ClipThumbnailStyle
 import com.metrolist.music.clip.model.SocialPlatform
+import com.metrolist.music.clip.model.VideoBitrateTier
 import com.metrolist.music.clip.model.VideoQuality
 import com.metrolist.music.clip.render.ClipFrameRenderer
 import com.metrolist.music.clip.render.ClipTypefaceCache
 import com.metrolist.music.clip.theme.ClipThemes
 import com.metrolist.music.clip.viewmodel.ClipStudioUiState
+import com.metrolist.music.constants.AudioQuality
 import com.metrolist.music.db.entities.LyricsEntity
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -299,7 +304,7 @@ class ClipRendererAndLyricsTest {
     }
 
     @Test
-    fun `promotional thumbnail generator creates 1280x720 images across all 142 themes and 21 poster styles`() {
+    fun `promotional thumbnail generator creates 1280x720 images across all 142 themes and 26 poster styles`() {
         val appContext = ApplicationProvider.getApplicationContext<android.app.Application>()
         val typefaceCache = ClipTypefaceCache(appContext)
 
@@ -347,7 +352,7 @@ class ClipRendererAndLyricsTest {
         }
 
         // Verify each explicit ClipThumbnailStyle poster composition renders cleanly at 1280x720
-        assertEquals(21, ClipThumbnailStyle.entries.size)
+        assertEquals(26, ClipThumbnailStyle.entries.size)
         ClipThumbnailStyle.entries.forEach { thumbStyle ->
             val input = ClipRenderInput(
                 songId = "thumb_style_${thumbStyle.name}",
@@ -643,5 +648,171 @@ class ClipRendererAndLyricsTest {
             assertTrue("Shape $shape bottom out of bounds: ${pathBounds.bottom}", pathBounds.bottom <= dst.bottom + 1f)
             assertTrue("Shape $shape collapsed", pathBounds.width() > 50f && pathBounds.height() > 50f)
         }
+    }
+
+    @Test
+    fun `creation mode visualizer only suppresses lyrics cleanly while keeping synced lyrics intact`() {
+        val appContext = ApplicationProvider.getApplicationContext<android.app.Application>()
+        val typefaceCache = ClipTypefaceCache(appContext)
+        val lyrics = ClipLyricsProcessor.processRawLyrics(
+            "[00:05.00]Golden horizon burning bright\n[00:09.00]Into the midnight skyline",
+            songDurationMs = 180_000L,
+        )
+        val cover = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888).apply {
+            eraseColor(Color.rgb(30, 80, 180))
+        }
+
+        val lyricsModeState = ClipStudioUiState(
+            songId = "mode_test_1",
+            title = "Horizon Drive",
+            artist = "Metrolist",
+            albumTitle = "Afterglow",
+            songDurationMs = 180_000L,
+            coverArt = cover,
+            blurredCoverArt = cover,
+            lyrics = lyrics,
+            customization = ClipCustomization(creationMode = ClipCreationMode.LYRICS_VIDEO),
+            branding = ClipBranding(channelName = "Pulse Music"),
+        )
+        assertTrue(lyricsModeState.hasActiveLyrics)
+        assertTrue(lyricsModeState.effectiveYouTubeVideoTitle.endsWith("| Lyric Video"))
+        assertTrue(lyricsModeState.effectiveYouTubeDescription.contains("#LyricVideo"))
+
+        val vizModeState = lyricsModeState.copy(
+            customization = lyricsModeState.customization.copy(creationMode = ClipCreationMode.VISUALIZER_ONLY),
+        )
+        // Stored synced lyrics must stay intact when switching to Visualizer Only
+        assertEquals(2, vizModeState.lyrics.size)
+        assertFalse(vizModeState.hasActiveLyrics)
+        assertTrue(vizModeState.effectiveYouTubeVideoTitle.endsWith("| Audio Visualizer"))
+        assertTrue(vizModeState.effectiveYouTubeDescription.contains("#AudioVisualizer"))
+
+        val vizInput = vizModeState.toRenderInput()
+        assertFalse(vizInput.showLyrics)
+        assertTrue(vizInput.isVisualizerOnly)
+        assertTrue(com.metrolist.music.clip.export.ClipThumbnailKit.isVisualizerMode(vizInput))
+        assertEquals("SOUNDWAVE MIX", com.metrolist.music.clip.export.ClipThumbnailKit.formatModeTag(vizInput))
+
+        // Switching back immediately restores synced lyrics
+        val restoredState = vizModeState.copy(
+            customization = vizModeState.customization.copy(creationMode = ClipCreationMode.LYRICS_VIDEO),
+        )
+        assertTrue(restoredState.hasActiveLyrics)
+        assertTrue(restoredState.toRenderInput().showLyrics)
+
+        // Frame renderer in VISUALIZER_ONLY with lyrics present must match empty-lyrics visualizer rendering
+        val vizBmpFromLyrics = Bitmap.createBitmap(320, 180, Bitmap.Config.ARGB_8888)
+        val vizBmpFromEmpty = Bitmap.createBitmap(320, 180, Bitmap.Config.ARGB_8888)
+        val vizCanvasFromLyrics = Canvas(vizBmpFromLyrics)
+        val vizCanvasFromEmpty = Canvas(vizBmpFromEmpty)
+        ClipFrameRenderer.drawFrame(
+            vizCanvasFromLyrics,
+            320,
+            180,
+            vizInput.copy(aspectRatio = AspectRatioOption.LANDSCAPE_16_9),
+            timeMs = 6_200L,
+            typefaceCache = typefaceCache,
+        )
+        ClipFrameRenderer.drawFrame(
+            vizCanvasFromEmpty,
+            320,
+            180,
+            vizInput.copy(lyrics = emptyList(), aspectRatio = AspectRatioOption.LANDSCAPE_16_9),
+            timeMs = 6_200L,
+            typefaceCache = typefaceCache,
+        )
+        assertEquals(
+            org.robolectric.shadows.ShadowCanvas.visualize(vizCanvasFromEmpty),
+            org.robolectric.shadows.ShadowCanvas.visualize(vizCanvasFromLyrics),
+        )
+
+        // Thumbnail layouts render cleanly under all 4 lighting styles in both Lyric and Visualizer-Only modes
+        ClipThumbnailLightingStyle.entries.forEach { lighting ->
+            listOf(
+                ClipThumbnailStyle.NEON_BILLBOARD_MARQUEE,
+                ClipThumbnailStyle.ALBUM_CENTERSTAGE_GLOW,
+                ClipThumbnailStyle.MAGAZINE_COVER_EDITION,
+                ClipThumbnailStyle.STUDIO_MIXER_DECK,
+                ClipThumbnailStyle.ANALOG_TAPE_REEL_HERO,
+                ClipThumbnailStyle.LYRIC_QUOTE_POSTER,
+            ).forEach { style ->
+                val bmp = com.metrolist.music.clip.export.ClipThumbnailGenerator.renderThumbnailBitmap(
+                    input = vizInput.copy(
+                        customization = vizInput.customization.copy(
+                            thumbnailStyle = style,
+                            thumbnailLightingStyle = lighting,
+                        ),
+                    ),
+                    previewTimeMs = 6_000L,
+                    typefaceCache = typefaceCache,
+                )
+                assertEquals(1280, bmp.width)
+                assertEquals(720, bmp.height)
+                bmp.recycle()
+            }
+        }
+
+        vizBmpFromLyrics.recycle()
+        vizBmpFromEmpty.recycle()
+        cover.recycle()
+    }
+
+    @Test
+    fun `audio and video export helpers enforce high quality bitrate, stereo alignment and accurate timing`() {
+        assertEquals(
+            AudioQuality.HIGH,
+            com.metrolist.music.clip.export.ClipAudioExtractor.resolveExportAudioQuality(),
+        )
+
+        val balanced30 = VideoQuality.HD_720.bitrateFor(30, VideoBitrateTier.BALANCED)
+        val high30 = VideoQuality.HD_720.bitrateFor(30, VideoBitrateTier.HIGH)
+        val studio60 = VideoQuality.HD_720.bitrateFor(60, VideoBitrateTier.STUDIO)
+        assertTrue(balanced30 < high30 && high30 < studio60)
+
+        val ytHigh = com.metrolist.music.clip.export.ClipVideoExporter.computeTargetVideoBitrate(
+            quality = VideoQuality.FHD_1080,
+            fps = 60,
+            tier = VideoBitrateTier.STUDIO,
+            isYouTubeFormat = true,
+        )
+        assertTrue(ytHigh in 2_000_000..28_000_000)
+
+        assertEquals(30, com.metrolist.music.clip.export.ClipVideoExporter.computeExpectedFrameCount(1_000L, 30))
+        assertEquals(1800, com.metrolist.music.clip.export.ClipVideoExporter.computeExpectedFrameCount(30_000L, 60))
+        val pts0 = com.metrolist.music.clip.export.ClipVideoExporter.computeVideoPtsNs(0, 30)
+        val pts1 = com.metrolist.music.clip.export.ClipVideoExporter.computeVideoPtsNs(1, 30)
+        assertEquals(0L, pts0)
+        assertTrue(pts1 > pts0)
+
+        val audioCandidates = com.metrolist.music.clip.export.ClipVideoExporter.resolveAudioBitrateCandidates()
+        assertEquals(320_000, audioCandidates.first())
+
+        assertEquals(8, com.metrolist.music.clip.export.ClipVideoExporter.alignPcmByteLength(11, channels = 2))
+        assertEquals(12, com.metrolist.music.clip.export.ClipVideoExporter.alignPcmByteLength(15, channels = 3))
+
+        // Float PCM (+1.0f, -1.0f) -> little-endian 16-bit (+32767, -32767)
+        val maxFloatBits = java.lang.Float.floatToRawIntBits(1.0f)
+        val minFloatBits = java.lang.Float.floatToRawIntBits(-1.0f)
+        val floatBytes = byteArrayOf(
+            (maxFloatBits and 0xFF).toByte(),
+            ((maxFloatBits ushr 8) and 0xFF).toByte(),
+            ((maxFloatBits ushr 16) and 0xFF).toByte(),
+            ((maxFloatBits ushr 24) and 0xFF).toByte(),
+            (minFloatBits and 0xFF).toByte(),
+            ((minFloatBits ushr 8) and 0xFF).toByte(),
+            ((minFloatBits ushr 16) and 0xFF).toByte(),
+            ((minFloatBits ushr 24) and 0xFF).toByte(),
+        )
+        val pcm16 = com.metrolist.music.clip.export.ClipVideoExporter.convertFloatPcmTo16BitLe(floatBytes, 0, floatBytes.size)
+        assertEquals(4, pcm16.size)
+        val sample0 = ((pcm16[1].toInt() shl 8) or (pcm16[0].toInt() and 0xFF)).toShort().toInt()
+        val sample1 = ((pcm16[3].toInt() shl 8) or (pcm16[2].toInt() and 0xFF)).toShort().toInt()
+        assertEquals(32767, sample0)
+        assertEquals(-32767, sample1)
+
+        // 4-channel PCM-16 frame downmixes to 4 bytes (2ch stereo)
+        val fourCh = ByteArray(8) { idx -> if (idx % 2 == 0) 0x00 else 0x10 }
+        val downmixed = com.metrolist.music.clip.export.ClipVideoExporter.downmixMultichannelPcm16ToStereo(fourCh, channels = 4)
+        assertEquals(4, downmixed.size)
     }
 }

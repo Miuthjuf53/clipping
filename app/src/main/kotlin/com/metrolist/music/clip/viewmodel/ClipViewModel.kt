@@ -27,12 +27,14 @@ import com.metrolist.music.clip.model.ClipAudioTimeline
 import com.metrolist.music.clip.model.ClipBackgroundStyle
 import com.metrolist.music.clip.model.ClipBrandPersistence
 import com.metrolist.music.clip.model.ClipBranding
+import com.metrolist.music.clip.model.ClipCreationMode
 import com.metrolist.music.clip.model.ClipCustomization
 import com.metrolist.music.clip.model.ClipFontOption
 import com.metrolist.music.clip.model.ClipLayoutStyle
 import com.metrolist.music.clip.model.ClipLyricLine
 import com.metrolist.music.clip.model.ClipLyricsProcessor
 import com.metrolist.music.clip.model.ClipRenderInput
+import com.metrolist.music.clip.model.ClipThumbnailLightingStyle
 import com.metrolist.music.clip.model.ClipThumbnailModeLabel
 import com.metrolist.music.clip.model.ClipThumbnailPaletteMode
 import com.metrolist.music.clip.model.ClipThumbnailStyle
@@ -41,6 +43,7 @@ import com.metrolist.music.clip.model.ExportState
 import com.metrolist.music.clip.model.LyricAnimationStyle
 import com.metrolist.music.clip.model.SocialPlatform
 import com.metrolist.music.clip.model.ThumbnailState
+import com.metrolist.music.clip.model.VideoBitrateTier
 import com.metrolist.music.clip.model.VideoFps
 import com.metrolist.music.clip.model.VideoQuality
 import com.metrolist.music.clip.render.ClipTypefaceCache
@@ -91,6 +94,7 @@ data class ClipStudioUiState(
     val aspectRatio: AspectRatioOption = AspectRatioOption.SQUARE,
     val quality: VideoQuality = VideoQuality.HD_720,
     val fps: VideoFps = VideoFps.FPS_30,
+    val videoBitrateTier: VideoBitrateTier = VideoBitrateTier.HIGH,
     val isFullMusic: Boolean = false,
     val customYouTubeVideoTitle: String? = null,
     val customYouTubeDescription: String? = null,
@@ -100,6 +104,8 @@ data class ClipStudioUiState(
 ) {
     val hasSong: Boolean get() = songId.isNotBlank()
     val clipDurationMs: Long get() = (clipEndMs - clipStartMs).coerceAtLeast(1_000L)
+    val hasActiveLyrics: Boolean
+        get() = customization.creationMode != ClipCreationMode.VISUALIZER_ONLY && lyrics.isNotEmpty()
 
     val effectiveChannelName: String
         get() = branding.effectiveChannelLabel
@@ -113,7 +119,7 @@ data class ClipStudioUiState(
     fun buildDefaultYouTubeTitle(): String {
         val cleanTitle = title.trim().ifBlank { "Untitled Track" }
         val cleanArtist = artist.trim().ifBlank { "Metrolist" }
-        val formatLabel = if (lyrics.isNotEmpty()) "Lyric Video" else "Audio Visualizer"
+        val formatLabel = if (hasActiveLyrics) "Lyric Video" else "Audio Visualizer"
         return "$cleanTitle - $cleanArtist | $formatLabel"
     }
 
@@ -122,7 +128,7 @@ data class ClipStudioUiState(
         val cleanArtist = artist.trim().ifBlank { "Metrolist" }
         val cleanAlbum = albumTitle?.trim().orEmpty()
         val channel = effectiveChannelName
-        val formatLabel = if (lyrics.isNotEmpty()) "Lyric Video" else "Audio Visualizer"
+        val formatLabel = if (hasActiveLyrics) "Lyric Video" else "Audio Visualizer"
         val totalSec = (songDurationMs / 1000L).coerceAtLeast(1L)
         val durationStr = "%d:%02d".format(totalSec / 60L, totalSec % 60L)
         val clipStartSec = (clipStartMs / 1000L).coerceAtLeast(0L)
@@ -154,7 +160,7 @@ data class ClipStudioUiState(
         val tags = buildList {
             if (tagTitle.isNotEmpty()) add("#$tagTitle")
             if (tagArtist.isNotEmpty()) add("#$tagArtist")
-            add(if (lyrics.isNotEmpty()) "#LyricVideo" else "#AudioVisualizer")
+            add(if (hasActiveLyrics) "#LyricVideo" else "#AudioVisualizer")
             add("#Music")
         }
         lines.add(tags.joinToString(" "))
@@ -683,14 +689,24 @@ class ClipViewModel @Inject constructor(
         _uiState.update { it.copy(fps = fps) }
     }
 
+    fun setVideoBitrateTier(tier: VideoBitrateTier) {
+        _uiState.update { it.copy(videoBitrateTier = tier) }
+    }
+
     fun updateCustomization(transform: (ClipCustomization) -> ClipCustomization) {
         _uiState.update { it.copy(customization = transform(it.customization), thumbnailState = ThumbnailState.Idle) }
     }
 
     fun resetCustomization() {
-        _uiState.update { it.copy(customization = ClipCustomization(), thumbnailState = ThumbnailState.Idle) }
+        _uiState.update {
+            it.copy(
+                customization = ClipCustomization(creationMode = it.customization.creationMode),
+                thumbnailState = ThumbnailState.Idle,
+            )
+        }
     }
 
+    fun setCreationMode(mode: ClipCreationMode) = updateCustomization { it.copy(creationMode = mode) }
     fun setBackgroundStyle(style: ClipBackgroundStyle) = updateCustomization { it.copy(backgroundStyle = style) }
     fun setCustomBgColors(primary: Int?, secondary: Int? = null) = updateCustomization {
         it.copy(customBgColorPrimary = primary, customBgColorSecondary = secondary)
@@ -705,6 +721,7 @@ class ClipViewModel @Inject constructor(
     fun setThumbnailStyle(style: ClipThumbnailStyle) = updateCustomization { it.copy(thumbnailStyle = style) }
     fun setThumbnailModeLabel(mode: ClipThumbnailModeLabel) = updateCustomization { it.copy(thumbnailModeLabel = mode) }
     fun setThumbnailPaletteMode(mode: ClipThumbnailPaletteMode) = updateCustomization { it.copy(thumbnailPaletteMode = mode) }
+    fun setThumbnailLightingStyle(style: ClipThumbnailLightingStyle) = updateCustomization { it.copy(thumbnailLightingStyle = style) }
     fun setThumbnailShowPlayCta(enabled: Boolean) = updateCustomization { it.copy(thumbnailShowPlayCta = enabled) }
     fun setThumbnailShowSpectrum(enabled: Boolean) = updateCustomization { it.copy(thumbnailShowSpectrum = enabled) }
     fun setThumbnailKickerText(text: String) = updateCustomization { it.copy(thumbnailKickerText = text.take(24)) }
@@ -907,6 +924,7 @@ class ClipViewModel @Inject constructor(
         val renderInput = state.toRenderInput()
         val quality = state.quality
         val fps = state.fps
+        val bitrateTier = state.videoBitrateTier
         val appContext = getApplication<Application>()
 
         exportJob = viewModelScope.launch {
@@ -917,6 +935,7 @@ class ClipViewModel @Inject constructor(
                     input = renderInput,
                     quality = quality,
                     fpsOption = fps,
+                    bitrateTier = bitrateTier,
                     database = database,
                     downloadCache = downloadCache,
                     playerCache = playerCache,

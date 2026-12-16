@@ -12,6 +12,7 @@ import com.metrolist.music.clip.model.ClipRenderInput
 import com.metrolist.music.clip.render.ClipCoverShape
 import com.metrolist.music.clip.render.ClipDepth3dEffects
 import com.metrolist.music.clip.render.ClipRenderPrimitives
+import com.metrolist.music.clip.render.ClipTypefaceCache
 
 internal object ClipThumbnailExtendedLayouts {
 
@@ -153,7 +154,7 @@ internal object ClipThumbnailExtendedLayouts {
                     color = spec.accent
                     textSize = 18f * scale
                     letterSpacing = 0.09f
-                    this.typeface = Typeface.create(typeface, Typeface.BOLD)
+                    this.typeface = ClipTypefaceCache.resolveStyled(typeface, Typeface.BOLD)
                 },
             )
         }
@@ -404,7 +405,7 @@ internal object ClipThumbnailExtendedLayouts {
                 color = spec.inkSecondary
                 textSize = 20f * scale
                 textAlign = Paint.Align.RIGHT
-                this.typeface = Typeface.create(typeface, Typeface.BOLD)
+                this.typeface = ClipTypefaceCache.resolveStyled(typeface, Typeface.BOLD)
             },
         )
     }

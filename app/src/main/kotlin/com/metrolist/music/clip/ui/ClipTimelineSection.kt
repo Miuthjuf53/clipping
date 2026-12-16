@@ -68,6 +68,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.music.R
+import com.metrolist.music.clip.model.ClipCreationMode
 import com.metrolist.music.clip.model.ClipLyricLine
 import kotlin.math.abs
 import kotlin.math.max
@@ -92,6 +93,8 @@ fun ClipTimelineSection(
     previewPositionMs: Long,
     lyrics: List<ClipLyricLine>,
     isLoadingLyrics: Boolean,
+    creationMode: ClipCreationMode,
+    onCreationModeChange: (ClipCreationMode) -> Unit,
     onRangeChange: (Long, Long, Boolean) -> Unit,
     onRangeCommit: () -> Unit,
     onPlayheadScrub: (Long, Boolean) -> Unit,
@@ -104,6 +107,7 @@ fun ClipTimelineSection(
     val haptics = LocalHapticFeedback.current
 
     val lyricViewState = when {
+        creationMode == ClipCreationMode.VISUALIZER_ONLY -> 3
         isLoadingLyrics -> 0
         lyrics.isEmpty() -> 1
         else -> 2
@@ -116,6 +120,100 @@ fun ClipTimelineSection(
         contentPadding = PaddingValues(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        item(key = "creation_mode") {
+            StudioSectionCard {
+                Text(
+                    text = stringResource(R.string.clip_creation_mode_label),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    ClipCreationMode.entries.forEach { mode ->
+                        val selected = mode == creationMode
+                        val interactionSource = remember { MutableInteractionSource() }
+                        val bgColor by animateColorAsState(
+                            targetValue = if (selected) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerHigh
+                            },
+                            animationSpec = tween(180),
+                            label = "creation_mode_bg",
+                        )
+                        val contentColor by animateColorAsState(
+                            targetValue = if (selected) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            animationSpec = tween(180),
+                            label = "creation_mode_fg",
+                        )
+                        val borderColor by animateColorAsState(
+                            targetValue = if (selected) {
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.72f)
+                            } else {
+                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                            },
+                            animationSpec = tween(180),
+                            label = "creation_mode_border",
+                        )
+                        val iconRes = if (mode == ClipCreationMode.LYRICS_VIDEO) {
+                            R.drawable.lyrics
+                        } else {
+                            R.drawable.graphic_eq
+                        }
+                        val labelRes = if (mode == ClipCreationMode.LYRICS_VIDEO) {
+                            R.string.clip_creation_mode_lyrics
+                        } else {
+                            R.string.clip_creation_mode_visualizer
+                        }
+
+                        Surface(
+                            color = bgColor,
+                            contentColor = contentColor,
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(if (selected) 1.5.dp else 1.dp, borderColor),
+                            modifier = Modifier
+                                .weight(1f)
+                                .minimumInteractiveComponentSize()
+                                .height(48.dp)
+                                .clipPressScale(interactionSource)
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable(interactionSource = interactionSource) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onCreationModeChange(mode)
+                                }
+                                .testTag("clip_creation_mode_${mode.name.lowercase()}"),
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                                modifier = Modifier.padding(horizontal = 12.dp),
+                            ) {
+                                Icon(
+                                    painter = painterResource(iconRes),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Text(
+                                    text = stringResource(labelRes),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         // Unified Timeline Control Deck Card
         item(key = "timeline_controls") {
             StudioSectionCard {
@@ -354,6 +452,33 @@ fun ClipTimelineSection(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                    }
+                }
+            }
+
+            3 -> {
+                item(key = "visualizer_mode_notice") {
+                    StudioSectionCard(
+                        iconRes = R.drawable.graphic_eq,
+                        title = stringResource(R.string.clip_creation_mode_visualizer),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.clip_creation_mode_visualizer_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        if (lyrics.isNotEmpty()) {
+                            StudioSelectablePill(
+                                label = stringResource(R.string.clip_creation_mode_switch_to_lyrics),
+                                selected = false,
+                                leadingIconRes = R.drawable.lyrics,
+                                onClick = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onCreationModeChange(ClipCreationMode.LYRICS_VIDEO)
+                                },
+                                modifier = Modifier.testTag("clip_switch_to_lyrics_pill"),
+                            )
+                        }
                     }
                 }
             }

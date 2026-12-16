@@ -1206,7 +1206,7 @@ internal object ClipRenderPrimitives {
         trackAccentColor: Int? = null,
         foregroundOverlay: ((Canvas) -> Unit)? = null,
     ): ClipContentRegion {
-        val isNoLyrics = input.lyrics.isEmpty()
+        val isNoLyrics = !input.showLyrics
         val isLandscape = inner.width() > inner.height() * 1.18f
         val isYouTube = input.aspectRatio.isYouTubeFormat
         val ytLyricBoost = if (isYouTube) 1.12f else 1f

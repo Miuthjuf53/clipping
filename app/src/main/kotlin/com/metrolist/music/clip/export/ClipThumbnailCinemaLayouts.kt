@@ -14,6 +14,7 @@ import com.metrolist.music.clip.model.ClipRenderInput
 import com.metrolist.music.clip.render.ClipCoverShape
 import com.metrolist.music.clip.render.ClipDepth3dEffects
 import com.metrolist.music.clip.render.ClipRenderPrimitives
+import com.metrolist.music.clip.render.ClipTypefaceCache
 import kotlin.math.min
 
 /**
@@ -419,20 +420,24 @@ internal object ClipThumbnailCinemaLayouts {
         var cy = 54f * scale
         cy = ClipThumbnailKit.drawHookKickerBadge(canvas, marginX, cy, textW, scale, input, spec, typeface) + 18f * scale
 
-        // Signature Lyric Quote Card
-        val lyricLine = ClipLyricsProcessor.findActiveLine(input.lyrics, previewTimeMs)?.text?.trim()
-            ?: input.lyrics.firstOrNull { it.startMs >= input.clipStartMs }?.text?.trim()
-            ?: input.lyrics.firstOrNull()?.text?.trim()
+        // Signature Lyric Quote / Visualizer Highlight Card
+        val lyricLine = if (input.showLyrics) {
+            ClipLyricsProcessor.findActiveLine(input.lyrics, previewTimeMs)?.text?.trim()
+                ?: input.lyrics.firstOrNull { it.startMs >= input.clipStartMs }?.text?.trim()
+                ?: input.lyrics.firstOrNull()?.text?.trim()
+        } else {
+            null
+        }
         val quoteText = if (!lyricLine.isNullOrBlank()) {
             "“$lyricLine”"
         } else {
-            "“${input.title.ifBlank { "Now Playing" }}”"
+            "♪ ${input.albumTitle?.takeIf { it.isNotBlank() } ?: input.title.ifBlank { "Now Playing" }}"
         }
 
         val quotePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = spec.inkPrimary
             textSize = 36f * scale
-            this.typeface = Typeface.create(typeface, Typeface.BOLD_ITALIC)
+            this.typeface = ClipTypefaceCache.resolveStyled(typeface, Typeface.BOLD_ITALIC)
         }
         val quoteLines = ClipThumbnailKit.wrapText(quoteText, quotePaint, textW - 44f * scale, 2)
         val quoteBoxH = (quoteLines.size * 44f + 34f) * scale

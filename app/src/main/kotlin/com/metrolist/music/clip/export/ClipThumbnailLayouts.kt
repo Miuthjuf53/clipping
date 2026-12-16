@@ -11,11 +11,13 @@ import android.graphics.Shader
 import android.graphics.Typeface
 import com.metrolist.music.clip.model.ClipBackgroundStyle
 import com.metrolist.music.clip.model.ClipRenderInput
+import com.metrolist.music.clip.model.ClipThumbnailLightingStyle
 import com.metrolist.music.clip.model.ClipThumbnailPaletteMode
 import com.metrolist.music.clip.model.ClipThumbnailStyle
 import com.metrolist.music.clip.render.ClipCoverShape
 import com.metrolist.music.clip.render.ClipDepth3dEffects
 import com.metrolist.music.clip.render.ClipRenderPrimitives
+import com.metrolist.music.clip.render.ClipTypefaceCache
 import kotlin.math.min
 
 internal object ClipThumbnailLayouts {
@@ -54,6 +56,11 @@ internal object ClipThumbnailLayouts {
             ClipThumbnailStyle.DUOTONE_COVER_SPLIT -> ClipThumbnailCinemaLayouts.drawDuotoneCoverSplit(canvas, w, h, scale, input, spec, typeface)
             ClipThumbnailStyle.VINYL_PEEK_CLOSEUP -> ClipThumbnailCinemaLayouts.drawVinylPeekCloseup(canvas, w, h, scale, input, spec, typeface)
             ClipThumbnailStyle.LYRIC_QUOTE_POSTER -> ClipThumbnailCinemaLayouts.drawLyricQuotePoster(canvas, w, h, scale, input, spec, typeface, previewTimeMs)
+            ClipThumbnailStyle.NEON_BILLBOARD_MARQUEE -> ClipThumbnailShowcaseLayouts.drawNeonBillboardMarquee(canvas, w, h, scale, input, spec, typeface)
+            ClipThumbnailStyle.ALBUM_CENTERSTAGE_GLOW -> ClipThumbnailShowcaseLayouts.drawAlbumCenterstageGlow(canvas, w, h, scale, input, spec, typeface)
+            ClipThumbnailStyle.MAGAZINE_COVER_EDITION -> ClipThumbnailShowcaseLayouts.drawMagazineCoverEdition(canvas, w, h, scale, input, spec, typeface)
+            ClipThumbnailStyle.STUDIO_MIXER_DECK -> ClipThumbnailShowcaseLayouts.drawStudioMixerDeck(canvas, w, h, scale, input, spec, typeface)
+            ClipThumbnailStyle.ANALOG_TAPE_REEL_HERO -> ClipThumbnailShowcaseLayouts.drawAnalogTapeReelHero(canvas, w, h, scale, input, spec, typeface)
         }
 
         ClipThumbnailThemeDecorator.drawForegroundThemeFrame(canvas, w, h, scale, input, spec, typeface)
@@ -195,40 +202,58 @@ internal object ClipThumbnailLayouts {
             }
         }
 
-        // Studio focal key light + counter-rim light
-        val spotColor = (spec.accent and 0x00FFFFFF) or (if (spec.isLightCanvas) 0x26000000 else 0x56000000)
+        // Art-directed lighting mood pass
+        val lighting = input.customization.thumbnailLightingStyle
+        val spotAlpha = when (lighting) {
+            ClipThumbnailLightingStyle.STUDIO_GLOW -> if (spec.isLightCanvas) 0x26 else 0x58
+            ClipThumbnailLightingStyle.DRAMATIC_NOIR -> if (spec.isLightCanvas) 0x1A else 0x3C
+            ClipThumbnailLightingStyle.PRISM_FLARE -> if (spec.isLightCanvas) 0x34 else 0x72
+            ClipThumbnailLightingStyle.CLEAN_EDITORIAL -> if (spec.isLightCanvas) 0x14 else 0x28
+        }
+        val spotColor = (spec.accent and 0x00FFFFFF) or (spotAlpha shl 24)
         canvas.drawCircle(
             w * 0.25f,
             h * 0.45f,
-            w * 0.50f,
+            w * (if (lighting == ClipThumbnailLightingStyle.DRAMATIC_NOIR) 0.40f else 0.52f),
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 shader = RadialGradient(
                     w * 0.25f,
                     h * 0.45f,
-                    w * 0.50f,
+                    w * (if (lighting == ClipThumbnailLightingStyle.DRAMATIC_NOIR) 0.40f else 0.52f),
                     intArrayOf(spotColor, 0x00000000),
                     floatArrayOf(0.04f, 1f),
                     Shader.TileMode.CLAMP,
                 )
             },
         )
-        val secondaryGlow = (spec.inkPrimary and 0x00FFFFFF) or (if (spec.isLightCanvas) 0x10000000 else 0x1E000000)
+        val secondaryBase = if (lighting == ClipThumbnailLightingStyle.PRISM_FLARE) {
+            spec.coverPalette.vibrant
+        } else {
+            spec.inkPrimary
+        }
+        val secondaryAlpha = when (lighting) {
+            ClipThumbnailLightingStyle.PRISM_FLARE -> if (spec.isLightCanvas) 0x24 else 0x4E
+            ClipThumbnailLightingStyle.STUDIO_GLOW -> if (spec.isLightCanvas) 0x12 else 0x22
+            ClipThumbnailLightingStyle.DRAMATIC_NOIR -> 0x0C
+            ClipThumbnailLightingStyle.CLEAN_EDITORIAL -> 0x10
+        }
+        val secondaryGlow = (secondaryBase and 0x00FFFFFF) or (secondaryAlpha shl 24)
         canvas.drawCircle(
             w * 0.88f,
             h * 0.16f,
-            w * 0.42f,
+            w * 0.44f,
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 shader = RadialGradient(
                     w * 0.88f,
                     h * 0.16f,
-                    w * 0.42f,
+                    w * 0.44f,
                     intArrayOf(secondaryGlow, 0x00000000),
                     floatArrayOf(0.05f, 1f),
                     Shader.TileMode.CLAMP,
                 )
             },
         )
-        if (!spec.isLightCanvas) {
+        if (!spec.isLightCanvas && lighting != ClipThumbnailLightingStyle.CLEAN_EDITORIAL) {
             ClipDepth3dEffects.drawLightBeamCone(
                 canvas = canvas,
                 originX = w * 0.18f,
@@ -237,9 +262,20 @@ internal object ClipThumbnailLayouts {
                 targetY = h * 1.05f,
                 halfSpreadPx = w * 0.32f,
                 colorRgb = spec.accent,
-                peakAlpha = 36,
+                peakAlpha = when (lighting) {
+                    ClipThumbnailLightingStyle.PRISM_FLARE -> 54
+                    ClipThumbnailLightingStyle.DRAMATIC_NOIR -> 26
+                    else -> 38
+                },
             )
-            ClipDepth3dEffects.drawCornerVignette(canvas, w, h, strengthAlpha = 98)
+            ClipDepth3dEffects.drawCornerVignette(
+                canvas,
+                w,
+                h,
+                strengthAlpha = if (lighting == ClipThumbnailLightingStyle.DRAMATIC_NOIR) 138 else 98,
+            )
+        } else if (!spec.isLightCanvas) {
+            ClipDepth3dEffects.drawCornerVignette(canvas, w, h, strengthAlpha = 46)
         }
 
         ClipThumbnailThemeDecorator.drawThemeMotifLayer(canvas, w, h, scale, input, spec)
@@ -315,7 +351,7 @@ internal object ClipThumbnailLayouts {
             color = spec.inkPrimary
             alpha = 20
             textSize = 165f * scale
-            this.typeface = Typeface.create(typeface, Typeface.BOLD)
+            this.typeface = ClipTypefaceCache.resolveStyled(typeface, Typeface.BOLD)
             letterSpacing = 0.04f
         }
         canvas.drawText(titleText, marginX - 10f * scale, h * 0.34f, wmPaint)
@@ -404,7 +440,7 @@ internal object ClipThumbnailLayouts {
                 obiText,
                 Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     textSize = 20f * scale
-                    this.typeface = Typeface.create(typeface, Typeface.BOLD)
+                    this.typeface = ClipTypefaceCache.resolveStyled(typeface, Typeface.BOLD)
                 },
                 obiRect.height() - 42f * scale,
             ),
@@ -415,7 +451,7 @@ internal object ClipThumbnailLayouts {
                 textSize = 20f * scale
                 textAlign = Paint.Align.CENTER
                 letterSpacing = 0.08f
-                this.typeface = Typeface.create(typeface, Typeface.BOLD)
+                this.typeface = ClipTypefaceCache.resolveStyled(typeface, Typeface.BOLD)
             },
         )
         canvas.restore()
@@ -517,7 +553,7 @@ internal object ClipThumbnailLayouts {
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = accentInk
                 textSize = 48f * scale
-                this.typeface = Typeface.create(typeface, Typeface.BOLD)
+                this.typeface = ClipTypefaceCache.resolveStyled(typeface, Typeface.BOLD)
             },
         )
 
@@ -531,7 +567,7 @@ internal object ClipThumbnailLayouts {
                 textSize = 23f * scale
                 letterSpacing = 0.08f
                 textAlign = Paint.Align.RIGHT
-                this.typeface = Typeface.create(typeface, Typeface.BOLD)
+                this.typeface = ClipTypefaceCache.resolveStyled(typeface, Typeface.BOLD)
             },
         )
 
@@ -706,7 +742,7 @@ internal object ClipThumbnailLayouts {
             color = 0xFFE2E8F0.toInt()
             textSize = 16f * scale
             letterSpacing = 0.14f
-            this.typeface = Typeface.create(typeface, Typeface.BOLD)
+            this.typeface = ClipTypefaceCache.resolveStyled(typeface, Typeface.BOLD)
         }
         canvas.drawText(
             "${ClipThumbnailKit.formatModeTag(input)}  •  ${ClipThumbnailKit.formatDurationLabel(input.songDurationMs)}",

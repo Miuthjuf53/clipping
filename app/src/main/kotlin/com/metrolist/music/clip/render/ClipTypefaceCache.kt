@@ -16,4 +16,24 @@ class ClipTypefaceCache(private val context: Context) {
             }.getOrDefault(Typeface.DEFAULT_BOLD)
         }
     }
+
+    fun getStyled(font: ClipFontOption, style: Int): Typeface =
+        resolveStyled(get(font), style)
+
+    companion object {
+        private data class StyledKey(val baseIdentity: Int, val style: Int)
+
+        private val styledCache = ConcurrentHashMap<StyledKey, Typeface>()
+
+        fun resolveStyled(base: Typeface, style: Int): Typeface {
+            if (style == Typeface.NORMAL || base.style == style) return base
+            val key = StyledKey(System.identityHashCode(base), style)
+            styledCache[key]?.let { return it }
+            if (styledCache.size > 96) {
+                styledCache.clear()
+            }
+            val created = Typeface.create(base, style)
+            return styledCache.putIfAbsent(key, created) ?: created
+        }
+    }
 }

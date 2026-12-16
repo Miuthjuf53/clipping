@@ -80,6 +80,13 @@
     <string name="clip_preview_fullscreen_exit">Exit full-screen</string>
     <string name="clip_preview_fullscreen_badge">LIVE PREVIEW</string>
     <string name="clip_preview_tap_hide_hud">Tap video to hide controls • Double-tap to exit</string>
-    <string name="clip_visualizer_pattern_label">No-lyrics visualizer</string>
-    <string name="clip_visualizer_pattern_hint">Pattern shown on instrumental tracks or when lyrics are unavailable</string>
+    <string name="clip_visualizer_pattern_label">Visualizer style</string>
+    <string name="clip_visualizer_pattern_hint">Pattern shown in Visualizer Only mode or when a track has no synced lyrics</string>
+    <string name="clip_creation_mode_label">Creation mode</string>
+    <string name="clip_creation_mode_lyrics">Lyrics Video</string>
+    <string name="clip_creation_mode_visualizer">Visualizer Only</string>
+    <string name="clip_creation_mode_visualizer_hint">Visualizer Only mode active — synced lyrics are hidden in the video and safely kept if you switch back.</string>
+    <string name="clip_creation_mode_switch_to_lyrics">Use Lyrics Video</string>
+    <string name="clip_export_bitrate_tier">Encoding detail</string>
+    <string name="clip_thumbnail_lighting_label">Lighting &amp; glow</string>
 </resources>

@@ -87,7 +87,7 @@ internal object ClipLyricTextRenderer {
     ) {
         drawCoverAndTrackInfo(canvas, region, scale, input, timeMs, typeface)
 
-        if (input.lyrics.isEmpty()) {
+        if (!input.showLyrics) {
             ClipMusicOnlyVisualizer.drawMusicOnlyStage(canvas, region, scale, input, timeMs, typeface)
         } else {
             val activeLine = ClipLyricsProcessor.findActiveLine(input.lyrics, timeMs)
@@ -132,7 +132,7 @@ internal object ClipLyricTextRenderer {
         typeface: Typeface,
     ) {
         val coverRect = region.coverRect
-        val isNoLyrics = input.lyrics.isEmpty()
+        val isNoLyrics = !input.showLyrics
         val isYouTube = input.aspectRatio.isYouTubeFormat
         val isCenteredHeader = region.forceCenterHeaderText
             ?: (isNoLyrics || input.effectiveLayout == ClipLayoutStyle.SPLIT_COVER_TOP)
@@ -242,7 +242,7 @@ internal object ClipLyricTextRenderer {
         val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = region.headerTextColor
             textSize = (if (isNoLyrics) 38f else 28f) * ytTextBoost * scale
-            this.typeface = Typeface.create(typeface, Typeface.BOLD)
+            this.typeface = ClipTypefaceCache.resolveStyled(typeface, Typeface.BOLD)
             textAlign = align
         }
         val artistPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -279,7 +279,7 @@ internal object ClipLyricTextRenderer {
                     shadowColor = titleShadow,
                     dyPx = 2f * scale,
                 )
-                val byP = Paint(artistPaint).apply { this.typeface = Typeface.create(typeface, Typeface.ITALIC) }
+                val byP = Paint(artistPaint).apply { this.typeface = ClipTypefaceCache.resolveStyled(typeface, Typeface.ITALIC) }
                 ClipRenderPrimitives.drawTextWithFastShadow(
                     canvas = canvas,
                     text = ClipRenderPrimitives.ellipsizeText("By ${input.artist}", byP, maxTextW),
@@ -409,7 +409,7 @@ internal object ClipLyricTextRenderer {
         val titleP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = titleColor
             textSize = (box.height() * 0.34f).coerceIn(17f * scale, 28f * scale)
-            this.typeface = Typeface.create(typeface, Typeface.BOLD)
+            this.typeface = ClipTypefaceCache.resolveStyled(typeface, Typeface.BOLD)
             textAlign = align
         }
         val artistP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -469,7 +469,7 @@ internal object ClipLyricTextRenderer {
             .coerceIn(30f * scale, 56f * scale)
         val activePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             textSize = fontSize
-            this.typeface = Typeface.create(typeface, Typeface.BOLD)
+            this.typeface = ClipTypefaceCache.resolveStyled(typeface, Typeface.BOLD)
         }
         var wrappedRows = wrapWordsIntoRows(activeLine.words, activePaint, maxLineW)
         var rowHeight = fontSize * 1.28f

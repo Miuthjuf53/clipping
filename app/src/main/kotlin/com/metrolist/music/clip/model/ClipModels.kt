@@ -52,13 +52,41 @@ enum class AspectRatioOption(
     }
 }
 
+enum class ClipCreationMode(val label: String) {
+    LYRICS_VIDEO("Lyrics Video"),
+    VISUALIZER_ONLY("Visualizer Only"),
+}
+
 enum class VideoQuality(
     val label: String,
     val shortEdge: Int,
     val bitrateBps: Int,
 ) {
-    HD_720("720p", 720, 5_500_000),
-    FHD_1080("1080p", 1080, 10_500_000),
+    HD_720("720p", 720, 7_500_000),
+    FHD_1080("1080p", 1080, 14_000_000),
+    ;
+
+    fun bitrateFor(
+        fps: Int,
+        tier: VideoBitrateTier = VideoBitrateTier.HIGH,
+    ): Int {
+        val baseAt30 = bitrateBps.toDouble()
+        val fpsScale = when {
+            fps >= 60 -> 1.45
+            fps <= 24 -> 0.88
+            else -> 1.0
+        }
+        return (baseAt30 * fpsScale * tier.multiplier).toInt()
+    }
+}
+
+enum class VideoBitrateTier(
+    val label: String,
+    val multiplier: Float,
+) {
+    BALANCED("Balanced", 0.78f),
+    HIGH("High", 1.0f),
+    STUDIO("Studio", 1.32f),
 }
 
 enum class VideoFps(val fps: Int) {
@@ -321,12 +349,24 @@ enum class ClipThumbnailStyle(val label: String) {
     DUOTONE_COVER_SPLIT("Duotone Split"),
     VINYL_PEEK_CLOSEUP("Big Turntable"),
     LYRIC_QUOTE_POSTER("Lyric Hook"),
+    NEON_BILLBOARD_MARQUEE("Billboard Glow"),
+    ALBUM_CENTERSTAGE_GLOW("Hero Centerstage"),
+    MAGAZINE_COVER_EDITION("Cover Issue"),
+    STUDIO_MIXER_DECK("Studio Console"),
+    ANALOG_TAPE_REEL_HERO("Tape Reels"),
 }
 
 enum class ClipThumbnailPaletteMode(val label: String) {
     THEME_MATCHED("Theme Match"),
     COVER_ADAPTIVE("Cover Glow"),
     CINEMA_CONTRAST("Stage Pop"),
+}
+
+enum class ClipThumbnailLightingStyle(val label: String) {
+    STUDIO_GLOW("Studio Glow"),
+    DRAMATIC_NOIR("Dramatic Noir"),
+    PRISM_FLARE("Prism Flare"),
+    CLEAN_EDITORIAL("Clean Crisp"),
 }
 
 enum class ClipThumbnailModeLabel(
@@ -367,6 +407,7 @@ data class ClipLyricLine(
 )
 
 data class ClipCustomization(
+    val creationMode: ClipCreationMode = ClipCreationMode.LYRICS_VIDEO,
     val backgroundStyle: ClipBackgroundStyle = ClipBackgroundStyle.THEME_DEFAULT,
     val customBgColorPrimary: Int? = null,
     val customBgColorSecondary: Int? = null,
@@ -380,6 +421,7 @@ data class ClipCustomization(
     val thumbnailStyle: ClipThumbnailStyle = ClipThumbnailStyle.AUTO,
     val thumbnailModeLabel: ClipThumbnailModeLabel = ClipThumbnailModeLabel.AUTO,
     val thumbnailPaletteMode: ClipThumbnailPaletteMode = ClipThumbnailPaletteMode.THEME_MATCHED,
+    val thumbnailLightingStyle: ClipThumbnailLightingStyle = ClipThumbnailLightingStyle.STUDIO_GLOW,
     val thumbnailShowPlayCta: Boolean = true,
     val thumbnailShowSpectrum: Boolean = true,
     val thumbnailKickerText: String = "",
@@ -434,6 +476,15 @@ data class ClipRenderInput(
     val aspectRatio: AspectRatioOption,
     val audioTimeline: ClipAudioTimeline? = null,
 ) {
+    val creationMode: ClipCreationMode
+        get() = customization.creationMode
+
+    val showLyrics: Boolean
+        get() = creationMode != ClipCreationMode.VISUALIZER_ONLY && lyrics.isNotEmpty()
+
+    val isVisualizerOnly: Boolean
+        get() = !showLyrics
+
     val effectiveFont: ClipFontOption
         get() = customization.customFont ?: theme.font
 

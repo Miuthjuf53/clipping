@@ -760,7 +760,7 @@ internal object ClipVisualizerPatterns {
             color = primary
             alpha = 185
             textSize = 10.5f * scale
-            this.typeface = Typeface.create(typeface, Typeface.BOLD)
+            this.typeface = ClipTypefaceCache.resolveStyled(typeface, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
         }
         canvas.drawText(channelLabel, rect.centerX(), rect.top + 16f * scale, labelPaint)

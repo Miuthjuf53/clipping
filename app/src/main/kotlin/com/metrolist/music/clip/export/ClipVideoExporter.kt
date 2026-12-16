@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.media.AudioFormat
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaExtractor
@@ -18,6 +19,7 @@ import android.provider.MediaStore
 import androidx.core.content.FileProvider
 import androidx.media3.datasource.cache.Cache
 import com.metrolist.music.clip.model.ClipRenderInput
+import com.metrolist.music.clip.model.VideoBitrateTier
 import com.metrolist.music.clip.model.VideoFps
 import com.metrolist.music.clip.model.VideoQuality
 import com.metrolist.music.clip.render.ClipFrameRenderer
@@ -51,6 +53,7 @@ object ClipVideoExporter {
         input: ClipRenderInput,
         quality: VideoQuality,
         fpsOption: VideoFps,
+        bitrateTier: VideoBitrateTier = VideoBitrateTier.HIGH,
         database: MusicDatabase,
         downloadCache: Cache,
         playerCache: Cache,
@@ -99,24 +102,33 @@ object ClipVideoExporter {
             onProgress(0.10f, "Rendering video frames…")
             currentCoroutineContext().ensureActive()
 
-            // Overlap AAC audio transcode concurrently with parallel frame rendering & GPU encode
+            // Overlap AAC audio stream-copy / transcode concurrently with parallel frame rendering & GPU encode
             val audioJob = coroutineScope {
                 val asyncAudio = async(Dispatchers.Default) {
-                    transcodeTrimmedAudioToAac(
+                    val remuxed = tryRemuxTrimmedAacTrack(
                         sourceAudioFile = sourceAudioFile,
                         outputM4aFile = tempAudio,
                         clipStartMs = input.clipStartMs,
                         clipEndMs = input.clipEndMs,
                     )
+                    if (!remuxed) {
+                        tempAudio.delete()
+                        transcodeTrimmedAudioToAac(
+                            sourceAudioFile = sourceAudioFile,
+                            outputM4aFile = tempAudio,
+                            clipStartMs = input.clipStartMs,
+                            clipEndMs = input.clipEndMs,
+                        )
+                    }
                 }
 
                 val (width, height) = renderInput.aspectRatio.dimensions(quality)
                 val fps = fpsOption.fps
                 val durationMs = (renderInput.clipEndMs - renderInput.clipStartMs).coerceAtLeast(1_000L)
-                val totalFrames = max(1, ((durationMs * fps) / 1000L).toInt())
+                val totalFrames = computeExpectedFrameCount(durationMs, fps)
 
                 val typefaceCache = ClipTypefaceCache(context)
-                val workerCount = (Runtime.getRuntime().availableProcessors() - 1).coerceIn(2, 3)
+                val workerCount = (Runtime.getRuntime().availableProcessors() - 1).coerceIn(2, 4)
                 val slotCount = workerCount + 2
                 val allSlots = List(slotCount) { FrameSlot(Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)) }
                 val freeQueue = java.util.concurrent.ArrayBlockingQueue<FrameSlot>(slotCount).apply {
@@ -132,11 +144,12 @@ object ClipVideoExporter {
                 val workerOrConsumerError = java.util.concurrent.atomic.AtomicReference<Throwable?>(null)
                 val encodedCount = java.util.concurrent.atomic.AtomicInteger(0)
 
-                val targetBitrate = if (renderInput.aspectRatio.isYouTubeFormat) {
-                    (quality.bitrateBps * 5) / 4
-                } else {
-                    quality.bitrateBps
-                }
+                val targetBitrate = computeTargetVideoBitrate(
+                    quality = quality,
+                    fps = fps,
+                    tier = bitrateTier,
+                    isYouTubeFormat = renderInput.aspectRatio.isYouTubeFormat,
+                )
 
                 val sharedAssets = com.metrolist.music.clip.render.ClipRenderPrimitives.prepareSharedExportAssets(
                     input = renderInput,
@@ -251,7 +264,7 @@ object ClipVideoExporter {
                                     break
                                 }
 
-                                val frameTimeMs = renderInput.clipStartMs + (assignedFrame * 1000L) / fps
+                                val frameTimeMs = renderInput.clipStartMs + ((assignedFrame.toLong() * 1000L) + fps / 2L) / fps
                                 if (!backgroundAlwaysOpaque) {
                                     slot.bitmap.eraseColor(Color.BLACK)
                                 }
@@ -263,7 +276,7 @@ object ClipVideoExporter {
                                     timeMs = frameTimeMs,
                                     typefaceCache = typefaceCache,
                                 )
-                                val ptsNs = (assignedFrame * 1_000_000_000L) / fps
+                                val ptsNs = computeVideoPtsNs(assignedFrame, fps)
                                 val task = EncodedFrameTask(slot = slot, ptsNs = ptsNs)
                                 windowLock.lock()
                                 try {
@@ -365,6 +378,175 @@ object ClipVideoExporter {
             samples.last().timeMs >= clipEndMs - 100L
     }
 
+    internal fun computeTargetVideoBitrate(
+        quality: VideoQuality,
+        fps: Int,
+        tier: VideoBitrateTier,
+        isYouTubeFormat: Boolean,
+    ): Int {
+        val base = quality.bitrateFor(fps = fps, tier = tier)
+        val adjusted = if (isYouTubeFormat) (base * 1.15f).toInt() else base
+        return adjusted.coerceIn(2_000_000, 28_000_000)
+    }
+
+    internal fun computeExpectedFrameCount(durationMs: Long, fps: Int): Int {
+        val safeDur = durationMs.coerceAtLeast(1_000L)
+        val safeFps = fps.coerceAtLeast(1)
+        return max(1, ((safeDur * safeFps + 500L) / 1000L).toInt())
+    }
+
+    internal fun computeVideoPtsNs(frameIndex: Int, fps: Int): Long {
+        val safeFps = fps.coerceAtLeast(1)
+        return (frameIndex.toLong() * 1_000_000_000L) / safeFps
+    }
+
+    internal fun resolveAudioBitrateCandidates(): IntArray = intArrayOf(320_000, 256_000, 192_000)
+
+    internal fun alignPcmByteLength(rawByteCount: Int, channels: Int): Int {
+        if (rawByteCount <= 0) return 0
+        val bytesPerFrame = max(1, channels * 2)
+        return (rawByteCount / bytesPerFrame) * bytesPerFrame
+    }
+
+    internal fun convertFloatPcmTo16BitLe(
+        src: ByteArray,
+        srcOffset: Int,
+        byteLength: Int,
+    ): ByteArray {
+        val sampleCount = byteLength / 4
+        val out = ByteArray(sampleCount * 2)
+        for (i in 0 until sampleCount) {
+            val base = srcOffset + i * 4
+            val bits = (src[base].toInt() and 0xFF) or
+                ((src[base + 1].toInt() and 0xFF) shl 8) or
+                ((src[base + 2].toInt() and 0xFF) shl 16) or
+                ((src[base + 3].toInt() and 0xFF) shl 24)
+            val f = java.lang.Float.intBitsToFloat(bits).coerceIn(-1f, 1f)
+            val s = (f * 32767f).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
+            val outIdx = i * 2
+            out[outIdx] = (s and 0xFF).toByte()
+            out[outIdx + 1] = ((s ushr 8) and 0xFF).toByte()
+        }
+        return out
+    }
+
+    internal fun downmixMultichannelPcm16ToStereo(
+        src: ByteArray,
+        channels: Int,
+    ): ByteArray {
+        if (channels <= 2) return src
+        val bytesPerFrame = channels * 2
+        val frameCount = src.size / bytesPerFrame
+        val out = ByteArray(frameCount * 4)
+        for (f in 0 until frameCount) {
+            val base = f * bytesPerFrame
+            // Map front-left (ch 0) and front-right (ch 1) cleanly, mixing center (ch 2) if 3+ ch
+            val fl = ((src[base + 1].toInt() shl 8) or (src[base].toInt() and 0xFF)).toShort().toInt()
+            val fr = ((src[base + 3].toInt() shl 8) or (src[base + 2].toInt() and 0xFF)).toShort().toInt()
+            val fc = if (channels >= 3) {
+                ((src[base + 5].toInt() shl 8) or (src[base + 4].toInt() and 0xFF)).toShort().toInt()
+            } else {
+                0
+            }
+            val l = (fl + (fc * 0.707f).toInt()).coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
+            val r = (fr + (fc * 0.707f).toInt()).coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
+            val outBase = f * 4
+            out[outBase] = (l and 0xFF).toByte()
+            out[outBase + 1] = ((l ushr 8) and 0xFF).toByte()
+            out[outBase + 2] = (r and 0xFF).toByte()
+            out[outBase + 3] = ((r ushr 8) and 0xFF).toByte()
+        }
+        return out
+    }
+
+    private fun tryRemuxTrimmedAacTrack(
+        sourceAudioFile: File,
+        outputM4aFile: File,
+        clipStartMs: Long,
+        clipEndMs: Long,
+    ): Boolean {
+        val extractor = MediaExtractor()
+        var muxer: MediaMuxer? = null
+        var muxerStarted = false
+        return try {
+            extractor.setDataSource(sourceAudioFile.absolutePath)
+            var audioTrackIndex = -1
+            var inputFormat: MediaFormat? = null
+            for (i in 0 until extractor.trackCount) {
+                val fmt = extractor.getTrackFormat(i)
+                val mime = fmt.getString(MediaFormat.KEY_MIME) ?: continue
+                if (mime == MediaFormat.MIMETYPE_AUDIO_AAC) {
+                    audioTrackIndex = i
+                    inputFormat = fmt
+                    break
+                }
+            }
+            if (audioTrackIndex < 0 || inputFormat == null) return false
+
+            extractor.selectTrack(audioTrackIndex)
+            val formatDurationUs = if (inputFormat.containsKey(MediaFormat.KEY_DURATION)) {
+                inputFormat.getLong(MediaFormat.KEY_DURATION).coerceAtLeast(1_000_000L)
+            } else {
+                Long.MAX_VALUE
+            }
+            val rawStartUs = max(0L, clipStartMs * 1000L)
+            val clipStartUs = min(rawStartUs, max(0L, formatDurationUs - 500_000L))
+            val clipEndUs = min(max(clipStartUs + 1_000_000L, clipEndMs * 1000L), formatDurationUs)
+
+            if (clipStartUs > 0L) {
+                extractor.seekTo(clipStartUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+            } else {
+                extractor.seekTo(0L, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+            }
+
+            val m4aMuxer = MediaMuxer(outputM4aFile.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+            muxer = m4aMuxer
+            val outTrack = m4aMuxer.addTrack(inputFormat)
+            m4aMuxer.start()
+            muxerStarted = true
+
+            val buffer = ByteBuffer.allocateDirect(256 * 1024)
+            val info = MediaCodec.BufferInfo()
+            var firstPtsUs: Long? = null
+            var lastWrittenPtsUs = -1L
+            var framesWritten = 0
+
+            while (true) {
+                val size = extractor.readSampleData(buffer, 0)
+                if (size < 0) break
+                val sampleTimeUs = extractor.sampleTime
+                if (sampleTimeUs < 0L) {
+                    extractor.advance()
+                    continue
+                }
+                if (sampleTimeUs > clipEndUs + 25_000L) break
+
+                // Include sample at or just preceding clipStartUs (<= 1 AAC frame) to prevent leading gap
+                if (sampleTimeUs + 24_000L >= clipStartUs) {
+                    val baseUs = firstPtsUs ?: sampleTimeUs.also { firstPtsUs = it }
+                    val shiftedPtsUs = max(0L, sampleTimeUs - baseUs)
+                    if (shiftedPtsUs > lastWrittenPtsUs) {
+                        info.offset = 0
+                        info.size = size
+                        info.presentationTimeUs = shiftedPtsUs
+                        info.flags = mapSampleFlags(extractor.sampleFlags)
+                        m4aMuxer.writeSampleData(outTrack, buffer, info)
+                        lastWrittenPtsUs = shiftedPtsUs
+                        framesWritten++
+                    }
+                }
+                extractor.advance()
+            }
+            framesWritten >= 10 && outputM4aFile.exists() && outputM4aFile.length() > 1024L
+        } catch (_: Exception) {
+            false
+        } finally {
+            runCatching { if (muxerStarted) muxer?.stop() }
+            runCatching { muxer?.release() }
+            runCatching { extractor.release() }
+        }
+    }
+
     private class FrameSlot(val bitmap: Bitmap) {
         val canvas = Canvas(bitmap)
     }
@@ -464,6 +646,12 @@ object ClipVideoExporter {
                 2
             }
 
+            var encoderChannelCount = channelCount.coerceIn(1, 2)
+            var isFloatPcm = false
+            if (inputFormat.containsKey(MediaFormat.KEY_PCM_ENCODING)) {
+                isFloatPcm = inputFormat.getInteger(MediaFormat.KEY_PCM_ENCODING) == AudioFormat.ENCODING_PCM_FLOAT
+            }
+
             decoder = MediaCodec.createDecoderByType(inputMime)
             decoder.configure(inputFormat, null, null, 0)
             decoder.start()
@@ -472,15 +660,26 @@ object ClipVideoExporter {
             muxer = aacMuxer
 
             fun createEncoder(sr: Int, ch: Int): MediaCodec {
-                val aacFmt = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, sr, ch).apply {
-                    setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
-                    setInteger(MediaFormat.KEY_BIT_RATE, 192_000)
-                    setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 262_144)
+                val safeCh = ch.coerceIn(1, 2)
+                var lastErr: Exception? = null
+                for (bitrateCandidate in resolveAudioBitrateCandidates()) {
+                    val codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC)
+                    try {
+                        val aacFmt = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, sr, safeCh).apply {
+                            setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
+                            setInteger(MediaFormat.KEY_BIT_RATE, bitrateCandidate)
+                            setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 262_144)
+                        }
+                        codec.configure(aacFmt, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+                        codec.start()
+                        encoderChannelCount = safeCh
+                        return codec
+                    } catch (e: Exception) {
+                        lastErr = e
+                        runCatching { codec.release() }
+                    }
                 }
-                return MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC).apply {
-                    configure(aacFmt, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
-                    start()
-                }
+                throw lastErr ?: ClipExportException("Unable to configure AAC audio encoder.")
             }
 
             var audioMuxTrack = -1
@@ -534,16 +733,17 @@ object ClipVideoExporter {
 
             fun feedPcmToEncoder(pcmBytes: ByteArray, offset: Int, length: Int) {
                 val enc = encoder ?: createEncoder(sampleRate, channelCount).also { encoder = it }
+                val bytesPerFrame = max(1, encoderChannelCount * 2)
                 var pos = offset
-                val end = offset + length
-                while (pos < end) {
+                val end = offset + alignPcmByteLength(length, encoderChannelCount)
+                while (pos + bytesPerFrame <= end) {
                     val encInIdx = enc.dequeueInputBuffer(5_000L)
                     if (encInIdx >= 0) {
                         val encBuf = enc.getInputBuffer(encInIdx) ?: break
                         encBuf.clear()
-                        val toWrite = min(end - pos, encBuf.remaining())
+                        val toWrite = alignPcmByteLength(min(end - pos, encBuf.remaining()), encoderChannelCount)
+                        if (toWrite <= 0) break
                         encBuf.put(pcmBytes, pos, toWrite)
-                        val bytesPerFrame = max(1, channelCount * 2)
                         val samplesInChunk = toWrite / bytesPerFrame
                         val ptsUs = (encodedSamplesWritten * 1_000_000L) / sampleRate
                         enc.queueInputBuffer(encInIdx, 0, toWrite, ptsUs, 0)
@@ -596,6 +796,8 @@ object ClipVideoExporter {
                         if (outFmt.containsKey(MediaFormat.KEY_CHANNEL_COUNT)) {
                             channelCount = outFmt.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
                         }
+                        isFloatPcm = outFmt.containsKey(MediaFormat.KEY_PCM_ENCODING) &&
+                            outFmt.getInteger(MediaFormat.KEY_PCM_ENCODING) == AudioFormat.ENCODING_PCM_FLOAT
                         if (encoder == null) {
                             encoder = createEncoder(sampleRate, channelCount)
                         }
@@ -606,8 +808,9 @@ object ClipVideoExporter {
                             outBuf.position(decInfo.offset)
                             outBuf.limit(decInfo.offset + decInfo.size)
 
-                            val bytesPerFrame = max(1, channelCount * 2)
-                            val chunkFrames = decInfo.size / bytesPerFrame
+                            val srcBytesPerSample = if (isFloatPcm) 4 else 2
+                            val srcBytesPerFrame = max(1, channelCount * srcBytesPerSample)
+                            val chunkFrames = decInfo.size / srcBytesPerFrame
                             val chunkStartUs = decInfo.presentationTimeUs
                             val chunkDurationUs = (chunkFrames.toLong() * 1_000_000L) / sampleRate
                             val chunkEndUs = chunkStartUs + chunkDurationUs
@@ -625,10 +828,20 @@ object ClipVideoExporter {
                                 val endFrame = ((keepEndUs * sampleRate) / 1_000_000L).toInt()
                                     .coerceIn(startFrame, chunkFrames)
 
-                                val byteStart = startFrame * bytesPerFrame
-                                val byteLen = (endFrame - startFrame) * bytesPerFrame
+                                val byteStart = startFrame * srcBytesPerFrame
+                                val byteLen = (endFrame - startFrame) * srcBytesPerFrame
                                 if (byteLen > 0) {
-                                    feedPcmToEncoder(scratchBytes, byteStart, byteLen)
+                                    val pcm16Raw = if (isFloatPcm) {
+                                        convertFloatPcmTo16BitLe(scratchBytes, byteStart, byteLen)
+                                    } else {
+                                        scratchBytes.copyOfRange(byteStart, byteStart + byteLen)
+                                    }
+                                    val pcm16Stereo = if (channelCount > 2) {
+                                        downmixMultichannelPcm16ToStereo(pcm16Raw, channelCount)
+                                    } else {
+                                        pcm16Raw
+                                    }
+                                    feedPcmToEncoder(pcm16Stereo, 0, pcm16Stereo.size)
                                 }
                             }
                         }

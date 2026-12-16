@@ -14,6 +14,7 @@ import com.metrolist.music.clip.render.ClipCoverFilter
 import com.metrolist.music.clip.render.ClipCoverShape
 import com.metrolist.music.clip.render.ClipDepth3dEffects
 import com.metrolist.music.clip.render.ClipRenderPrimitives
+import com.metrolist.music.clip.render.ClipTypefaceCache
 import kotlin.math.abs
 import kotlin.math.max
 
@@ -112,7 +113,7 @@ internal object ClipThumbnailKit {
         val pillH = 36f * scale
         val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             textSize = 18f * scale
-            this.typeface = Typeface.create(typeface, Typeface.BOLD)
+            this.typeface = ClipTypefaceCache.resolveStyled(typeface, Typeface.BOLD)
             letterSpacing = 0.09f
         }
         val dotSlot = 16f * scale
@@ -166,7 +167,7 @@ internal object ClipThumbnailKit {
         val h = 44f * scale
         val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             textSize = 19f * scale
-            this.typeface = Typeface.create(typeface, Typeface.BOLD)
+            this.typeface = ClipTypefaceCache.resolveStyled(typeface, Typeface.BOLD)
             letterSpacing = 0.08f
         }
         val iconW = 22f * scale
@@ -231,7 +232,7 @@ internal object ClipThumbnailKit {
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
             textSize = 20f * scale
-            this.typeface = Typeface.create(typeface, Typeface.BOLD)
+            this.typeface = ClipTypefaceCache.resolveStyled(typeface, Typeface.BOLD)
             letterSpacing = 0.04f
         }
         val chipH = 36f * scale
@@ -271,7 +272,7 @@ internal object ClipThumbnailKit {
         val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = spec.inkPrimary
             textSize = 24f * scale
-            this.typeface = Typeface.create(typeface, Typeface.BOLD)
+            this.typeface = ClipTypefaceCache.resolveStyled(typeface, Typeface.BOLD)
             letterSpacing = 0.03f
         }
         val logoW = if (logo != null) 36f * scale else 28f * scale
@@ -354,7 +355,7 @@ internal object ClipThumbnailKit {
     ): Float {
         val rawTitle = input.title.ifBlank { "Metrolist Track" }
         var sizePx = startSizeSp * scale
-        val boldFace = Typeface.create(typeface, Typeface.BOLD)
+        val boldFace = ClipTypefaceCache.resolveStyled(typeface, Typeface.BOLD)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = spec.inkPrimary
             textSize = sizePx
@@ -374,13 +375,13 @@ internal object ClipThumbnailKit {
             Paint.Align.LEFT -> leftX
         }
         val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = if (spec.isLightCanvas) 0x33FFFFFF else 0xDA04060B.toInt()
+            color = if (spec.isLightCanvas) 0x40FFFFFF else 0xE204060B.toInt()
             textSize = sizePx
             textAlign = align
             this.typeface = boldFace
             letterSpacing = -0.02f
             style = Paint.Style.STROKE
-            strokeWidth = if (spec.isLightCanvas) 3.5f * scale else 7.2f * scale
+            strokeWidth = if (spec.isLightCanvas) 3.8f * scale else 7.8f * scale
             strokeJoin = Paint.Join.ROUND
         }
         val lineH = sizePx * 1.05f
@@ -422,7 +423,7 @@ internal object ClipThumbnailKit {
             color = spec.accent
             textSize = 35f * scale
             textAlign = align
-            this.typeface = Typeface.create(typeface, Typeface.BOLD)
+            this.typeface = ClipTypefaceCache.resolveStyled(typeface, Typeface.BOLD)
             letterSpacing = 0.01f
         }
         val artistStr = ClipRenderPrimitives.ellipsizeText(input.artist.ifBlank { "Metrolist Artist" }, artistPaint, maxW)
@@ -480,7 +481,7 @@ internal object ClipThumbnailKit {
 
         val pillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             textSize = 20f * scale
-            this.typeface = Typeface.create(typeface, Typeface.BOLD)
+            this.typeface = ClipTypefaceCache.resolveStyled(typeface, Typeface.BOLD)
             letterSpacing = 0.05f
         }
         val pillH = 40f * scale
@@ -648,10 +649,10 @@ internal object ClipThumbnailKit {
     }
 
     fun formatModeTag(input: ClipRenderInput): String =
-        input.customization.thumbnailModeLabel.resolveBadgeText(hasLyrics = input.lyrics.isNotEmpty())
+        input.customization.thumbnailModeLabel.resolveBadgeText(hasLyrics = input.showLyrics)
 
     fun isVisualizerMode(input: ClipRenderInput): Boolean =
-        input.customization.thumbnailModeLabel.resolveIsVisualizer(hasLyrics = input.lyrics.isNotEmpty())
+        input.customization.thumbnailModeLabel.resolveIsVisualizer(hasLyrics = input.showLyrics)
 
     fun formatDurationLabel(durationMs: Long): String {
         val totalSec = (durationMs / 1000L).coerceAtLeast(1L)

@@ -34,7 +34,7 @@ internal object ClipLayoutTemplates {
         coverTiltYDeg: Float = 0f,
         foregroundOverlay: ((Canvas) -> Unit)? = null,
     ): ClipContentRegion {
-        val isNoLyrics = input.lyrics.isEmpty()
+        val isNoLyrics = !input.showLyrics
         val isLand = inner.width() > inner.height() * 1.18f
         if (isNoLyrics || isLand) {
             return ClipRenderPrimitives.computeAdaptiveLayout(
@@ -110,7 +110,7 @@ internal object ClipLayoutTemplates {
         lyricTextShadowColor: Int? = null,
         foregroundOverlay: ((Canvas) -> Unit)? = null,
     ): ClipContentRegion {
-        val isNoLyrics = input.lyrics.isEmpty()
+        val isNoLyrics = !input.showLyrics
         val isLand = inner.width() > inner.height() * 1.18f
         if (isNoLyrics || isLand) {
             return ClipRenderPrimitives.computeAdaptiveLayout(
@@ -182,7 +182,7 @@ internal object ClipLayoutTemplates {
         lyricTextShadowColor: Int? = null,
         foregroundOverlay: ((Canvas) -> Unit)? = null,
     ): ClipContentRegion {
-        if (input.lyrics.isEmpty()) {
+        if (!input.showLyrics) {
             return ClipRenderPrimitives.computeAdaptiveLayout(
                 inner = inner, scale = scale, input = input, headerColor = headerColor,
                 lyricSurfaceStyle = lyricSurfaceStyle, coverFilter = coverFilter,
@@ -248,7 +248,7 @@ internal object ClipLayoutTemplates {
         coverTiltYDeg: Float = 0f,
         foregroundOverlay: ((Canvas) -> Unit)? = null,
     ): ClipContentRegion {
-        if (input.lyrics.isEmpty()) {
+        if (!input.showLyrics) {
             return ClipRenderPrimitives.computeAdaptiveLayout(
                 inner = inner, scale = scale, input = input, headerColor = headerColor,
                 suppressDefaultCoverCard = suppressCoverCard, lyricSurfaceStyle = lyricSurfaceStyle,
@@ -316,7 +316,7 @@ internal object ClipLayoutTemplates {
         foregroundOverlay: ((Canvas) -> Unit)? = null,
     ): ClipContentRegion {
         val isLand = inner.width() > inner.height() * 1.18f
-        if (input.lyrics.isEmpty() || isLand) {
+        if (!input.showLyrics || isLand) {
             return splitSideColumnLayout(
                 inner = inner,
                 scale = scale,

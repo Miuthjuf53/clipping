@@ -202,7 +202,7 @@ internal object ClipAudioReactiveEngine {
         // Check active lyric & word timing so vocal phrasing boosts mid-band presence
         var vocalBoost = 0f
         var wordAttack = 0f
-        if (input.lyrics.isNotEmpty()) {
+        if (input.showLyrics) {
             val activeLine: ClipLyricLine? = ClipLyricsProcessor.findActiveLine(input.lyrics, timeMs)
             if (activeLine != null) {
                 val lineProg = ((timeMs - activeLine.startMs).toFloat() /

@@ -65,11 +65,13 @@ import com.metrolist.music.R
 import com.metrolist.music.clip.export.ClipThumbnailGenerator
 import com.metrolist.music.clip.model.AspectRatioOption
 import com.metrolist.music.clip.model.ClipRenderInput
+import com.metrolist.music.clip.model.ClipThumbnailLightingStyle
 import com.metrolist.music.clip.model.ClipThumbnailModeLabel
 import com.metrolist.music.clip.model.ClipThumbnailPaletteMode
 import com.metrolist.music.clip.model.ClipThumbnailStyle
 import com.metrolist.music.clip.model.ExportState
 import com.metrolist.music.clip.model.ThumbnailState
+import com.metrolist.music.clip.model.VideoBitrateTier
 import com.metrolist.music.clip.model.VideoFps
 import com.metrolist.music.clip.model.VideoQuality
 import com.metrolist.music.clip.render.ClipTypefaceCache
@@ -81,11 +83,13 @@ fun ClipExportSection(
     aspectRatio: AspectRatioOption,
     quality: VideoQuality,
     fps: VideoFps,
+    bitrateTier: VideoBitrateTier,
     clipDurationMs: Long,
     exportState: ExportState,
     thumbnailState: ThumbnailState,
     onQualityChange: (VideoQuality) -> Unit,
     onFpsChange: (VideoFps) -> Unit,
+    onBitrateTierChange: (VideoBitrateTier) -> Unit,
     onStartRender: () -> Unit,
     onCancelRender: () -> Unit,
     onShare: (Uri) -> Unit,
@@ -94,6 +98,7 @@ fun ClipExportSection(
     onThumbnailStyleChange: (ClipThumbnailStyle) -> Unit,
     onThumbnailModeLabelChange: (ClipThumbnailModeLabel) -> Unit,
     onThumbnailPaletteModeChange: (ClipThumbnailPaletteMode) -> Unit,
+    onThumbnailLightingStyleChange: (ClipThumbnailLightingStyle) -> Unit,
     onThumbnailShowPlayCtaChange: (Boolean) -> Unit,
     onThumbnailShowSpectrumChange: (Boolean) -> Unit,
     onThumbnailKickerTextChange: (String) -> Unit,
@@ -121,7 +126,7 @@ fun ClipExportSection(
         // Card 1: Video Render Settings & Action
         StudioSectionCard(
             title = "Video Render Settings",
-            subtitle = "Output: $formatTag${outW}×${outH} MP4 · ${fps.fps}fps · $durFormatted",
+            subtitle = "Output: $formatTag${outW}×${outH} MP4 · ${fps.fps}fps · ${bitrateTier.label} · $durFormatted",
             iconRes = R.drawable.upload,
             trailingHeader = if (renderInput.customization.audioReactivity != com.metrolist.music.clip.model.AudioReactivityLevel.OFF) {
                 {
@@ -195,6 +200,34 @@ fun ClipExportSection(
                         modifier = Modifier
                             .weight(1f)
                             .testTag("clip_fps_${option.fps}"),
+                    )
+                }
+            }
+
+            // Encoding detail / bitrate tier
+            Text(
+                text = stringResource(R.string.clip_export_bitrate_tier),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                VideoBitrateTier.entries.forEach { option ->
+                    val selected = option == bitrateTier
+                    ExportSegmentedOption(
+                        label = option.label,
+                        selected = selected,
+                        enabled = !isRendering,
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onBitrateTierChange(option)
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("clip_bitrate_${option.name.lowercase()}"),
                     )
                 }
             }
@@ -444,6 +477,7 @@ fun ClipExportSection(
             onThumbnailStyleChange = onThumbnailStyleChange,
             onThumbnailModeLabelChange = onThumbnailModeLabelChange,
             onThumbnailPaletteModeChange = onThumbnailPaletteModeChange,
+            onThumbnailLightingStyleChange = onThumbnailLightingStyleChange,
             onThumbnailShowPlayCtaChange = onThumbnailShowPlayCtaChange,
             onThumbnailShowSpectrumChange = onThumbnailShowSpectrumChange,
             onThumbnailKickerTextChange = onThumbnailKickerTextChange,
@@ -521,6 +555,7 @@ private fun YouTubeThumbnailCard(
     onThumbnailStyleChange: (ClipThumbnailStyle) -> Unit,
     onThumbnailModeLabelChange: (ClipThumbnailModeLabel) -> Unit,
     onThumbnailPaletteModeChange: (ClipThumbnailPaletteMode) -> Unit,
+    onThumbnailLightingStyleChange: (ClipThumbnailLightingStyle) -> Unit,
     onThumbnailShowPlayCtaChange: (Boolean) -> Unit,
     onThumbnailShowSpectrumChange: (Boolean) -> Unit,
     onThumbnailKickerTextChange: (String) -> Unit,
@@ -534,6 +569,7 @@ private fun YouTubeThumbnailCard(
     val selectedThumbStyle = renderInput.customization.thumbnailStyle
     val selectedModeLabel = renderInput.customization.thumbnailModeLabel
     val selectedPaletteMode = renderInput.customization.thumbnailPaletteMode
+    val selectedLightingStyle = renderInput.customization.thumbnailLightingStyle
     val showPlayCta = renderInput.customization.thumbnailShowPlayCta
     val showSpectrum = renderInput.customization.thumbnailShowSpectrum
     val kickerText = renderInput.customization.thumbnailKickerText
@@ -728,6 +764,52 @@ private fun YouTubeThumbnailCard(
                         .minimumInteractiveComponentSize()
                         .clipPressScale(interactionSource)
                         .testTag("clip_thumb_palette_${mode.name.lowercase()}"),
+                )
+            }
+        }
+
+        Text(
+            text = stringResource(R.string.clip_thumbnail_lighting_label),
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(vertical = 2.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            itemsIndexed(ClipThumbnailLightingStyle.entries, key = { _, lighting -> lighting.name }) { _, lighting ->
+                val isSelected = selectedLightingStyle == lighting
+                val interactionSource = remember { MutableInteractionSource() }
+                FilterChip(
+                    selected = isSelected,
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onThumbnailLightingStyleChange(lighting)
+                    },
+                    label = {
+                        Text(
+                            text = lighting.label,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        )
+                    },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    ),
+                    border = FilterChipDefaults.filterChipBorder(
+                        enabled = true,
+                        selected = isSelected,
+                        borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                        selectedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
+                    ),
+                    interactionSource = interactionSource,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .clipPressScale(interactionSource)
+                        .testTag("clip_thumb_lighting_${lighting.name.lowercase()}"),
                 )
             }
         }

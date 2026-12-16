@@ -17,6 +17,7 @@ import com.metrolist.music.clip.render.ClipCoverFilter
 import com.metrolist.music.clip.render.ClipCoverShape
 import com.metrolist.music.clip.render.ClipDepth3dEffects
 import com.metrolist.music.clip.render.ClipRenderPrimitives
+import com.metrolist.music.clip.render.ClipTypefaceCache
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -60,13 +61,17 @@ internal object ClipThumbnailThemeDecorator {
         mood: ClipThemeMood,
     ): ClipThumbnailStyle = when (frameStyle) {
         ClipFrameStyle.VINYL_TURNTABLE, ClipFrameStyle.OBSIDIAN_VINYL_GALLERY,
-        ClipFrameStyle.MIDNIGHT_JAZZ_CLUB, ClipFrameStyle.AMBER_TAPE_REEL_70S ->
+        ClipFrameStyle.MIDNIGHT_JAZZ_CLUB ->
             ClipThumbnailStyle.VINYL_PEEK_CLOSEUP
+
+        ClipFrameStyle.AMBER_TAPE_REEL_70S, ClipFrameStyle.FM_BROADCAST_DECK,
+        ClipFrameStyle.RETRO_CASSETTE_DECK_HI_FI ->
+            ClipThumbnailStyle.ANALOG_TAPE_REEL_HERO
 
         ClipFrameStyle.JUKEBOX_NEON_CHROME ->
             ClipThumbnailStyle.MONUMENTAL_CENTER_DISC
 
-        ClipFrameStyle.FM_BROADCAST_DECK, ClipFrameStyle.RETRO_RADIO,
+        ClipFrameStyle.RETRO_RADIO,
         ClipFrameStyle.MP3_CLICK_WHEEL ->
             ClipThumbnailStyle.VINYL_DISC_SHOWCASE
 
@@ -78,9 +83,14 @@ internal object ClipThumbnailThemeDecorator {
             ClipThumbnailStyle.CD_JEWEL_CASE_3D
 
         ClipFrameStyle.SWISS_BRUTALIST, ClipFrameStyle.KINETIC_MONO_BLOCK,
-        ClipFrameStyle.BLUEPRINT, ClipFrameStyle.NEWSPAPER,
+        ClipFrameStyle.BLUEPRINT,
         ClipFrameStyle.RECEIPT_THERMAL, ClipFrameStyle.BAUHAUS_KINETIC_PRIMARY ->
             ClipThumbnailStyle.SWISS_GRID_POSTER
+
+        ClipFrameStyle.NEWSPAPER, ClipFrameStyle.ALABASTER_GALLERY_PLINTH,
+        ClipFrameStyle.PARISIAN_CAFE_JOURNAL, ClipFrameStyle.MONOCHROME_ZINE_PRESS,
+        ClipFrameStyle.BOTANICAL_GOLD_PRESS ->
+            ClipThumbnailStyle.MAGAZINE_COVER_EDITION
 
         ClipFrameStyle.ART_DECO_GOLD, ClipFrameStyle.CANDLELIGHT_DINNER,
         ClipFrameStyle.TAROT_MYSTIC, ClipFrameStyle.STAINED_GLASS,
@@ -88,9 +98,13 @@ internal object ClipThumbnailThemeDecorator {
             ClipThumbnailStyle.ART_DECO_MARQUEE
 
         ClipFrameStyle.UKIYO_WOODBLOCK, ClipFrameStyle.BOTANICAL_HERBARIUM,
-        ClipFrameStyle.MANGA_SPEED_PANEL, ClipFrameStyle.CYBER_BILLBOARD_TOKYO,
+        ClipFrameStyle.MANGA_SPEED_PANEL,
         ClipFrameStyle.ORIGAMI_FOLDED ->
             ClipThumbnailStyle.OBI_SLEEVE_EDITORIAL
+
+        ClipFrameStyle.CYBER_BILLBOARD_TOKYO, ClipFrameStyle.NEON_BAR_SIGN,
+        ClipFrameStyle.BROADWAY_MARQUEE_GOLD, ClipFrameStyle.CHROME_STADIUM_JUMBO ->
+            ClipThumbnailStyle.NEON_BILLBOARD_MARQUEE
 
         ClipFrameStyle.MOVIE_SUBTITLE, ClipFrameStyle.LOVE_LETTER_WAX,
         ClipFrameStyle.RAINY_WINDOW_BLUES, ClipFrameStyle.PARISIAN_CAFE_JOURNAL,
@@ -122,8 +136,11 @@ internal object ClipThumbnailThemeDecorator {
         ClipFrameStyle.ACID_RAVE_STROBE ->
             ClipThumbnailStyle.DUOTONE_COVER_SPLIT
 
-        ClipFrameStyle.SYNTH_OSCILLOSCOPE, ClipFrameStyle.KARAOKE_BAR,
-        ClipFrameStyle.NEON_BAR_SIGN, ClipFrameStyle.DISCO_MIRROR_BALL ->
+        ClipFrameStyle.SYNTH_OSCILLOSCOPE, ClipFrameStyle.COPPER_STUDIO_MIXER,
+        ClipFrameStyle.ANALOG_VU_CONSOLE ->
+            ClipThumbnailStyle.STUDIO_MIXER_DECK
+
+        ClipFrameStyle.KARAOKE_BAR, ClipFrameStyle.DISCO_MIRROR_BALL ->
             ClipThumbnailStyle.WAVEFORM_STAGE_BANNER
 
         ClipFrameStyle.TERMINAL_HACKER, ClipFrameStyle.MATRIX_MAINFRAME,
@@ -136,10 +153,15 @@ internal object ClipThumbnailThemeDecorator {
             ClipThumbnailStyle.CYBER_HUD_BROADCAST
 
         ClipFrameStyle.CINEMATIC_CITY, ClipFrameStyle.GALAXY_NEBULA,
-        ClipFrameStyle.FIREWATCH_TOPO, ClipFrameStyle.STARLIGHT_SERENADE,
-        ClipFrameStyle.AURORA_BOREALIS, ClipFrameStyle.GOLDEN_HOUR_DREAM,
+        ClipFrameStyle.FIREWATCH_TOPO,
+        ClipFrameStyle.GOLDEN_HOUR_DREAM,
         ClipFrameStyle.VELVET_STAGE_SPOTLIGHT, ClipFrameStyle.LANTERN_RIVER_NIGHT ->
             ClipThumbnailStyle.FULL_BLEED_CINEMA
+
+        ClipFrameStyle.STARLIGHT_SERENADE, ClipFrameStyle.AURORA_BOREALIS,
+        ClipFrameStyle.SOLAR_ECLIPSE, ClipFrameStyle.SOLAR_HALO_CORONA,
+        ClipFrameStyle.OBSIDIAN_ECLIPSE_RING ->
+            ClipThumbnailStyle.ALBUM_CENTERSTAGE_GLOW
 
         ClipFrameStyle.CAR_DASHBOARD_NIGHT, ClipFrameStyle.MOONLIT_TIDEPOOL,
         ClipFrameStyle.ANALOG_DARKROOM_RED, ClipFrameStyle.RAINY_SUBWAY_REFLECTION,
@@ -153,19 +175,17 @@ internal object ClipThumbnailThemeDecorator {
         ClipFrameStyle.HOLO_PRISM_SHATTER ->
             ClipThumbnailStyle.NEON_SPLIT_POSTER
 
-        ClipFrameStyle.SOLAR_HALO_CORONA, ClipFrameStyle.SOLAR_ECLIPSE,
         ClipFrameStyle.DESERT_MIRAGE_HEAT, ClipFrameStyle.FIREFLY_MEADOW_DUSK,
         ClipFrameStyle.TERRACOTTA_SUN_VILLA, ClipFrameStyle.PRISM_ORBITAL_RING,
         ClipFrameStyle.CELESTIAL_ORRERY_BLUE ->
             ClipThumbnailStyle.SPOTLIGHT_HALO_CENTER
 
-        ClipFrameStyle.SWISS_KINETIC_POSTER, ClipFrameStyle.MONOCHROME_ZINE_PRESS ->
+        ClipFrameStyle.SWISS_KINETIC_POSTER ->
             ClipThumbnailStyle.SWISS_GRID_POSTER
 
         ClipFrameStyle.INDIGO_INK_SCROLL ->
             ClipThumbnailStyle.OBI_SLEEVE_EDITORIAL
 
-        ClipFrameStyle.BROADWAY_MARQUEE_GOLD,
         ClipFrameStyle.CRIMSON_VELVET_THEATER ->
             ClipThumbnailStyle.ART_DECO_MARQUEE
 
@@ -176,20 +196,11 @@ internal object ClipThumbnailThemeDecorator {
         ClipFrameStyle.VAPOR_PALM_RESORT ->
             ClipThumbnailStyle.CINEMA_WIDESCREEN_STAGE
 
-        ClipFrameStyle.COPPER_STUDIO_MIXER ->
-            ClipThumbnailStyle.CASSETTE_TAPE_FEATURE
-
         ClipFrameStyle.COBALT_SIGNAL_TOWER, ClipFrameStyle.HOLO_GRID_SCANNER ->
             ClipThumbnailStyle.CYBER_HUD_BROADCAST
 
         ClipFrameStyle.EMERALD_GLASS_ATRIUM ->
             ClipThumbnailStyle.GLASS_AURORA_CARD
-
-        ClipFrameStyle.CHROME_STADIUM_JUMBO ->
-            ClipThumbnailStyle.WAVEFORM_STAGE_BANNER
-
-        ClipFrameStyle.OBSIDIAN_ECLIPSE_RING ->
-            ClipThumbnailStyle.SPOTLIGHT_HALO_CENTER
 
         ClipFrameStyle.KINETIC_SWISS_TYPE_RED ->
             ClipThumbnailStyle.SWISS_GRID_POSTER
@@ -206,9 +217,6 @@ internal object ClipThumbnailThemeDecorator {
         ClipFrameStyle.RISO_PUNK_COLLAGE ->
             ClipThumbnailStyle.DUOTONE_COVER_SPLIT
 
-        ClipFrameStyle.ANALOG_VU_CONSOLE ->
-            ClipThumbnailStyle.VINYL_PEEK_CLOSEUP
-
         ClipFrameStyle.TOKYO_MIDNIGHT_RAIN_CAR ->
             ClipThumbnailStyle.CINEMA_WIDESCREEN_STAGE
 
@@ -217,12 +225,6 @@ internal object ClipThumbnailThemeDecorator {
 
         ClipFrameStyle.HOLO_SPHERE_MATRIX ->
             ClipThumbnailStyle.NEON_SPLIT_POSTER
-
-        ClipFrameStyle.BOTANICAL_GOLD_PRESS ->
-            ClipThumbnailStyle.OBI_SLEEVE_EDITORIAL
-
-        ClipFrameStyle.RETRO_CASSETTE_DECK_HI_FI ->
-            ClipThumbnailStyle.CASSETTE_TAPE_FEATURE
 
         else -> when (mood) {
             ClipThemeMood.ROMANTIC -> ClipThumbnailStyle.LYRIC_QUOTE_POSTER
@@ -738,7 +740,7 @@ internal object ClipThumbnailThemeDecorator {
                 val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = 0xFFE11D48.toInt()
                     textSize = 16f * scale
-                    this.typeface = Typeface.create(typeface, Typeface.BOLD)
+                    this.typeface = ClipTypefaceCache.resolveStyled(typeface, Typeface.BOLD)
                     letterSpacing = 0.08f
                 }
                 canvas.drawCircle(w - 102f * scale, 48f * scale, 6f * scale, p)
@@ -759,7 +761,7 @@ internal object ClipThumbnailThemeDecorator {
                         color = Color.WHITE
                         textSize = 22f * scale
                         textAlign = Paint.Align.CENTER
-                        this.typeface = Typeface.create(typeface, Typeface.BOLD)
+                        this.typeface = ClipTypefaceCache.resolveStyled(typeface, Typeface.BOLD)
                     },
                 )
             }

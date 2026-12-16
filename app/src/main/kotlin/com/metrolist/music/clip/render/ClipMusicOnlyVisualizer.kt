@@ -241,7 +241,7 @@ internal object ClipMusicOnlyVisualizer {
                 color = primary
                 alpha = 220
                 textSize = (if (isYouTube) 16.5f else 14.5f) * scale
-                this.typeface = Typeface.create(typeface, Typeface.BOLD)
+                this.typeface = ClipTypefaceCache.resolveStyled(typeface, Typeface.BOLD)
                 textAlign = Paint.Align.LEFT
             }
             val miniEqW = 24f * scale
@@ -376,7 +376,7 @@ internal object ClipMusicOnlyVisualizer {
             color = primary
             alpha = 208
             textSize = (if (isYouTube) 21f else 18f) * scale
-            this.typeface = Typeface.create(typeface, Typeface.BOLD)
+            this.typeface = ClipTypefaceCache.resolveStyled(typeface, Typeface.BOLD)
         }
         val labelY = trackTop + trackH + 24f * scale
         timePaint.textAlign = Paint.Align.LEFT

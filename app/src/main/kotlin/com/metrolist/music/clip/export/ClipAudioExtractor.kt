@@ -16,10 +16,8 @@ import androidx.media3.datasource.okhttp.OkHttpDataSource
 import com.metrolist.innertube.YouTube
 import com.metrolist.innertubex.extraction.ContentHints
 import com.metrolist.music.constants.AudioQuality
-import com.metrolist.music.constants.AudioQualityKey
 import com.metrolist.music.db.MusicDatabase
 import com.metrolist.music.utils.InnerTubeXPlayer
-import com.metrolist.music.utils.enumPreference
 import java.nio.ByteBuffer
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
@@ -77,6 +75,43 @@ object ClipAudioExtractor {
         null
     }
 
+    private const val MIN_EXPORT_CACHED_BITRATE_BPS = 96_000L
+
+    internal fun resolveExportAudioQuality(): AudioQuality = AudioQuality.HIGH
+
+    internal fun hasAdequateAudioBitrate(file: File): Boolean {
+        val bitrate = probeAudioBitrateBps(file) ?: return true
+        return bitrate >= MIN_EXPORT_CACHED_BITRATE_BPS
+    }
+
+    internal fun probeAudioBitrateBps(file: File): Long? {
+        if (!file.exists() || file.length() < 1024L) return null
+        val extractor = MediaExtractor()
+        return try {
+            extractor.setDataSource(file.absolutePath)
+            for (i in 0 until extractor.trackCount) {
+                val fmt = extractor.getTrackFormat(i)
+                val mime = fmt.getString(MediaFormat.KEY_MIME) ?: continue
+                if (!mime.startsWith("audio/")) continue
+                if (fmt.containsKey(MediaFormat.KEY_BIT_RATE)) {
+                    val b = fmt.getInteger(MediaFormat.KEY_BIT_RATE).toLong()
+                    if (b > 0L) return b
+                }
+                if (fmt.containsKey(MediaFormat.KEY_DURATION)) {
+                    val durUs = fmt.getLong(MediaFormat.KEY_DURATION)
+                    if (durUs > 1_000_000L) {
+                        return (file.length() * 8_000_000L) / durUs
+                    }
+                }
+            }
+            null
+        } catch (_: Exception) {
+            null
+        } finally {
+            runCatching { extractor.release() }
+        }
+    }
+
     suspend fun extractAudioToTempFile(
         context: Context,
         songId: String,
@@ -90,7 +125,7 @@ object ClipAudioExtractor {
         }
         workDir.mkdirs()
         val outputFile = File(workDir, "clip_audio_src_$songId.bin")
-        if (outputFile.exists() && isValidAudioFile(outputFile)) {
+        if (outputFile.exists() && isValidAudioFile(outputFile) && hasAdequateAudioBitrate(outputFile)) {
             return@withContext outputFile
         }
         outputFile.delete()
@@ -100,15 +135,30 @@ object ClipAudioExtractor {
             return@withContext outputFile
         }
 
-        // 2. Try fully cached entry in player cache
-        if (tryCopyFullyCached(playerCache, songId, workDir, outputFile)) {
-            return@withContext outputFile
+        // 2. Check player cache; only accept immediately if bitrate meets high-quality export floor
+        val cachedFallback = File(workDir, "clip_audio_cached_fallback_$songId.bin")
+        cachedFallback.delete()
+        val hasCachedFallback = tryCopyFullyCached(playerCache, songId, workDir, cachedFallback)
+        if (hasCachedFallback && hasAdequateAudioBitrate(cachedFallback)) {
+            if (cachedFallback.renameTo(outputFile)) {
+                return@withContext outputFile
+            }
+            cachedFallback.copyTo(outputFile, overwrite = true)
+            cachedFallback.delete()
+            if (isValidAudioFile(outputFile)) {
+                return@withContext outputFile
+            }
         }
 
-        // 3. Stream via InnerTubeX with automatic stream-client fallback and atomic .part writes
+        // 3. Stream high-quality audio via InnerTubeX with automatic stream-client fallback and atomic .part writes
         val connectivityManager = context.getSystemService<ConnectivityManager>()
-            ?: throw ClipExportException("Network service is unavailable on this device.")
-        val audioQuality by enumPreference(context, AudioQualityKey, AudioQuality.AUTO)
+        if (connectivityManager == null) {
+            if (hasCachedFallback && promoteFallbackFile(cachedFallback, outputFile)) {
+                return@withContext outputFile
+            }
+            throw ClipExportException("Network service is unavailable on this device.")
+        }
+        val audioQuality = resolveExportAudioQuality()
         val partFile = File(workDir, "clip_audio_src_${songId}.part")
 
         var lastError: Throwable? = null
@@ -239,12 +289,25 @@ object ClipAudioExtractor {
         }
 
         outputFile.delete()
+        if (hasCachedFallback && promoteFallbackFile(cachedFallback, outputFile)) {
+            return@withContext outputFile
+        }
+        cachedFallback.delete()
         val finalErr = lastError
         if (finalErr is ClipExportException) throw finalErr
         throw ClipExportException(
             "Could not load track audio after retrying. Download the song offline or check your connection.",
             finalErr,
         )
+    }
+
+    private fun promoteFallbackFile(fallback: File, outputFile: File): Boolean {
+        if (!isValidAudioFile(fallback)) return false
+        outputFile.delete()
+        if (fallback.renameTo(outputFile)) return true
+        fallback.copyTo(outputFile, overwrite = true)
+        fallback.delete()
+        return isValidAudioFile(outputFile)
     }
 
     private fun tryCopyFullyCached(

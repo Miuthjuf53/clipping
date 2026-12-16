@@ -52,29 +52,45 @@ internal class EglBitmapVideoEncoder(
     private val bufferInfo = MediaCodec.BufferInfo()
 
     init {
-        val format = createBaseFormat(
+        codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
+        val highProfileFmt = createBaseFormat(
             bitrate = bitrateBps,
             targetFps = fps,
             includePerformanceHints = true,
+            includeColorMetadata = true,
+            avcProfile = MediaCodecInfo.CodecProfileLevel.AVCProfileHigh,
+            enableVbr = true,
         )
-
-        codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
         try {
-            codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+            codec.configure(highProfileFmt, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
         } catch (_: Exception) {
-            // Safe fallback #1: drop optional performance hints while keeping requested FPS/bitrate
-            val plainFormat = createBaseFormat(
+            val mainProfileFmt = createBaseFormat(
                 bitrate = bitrateBps,
                 targetFps = fps,
-                includePerformanceHints = false,
+                includePerformanceHints = true,
+                includeColorMetadata = true,
+                avcProfile = MediaCodecInfo.CodecProfileLevel.AVCProfileMain,
+                enableVbr = true,
             )
             try {
-                codec.configure(plainFormat, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+                codec.configure(mainProfileFmt, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
             } catch (_: Exception) {
-                // Safe fallback #2: conservative bitrate/FPS for older software codecs
-                plainFormat.setInteger(MediaFormat.KEY_BIT_RATE, minOf(bitrateBps, 6_000_000))
-                plainFormat.setInteger(MediaFormat.KEY_FRAME_RATE, minOf(fps, 30))
-                codec.configure(plainFormat, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+                val plainFormat = createBaseFormat(
+                    bitrate = bitrateBps,
+                    targetFps = fps,
+                    includePerformanceHints = false,
+                    includeColorMetadata = false,
+                    avcProfile = null,
+                    enableVbr = false,
+                )
+                try {
+                    codec.configure(plainFormat, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+                } catch (_: Exception) {
+                    // Safe fallback: conservative bitrate/FPS for older software codecs
+                    plainFormat.setInteger(MediaFormat.KEY_BIT_RATE, minOf(bitrateBps, 8_000_000))
+                    plainFormat.setInteger(MediaFormat.KEY_FRAME_RATE, minOf(fps, 30))
+                    codec.configure(plainFormat, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+                }
             }
         }
 
@@ -115,6 +131,9 @@ internal class EglBitmapVideoEncoder(
         bitrate: Int,
         targetFps: Int,
         includePerformanceHints: Boolean,
+        includeColorMetadata: Boolean,
+        avcProfile: Int?,
+        enableVbr: Boolean,
     ): MediaFormat = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height).apply {
         setInteger(
             MediaFormat.KEY_COLOR_FORMAT,
@@ -122,7 +141,21 @@ internal class EglBitmapVideoEncoder(
         )
         setInteger(MediaFormat.KEY_BIT_RATE, bitrate)
         setInteger(MediaFormat.KEY_FRAME_RATE, targetFps)
-        setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 2)
+        setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
+        if (avcProfile != null) {
+            setInteger(MediaFormat.KEY_PROFILE, avcProfile)
+        }
+        if (enableVbr) {
+            setInteger(
+                MediaFormat.KEY_BITRATE_MODE,
+                MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR,
+            )
+        }
+        if (includeColorMetadata) {
+            setInteger(MediaFormat.KEY_COLOR_STANDARD, MediaFormat.COLOR_STANDARD_BT709)
+            setInteger(MediaFormat.KEY_COLOR_RANGE, MediaFormat.COLOR_RANGE_LIMITED)
+            setInteger(MediaFormat.KEY_COLOR_TRANSFER, MediaFormat.COLOR_TRANSFER_SDR_VIDEO)
+        }
         if (includePerformanceHints) {
             // Request maximum hardware throughput instead of power-saving 30fps throttling
             setInteger(MediaFormat.KEY_PRIORITY, 0)
